@@ -1,0 +1,15 @@
+// UPLIFT OS 10 · signing
+// Fill in these two lines before you build, then run "Open in Xcode.command" again.
+//
+// DEVELOPMENT_TEAM: your 10-character Apple team ID (Xcode › Settings › Accounts).
+// BUNDLE_PREFIX: a reverse domain you control. Bundle IDs become
+//   <prefix>.upliftos, <prefix>.upliftos.widgets, <prefix>.upliftos.watchkitapp and
+//   <prefix>.upliftos.watchkitapp.widgets.
+
+DEVELOPMENT_TEAM =
+BUNDLE_PREFIX = com.example
+
+// The App Group the app, its widgets and the Watch use to share sample data.
+APP_GROUP = group.$(BUNDLE_PREFIX).upliftos
+
+CODE_SIGN_STYLE = Automatic

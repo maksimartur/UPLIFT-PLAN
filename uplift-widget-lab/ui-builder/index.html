@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UPLIFT UI Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@900&family=Jost:wght@400;500;600&family=Anton&family=Inter:wght@400;500;600;700&family=Fraunces:wght@700&family=DM+Sans:wght@400;500;600&display=swap">
+<style>
+/* VOICE plain and quiet: nothing on screen that isn't a choice or your screen
+   IDEA an empty phone and three picks; that's the whole tool
+   PICTURE your screen growing as you tap Heading, Text, Button, Switch, restyling as you pick
+   COLOUR UPLIFT off-white #F7F7F5, ink #111, green #1E9E55 for a switch that's on
+   TYPE Jost for the tool; the phone wears the chosen font pair
+   LAYOUT phone: preview on top, the picks under it; laptop: preview left, picks right */
+:root{--bg:#F7F7F5;--ink:#111;--mut:#6B6B70;--line:rgba(17,17,17,.1);--panel:#fff;--stage:#ECEBE7;--sel:#2F7BF6;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0F0F10;--ink:#F2F2F0;--mut:#A2A2A7;--line:rgba(255,255,255,.13);--panel:#1A1A1C;--stage:#070708;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 Jost,system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit;touch-action:manipulation}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.app{height:100%;display:grid;grid-template-rows:auto minmax(220px,1fr) auto;grid-template-areas:"hd" "stage" "ctl"}
+.hd{grid-area:hd;display:flex;align-items:center;gap:10px;padding:10px 16px 8px}
+.logo{width:56px;height:30px;flex:none}
+.hd h1{margin:0;font-size:19px;font-weight:600;letter-spacing:-.01em}
+.stage{grid-area:stage;display:grid;min-height:0;padding:0 14px}
+.dev{position:relative;min-height:0}
+
+/* the phone */
+.phone{position:absolute;inset:0;overflow:hidden;border-radius:26px;background:#F7F7F5;color:#111;box-shadow:0 0 0 1px var(--line)}
+.cv{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;padding:36px 20px 28px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;font:400 16px/1.45 var(--fb)}
+.cv::-webkit-scrollbar{display:none}
+.cv>*{flex-shrink:0}
+.empty{margin:auto;text-align:center;color:#8A8A8F;font:15px/1.4 Jost,system-ui,sans-serif}
+.empty b{display:block;margin-bottom:4px;color:#111;font-size:18px;font-weight:600}
+.it{position:relative;border-radius:10px}
+.it.on{outline:2px solid var(--sel);outline-offset:6px}
+.del{position:absolute;z-index:2;top:-19px;right:-19px;display:none;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:var(--sel);color:#fff;cursor:pointer}
+.del::before{content:"";position:absolute;inset:-8px}
+.del svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.it.on .del{display:grid;place-items:center}
+[contenteditable]{outline:none;cursor:text;-webkit-user-select:text;user-select:text}
+[contenteditable]:empty::before{content:attr(data-ph);opacity:.35}
+.h{margin:0;font:var(--fhw) 32px/1.08 var(--fh);letter-spacing:-.01em;overflow-wrap:break-word}
+.p{margin:0;color:#55555A;overflow-wrap:break-word}
+.it .btn{display:flex;width:100%}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:0 16px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1px rgba(17,17,17,.08)}
+.srow .ed{flex:1;font-weight:500}
+
+/* controls */
+.ctl{grid-area:ctl;display:grid;gap:10px;max-height:62vh;overflow-y:auto;padding:12px 16px calc(14px + env(safe-area-inset-bottom))}
+.add{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.add button{display:grid;justify-items:center;gap:2px;height:56px;padding:8px 2px 6px;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;cursor:pointer;transition:transform .12s}
+.add button:active{transform:scale(.95)}
+.add svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.pick{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:8px}
+.pl{font-size:15px;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tl{cursor:pointer}
+.tile{display:grid;place-items:center;height:54px;overflow:hidden;border-radius:14px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .15s}
+.tl input:checked+.tile{box-shadow:inset 0 0 0 2px var(--ink)}
+.tl input:focus-visible+.tile{outline:2px solid var(--sel);outline-offset:2px}
+.mini{display:grid;place-items:center;width:100%;height:100%;background:#F7F7F5;color:#111;border-radius:12px;pointer-events:none}
+.mini .sw{transform:scale(.72)}
+.mini .btn{height:32px;padding:0 10px;font-size:11px}
+.mini.aa{font-size:24px;line-height:1}
+.acts{display:flex;gap:8px;padding-top:2px}
+.acts button{flex:1;height:44px;border:0;border-radius:22px;background:var(--line);font-size:15px;font-weight:600;cursor:pointer}
+.add button:focus-visible,.acts button:focus-visible,.del:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+.toast{position:fixed;z-index:9;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;padding:6px 6px 6px 16px;border-radius:22px;background:#111;color:#fff;font-size:15px;font-weight:500;white-space:nowrap;opacity:0;transform:translate(-50%,16px);pointer-events:none;transition:opacity .2s,transform .25s}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{height:34px;padding:0 12px;border:0;border-radius:17px;background:none;color:#3BD27A;font-weight:600;cursor:pointer}
+.toast button[hidden]{display:none}
+
+@media(min-width:760px){
+.app{grid-template-columns:minmax(0,1fr) minmax(340px,420px);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"stage hd" "stage ctl"}
+.stage{place-items:center;padding:28px;background:var(--stage)}
+.dev{width:min(100%,380px);height:min(100%,780px);padding:9px;border-radius:48px;background:#0B0B0C;box-shadow:0 0 0 1.5px #2A2A2E,0 30px 60px -30px rgba(0,0,0,.45)}
+.phone{inset:9px;border-radius:39px;box-shadow:none}
+.cv{padding:48px 22px 32px}
+.hd{padding:28px 28px 8px}
+.ctl{align-content:start;gap:16px;max-height:none;padding:14px 28px 28px}
+.pick{grid-template-columns:1fr;gap:8px}
+.tile{height:64px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style id="dyn"></style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="mark" viewBox="0 0 220 120"><line x1="141" y1="4" x2="123.5" y2="36" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/><line x1="96.5" y1="84" x2="79" y2="116" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/><text x="110" y="75" text-anchor="middle" fill="currentColor" font-family="'Playfair Display', Georgia, serif" font-weight="900" font-size="42">UPLIFT</text></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+</svg>
+<div class="app">
+  <header class="hd"><svg class="logo" viewBox="0 0 220 120" role="img" aria-label="UPLIFT"><use href="#mark"/></svg><h1>UI Builder</h1></header>
+  <main class="stage" aria-label="Your screen">
+    <div class="dev"><div class="phone" id="ph"><div class="cv" id="cv"></div></div></div>
+  </main>
+  <section class="ctl" aria-label="Build">
+    <div class="add" aria-label="Add to your screen">
+      <button type="button" data-add="h"><svg aria-hidden="true"><use href="#i-plus"/></svg>Heading</button>
+      <button type="button" data-add="p"><svg aria-hidden="true"><use href="#i-plus"/></svg>Text</button>
+      <button type="button" data-add="b"><svg aria-hidden="true"><use href="#i-plus"/></svg>Button</button>
+      <button type="button" data-add="s"><svg aria-hidden="true"><use href="#i-plus"/></svg>Switch</button>
+    </div>
+    <div class="pick"><span class="pl" id="l-sw">Switch</span><div class="tiles" role="radiogroup" aria-labelledby="l-sw" id="t-sw"></div></div>
+    <div class="pick"><span class="pl" id="l-bt">Button</span><div class="tiles" role="radiogroup" aria-labelledby="l-bt" id="t-bt"></div></div>
+    <div class="pick"><span class="pl" id="l-ft">Font</span><div class="tiles" role="radiogroup" aria-labelledby="l-ft" id="t-ft"></div></div>
+    <div class="acts"><button type="button" id="copy">Copy CSS</button><button type="button" id="clear">Clear</button></div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="tmsg"></span><button type="button" id="tundo" hidden>Undo</button></div>
+
+<script>
+{
+const $=q=>document.querySelector(q);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='uplift-ui-simple:';
+const store={get(k,d){try{const v=localStorage.getItem(KEY+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(KEY+k,JSON.stringify(v))}catch(e){}}};
+
+/* the three picks; "@ " is the scope, so one text styles the phone, the tiles and the copied CSS */
+const SWB='.sw{position:relative;display:inline-block;flex:none;width:51px;height:31px;padding:0;border:0;border-radius:16px;background:#E2E2DF;cursor:pointer;-webkit-appearance:none;appearance:none;transition:background-color .25s,box-shadow .25s}.sw i{position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2);transition:transform .32s cubic-bezier(.3,1.4,.5,1),background-color .25s}.sw[aria-checked=true]{background:#1E9E55}.sw[aria-checked=true] i{transform:translateX(20px)}.sw:focus-visible{outline:2px solid #1E9E55;outline-offset:3px}';
+const SW=[
+ ['classic','Classic',''],
+ ['ink','Ink','@ .sw{background:transparent;box-shadow:inset 0 0 0 1.5px rgba(17,17,17,.3)}@ .sw i{top:4px;left:4px;width:23px;height:23px;background:#111;box-shadow:none}@ .sw[aria-checked=true]{background:#111;box-shadow:none}@ .sw[aria-checked=true] i{background:#fff}'],
+ ['square','Square','@ .sw{border-radius:8px}@ .sw i{border-radius:6px}'],
+ ['check','Check','@ .sw{width:31px;border-radius:9px;background:transparent;box-shadow:inset 0 0 0 2px rgba(17,17,17,.3)}@ .sw i{display:none}@ .sw::after{content:"";position:absolute;left:11px;top:6px;width:7px;height:14px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg) scale(0);transition:transform .2s}@ .sw[aria-checked=true]{background:#111;box-shadow:none}@ .sw[aria-checked=true]::after{transform:rotate(45deg) scale(1)}']
+];
+const BTB='.btn{display:inline-flex;align-items:center;justify-content:center;height:50px;padding:0 24px;border:0;background:#111;color:#fff;font:600 16px/1 var(--fb);cursor:pointer;transition:transform .12s}.btn:active{transform:scale(.96)}';
+const BT=[
+ ['pill','Pill','@ .btn{border-radius:999px}'],
+ ['round','Rounded','@ .btn{border-radius:14px}'],
+ ['square','Square','@ .btn{border-radius:0;letter-spacing:.06em;text-transform:uppercase}'],
+ ['outline','Outline','@ .btn{border-radius:999px;background:transparent;color:#111;box-shadow:inset 0 0 0 1.5px #111}']
+];
+const FT=[
+ ['uplift','UPLIFT',"'Playfair Display',Georgia,serif",900,'Jost,system-ui,sans-serif','family=Playfair+Display:wght@900&family=Jost:wght@400;500;600'],
+ ['bold','Bold','Anton,Impact,sans-serif',400,'Inter,system-ui,sans-serif','family=Anton&family=Inter:wght@400;500;600'],
+ ['warm','Warm','Fraunces,Georgia,serif',700,"'DM Sans',system-ui,sans-serif",'family=Fraunces:wght@700&family=DM+Sans:wght@400;500;600'],
+ ['clean','Clean','Inter,system-ui,sans-serif',700,'Inter,system-ui,sans-serif','family=Inter:wght@400;500;600;700']
+];
+const scope=(c,a,v)=>c.replace(/@ /g,'[data-'+a+'="'+v+'"] ');
+$('#dyn').textContent=SWB+SW.map(x=>scope(x[2],'sw',x[0])).join('')+BTB+BT.map(x=>scope(x[2],'bt',x[0])).join('');
+const fv=f=>'--fh:'+f[2]+';--fhw:'+f[3]+';--fb:'+f[4];
+const tile=(n,v,name,inner)=>'<label class="tl" title="'+name+'"><input class="vh" type="radio" name="'+n+'" value="'+v+'"><span class="tile">'+inner+'</span><span class="vh">'+name+'</span></label>';
+$('#t-sw').innerHTML=SW.map(x=>tile('sw',x[0],x[1],'<span class="mini" data-sw="'+x[0]+'"><span class="sw" aria-checked="true"><i></i></span></span>')).join('');
+$('#t-bt').innerHTML=BT.map(x=>tile('bt',x[0],x[1],'<span class="mini" data-bt="'+x[0]+'" style="--fb:Jost,sans-serif"><span class="btn">Book</span></span>')).join('');
+$('#t-ft').innerHTML=FT.map(x=>tile('ft',x[0],x[1],'<span class="mini aa" style="font-family:'+esc(x[2])+';font-weight:'+x[3]+'">Aa</span>')).join('');
+
+/* what you've built */
+const DEF={sw:'ink',bt:'pill',ft:'uplift'};
+const NEW={h:'Heading',p:'Write something here.',b:'Book a visit',s:'Reminders'};
+const PH={h:'Heading',p:'Text',b:'Button',s:'Label'};
+let st={...DEF,...store.get('picks',{})};
+for(const [k,l] of [['sw',SW],['bt',BT],['ft',FT]])if(!l.some(x=>x[0]===st[k]))st[k]=DEF[k];
+let items=(Array.isArray(store.get('items',[]))?store.get('items',[]):[]).filter(x=>x&&NEW[x.t]&&typeof x.v==='string').slice(0,40).map(x=>({t:x.t,v:x.v.slice(0,200),on:!!x.on}));
+let sel=-1,undoTo=null;
+const ph=$('#ph'),cv=$('#cv');
+const save=()=>{store.set('items',items);store.set('picks',st)};
+
+function itemHTML(x,i){
+ const ed=(tag,c)=>'<'+tag+' class="'+c+' ed" contenteditable="true" spellcheck="false" data-ph="'+PH[x.t]+'">'+esc(x.v)+'</'+tag+'>';
+ const body=x.t==='h'?ed('h2','h'):x.t==='p'?ed('p','p'):x.t==='b'?'<span class="btn">'+ed('span','bl')+'</span>':'<div class="srow">'+ed('span','sl')+'<button class="sw" type="button" role="switch" aria-checked="'+x.on+'" aria-label="Switch"><i></i></button></div>';
+ return '<div class="it'+(i===sel?' on':'')+'" data-i="'+i+'">'+body+'<button class="del" type="button" aria-label="Remove"><svg><use href="#i-x"/></svg></button></div>';
+}
+function render(){cv.innerHTML=items.length?items.map(itemHTML).join(''):'<div class="empty"><b>Empty screen</b>Add a heading, text, a button or a switch.</div>'}
+function apply(){
+ ph.dataset.sw=st.sw;ph.dataset.bt=st.bt;ph.style.cssText=fv(FT.find(x=>x[0]===st.ft));
+ for(const i of document.querySelectorAll('.tiles input'))i.checked=st[i.name]===i.value;
+}
+function select(i){sel=i;for(const el of cv.querySelectorAll('.it'))el.classList.toggle('on',+el.dataset.i===i)}
+
+let tt;
+function toast(m,undo){$('#tmsg').textContent=m;undoTo=undo||null;$('#tundo').hidden=!undo;const t=$('#toast');t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>{t.classList.remove('show');undoTo=null},undo?4000:1800)}
+$('#tundo').onclick=()=>{if(!undoTo)return;items=undoTo;undoTo=null;sel=-1;render();save();$('#toast').classList.remove('show')};
+
+document.querySelector('.add').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;
+ if(items.length>=40){toast('That’s a full screen');return}
+ const t=b.dataset.add;items.push({t,v:NEW[t],on:true});sel=items.length-1;render();save();
+ cv.scrollTo({top:cv.scrollHeight,behavior:'smooth'})});
+cv.addEventListener('click',e=>{
+ const it=e.target.closest('.it');
+ if(e.target.closest('.del')&&it){const i=+it.dataset.i;const before=items.slice();items.splice(i,1);sel=-1;render();save();toast('Removed',before);return}
+ const sw=e.target.closest('.sw');
+ if(sw&&it){const i=+it.dataset.i;items[i].on=!items[i].on;sw.setAttribute('aria-checked',items[i].on);save();select(i);return}
+ if(!it){select(-1);if(document.activeElement&&cv.contains(document.activeElement))document.activeElement.blur();return}
+ select(+it.dataset.i);
+ const ed=it.querySelector('.ed');if(ed&&document.activeElement!==ed&&!ed.contains(e.target))ed.focus();
+});
+cv.addEventListener('input',e=>{const ed=e.target.closest('.ed'),it=e.target.closest('.it');if(!ed||!it)return;items[+it.dataset.i].v=ed.textContent.replace(/\s+/g,' ').slice(0,200);save()});
+cv.addEventListener('keydown',e=>{if(e.target.closest('.ed')&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
+cv.addEventListener('paste',e=>{if(!e.target.closest('.ed'))return;e.preventDefault();const t=((e.clipboardData||window.clipboardData).getData('text/plain')||'').replace(/\s+/g,' ');document.execCommand('insertText',false,t)});
+cv.addEventListener('focusout',e=>{const ed=e.target.closest&&e.target.closest('.ed');if(ed&&!ed.textContent.trim())ed.innerHTML=''});
+cv.addEventListener('focusin',e=>{const it=e.target.closest('.it');if(it)select(+it.dataset.i)});
+document.querySelector('.ctl').addEventListener('change',e=>{const t=e.target;if(!(t.name in DEF))return;st[t.name]=t.value;apply();save()});
+$('#clear').onclick=()=>{if(!items.length){toast('Already empty');return}const before=items.slice();items=[];sel=-1;render();save();toast('Cleared',before)};
+
+function css(){
+ const sw=SW.find(x=>x[0]===st.sw),bt=BT.find(x=>x[0]===st.bt),f=FT.find(x=>x[0]===st.ft);
+ const ex=c=>c.replace(/@ /g,'').replace(/\.sw\b/g,'.switch').replace(/\}/g,'}\n');
+ return '/* UPLIFT UI: '+sw[1]+' switch, '+bt[1]+' buttons, '+f[1]+' fonts */\n'+
+  "@import url('https://fonts.googleapis.com/css2?"+f[5]+"&display=swap');\n\n"+
+  ':root{\n  --fh: '+f[2]+';\n  --fhw: '+f[3]+';\n  --fb: '+f[4]+';\n}\n'+
+  'body{background:#F7F7F5;color:#111;font-family:var(--fb)}\nh1,h2{font-family:var(--fh);font-weight:var(--fhw)}\n\n'+
+  '/* <button class="btn">Book a visit</button> */\n'+ex(BTB+bt[2])+
+  '\n/* <button class="switch" role="switch" aria-checked="true"><i></i></button> */\n'+ex(SWB+sw[2]);
+}
+$('#copy').onclick=()=>{const txt=css();
+ const fb=()=>{const a=document.createElement('textarea');a.value=txt;a.setAttribute('readonly','');a.style.cssText='position:fixed;opacity:0;top:0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();toast(ok?'CSS copied':'Couldn’t copy here')};
+ try{navigator.clipboard.writeText(txt).then(()=>toast('CSS copied'),fb)}catch(e){fb()}};
+
+render();apply();
+}
+</script>
+</body>
+</html>

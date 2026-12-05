@@ -1,0 +1,220 @@
+# UPLIFT OS 10 · Xcode project
+# Run `xcodegen generate` (or double-click "Open in Xcode.command") to make UPLIFT-OS.xcodeproj.
+# Set your team and bundle prefix in Config/Signing.xcconfig first.
+
+name: UPLIFT-OS
+
+options:
+  minimumXcodeGenVersion: 2.38.0
+  createIntermediateGroups: true
+  groupSortPosition: top
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MARKETING_VERSION: "10.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+
+targets:
+
+  # One app for iPhone, iPad and Mac (Mac Catalyst, optimised for Mac).
+  UpliftOS:
+    type: application
+    supportedDestinations: [iOS, macCatalyst]
+    deploymentTarget:
+      iOS: "17.0"
+      macCatalyst: "17.0"
+    sources:
+      - path: App
+      - path: Shared
+    dependencies:
+      - target: UpliftWidgets
+      - target: UpliftWatch
+        destinationFilters: [iOS]
+    settings:
+      base:
+        PRODUCT_NAME: UpliftOS
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).upliftos
+        TARGETED_DEVICE_FAMILY: "1,2,6"
+        SUPPORTS_MACCATALYST: YES
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_ENTITLEMENTS: Config/UpliftOS.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Config/UpliftOS-mac.entitlements
+    info:
+      path: Config/UpliftOS-Info.plist
+      properties:
+        CFBundleDisplayName: UPLIFT OS
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        ITSAppUsesNonExemptEncryption: false
+        UpliftAppGroup: $(APP_GROUP)
+        NSSupportsLiveActivities: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIAppFonts:
+          - Inter-Light.ttf
+          - Inter-Regular.ttf
+          - Inter-Medium.ttf
+        CFBundleURLTypes:
+          - CFBundleURLName: $(BUNDLE_PREFIX).upliftos
+            CFBundleURLSchemes: [uplift]
+
+  # Home screen widgets (iPhone, iPad, Mac), lock screen widgets and the Live Activity.
+  UpliftWidgets:
+    type: app-extension
+    supportedDestinations: [iOS, macCatalyst]
+    deploymentTarget:
+      iOS: "17.0"
+      macCatalyst: "17.0"
+    sources:
+      - path: Widgets
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_NAME: UpliftWidgets
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).upliftos.widgets
+        TARGETED_DEVICE_FAMILY: "1,2,6"
+        SUPPORTS_MACCATALYST: YES
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        SKIP_INSTALL: YES
+        CODE_SIGN_ENTITLEMENTS: Config/UpliftWidgets.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Config/UpliftWidgets-mac.entitlements
+    info:
+      path: Config/UpliftWidgets-Info.plist
+      properties:
+        CFBundleDisplayName: UPLIFT OS
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UpliftAppGroup: $(APP_GROUP)
+        UIAppFonts:
+          - Inter-Light.ttf
+          - Inter-Regular.ttf
+          - Inter-Medium.ttf
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  # Apple Watch app (single target, watchOS 10).
+  UpliftWatch:
+    type: application
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - path: Watch
+      - path: Shared/Models.swift
+      - path: Shared/Theme.swift
+      - path: Shared/WidgetCatalog.swift
+      - path: Shared/LiveData.swift
+      - path: Shared/SharedStore.swift
+      - path: Shared/Fonts
+    dependencies:
+      - target: UpliftWatchWidgets
+    settings:
+      base:
+        PRODUCT_NAME: UpliftWatch
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).upliftos.watchkitapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_ENTITLEMENTS: Config/UpliftWatch.entitlements
+    info:
+      path: Config/UpliftWatch-Info.plist
+      properties:
+        CFBundleDisplayName: UPLIFT OS
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: $(BUNDLE_PREFIX).upliftos
+        WKRunsIndependentlyOfCompanionApp: false
+        UpliftAppGroup: $(APP_GROUP)
+        UIAppFonts:
+          - Inter-Light.ttf
+          - Inter-Regular.ttf
+          - Inter-Medium.ttf
+        CFBundleURLTypes:
+          - CFBundleURLName: $(BUNDLE_PREFIX).upliftos.watchkitapp
+            CFBundleURLSchemes: [uplift]
+
+  # Watch complications (Smart Stack and watch faces).
+  UpliftWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - path: Widgets/UpliftWidgetBundle.swift
+      - path: Widgets/GlanceWidget.swift
+      - path: Shared/Models.swift
+      - path: Shared/Theme.swift
+      - path: Shared/WidgetCatalog.swift
+      - path: Shared/LiveData.swift
+      - path: Shared/SharedStore.swift
+      - path: Shared/Fonts
+    settings:
+      base:
+        PRODUCT_NAME: UpliftWatchWidgets
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).upliftos.watchkitapp.widgets
+        SKIP_INSTALL: YES
+        CODE_SIGN_ENTITLEMENTS: Config/UpliftWatchWidgets.entitlements
+    info:
+      path: Config/UpliftWatchWidgets-Info.plist
+      properties:
+        CFBundleDisplayName: UPLIFT OS
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UpliftAppGroup: $(APP_GROUP)
+        UIAppFonts:
+          - Inter-Light.ttf
+          - Inter-Regular.ttf
+          - Inter-Medium.ttf
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+schemes:
+  UPLIFT OS:
+    build:
+      targets:
+        UpliftOS: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+
+  UPLIFT OS Watch:
+    build:
+      targets:
+        UpliftWatch: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+
+  UPLIFT OS Widgets:
+    build:
+      targets:
+        UpliftWidgets: all
+        UpliftOS: all
+    run:
+      config: Debug
+      askForAppToLaunch: true
+      launchAutomaticallySubstyle: "2"

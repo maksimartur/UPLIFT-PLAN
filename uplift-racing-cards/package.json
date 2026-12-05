@@ -1,0 +1,31 @@
+{
+  "name": "uplift-racing-cards",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Animated UPLIFT Racing membership cards (Solo, Buddies, Founders) built with Remotion",
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "node render.mjs",
+    "build:preview": "esbuild web/entry.tsx --bundle --minify --format=iife --jsx=automatic --target=es2020 --define:process.env.NODE_ENV='\"production\"' --legal-comments=none --outfile=web/dist/player.js",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@fontsource/anton": "5.3.0",
+    "@fontsource/inter": "5.3.0",
+    "@fontsource/playfair-display": "5.3.0",
+    "@remotion/bundler": "4.0.547",
+    "@remotion/cli": "4.0.547",
+    "@remotion/fonts": "4.0.547",
+    "@remotion/player": "4.0.547",
+    "@remotion/renderer": "4.0.547",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.547"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.8",
+    "@types/react-dom": "19.1.6",
+    "esbuild": "0.28.2",
+    "typescript": "5.8.3"
+  }
+}

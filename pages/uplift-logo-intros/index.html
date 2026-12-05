@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UPLIFT logo intros</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@900&family=Jost:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, studio-clean, the way a fine line tattoo shop presents itself.
+   IDEA: a contact sheet of ten white cards, each one a reel of the same mark.
+   PICTURE: the slashed UPLIFT wordmark, animated ten ways, inside raised white cards.
+   COLOUR and TYPE: white, black and silver grey only; Playfair Display Black for the mark, Jost for words.
+   LAYOUT: modest title, then a numbered grid; one column on a phone. */
+:root{color-scheme:light;--bg:#f2f2f0;--ink:#0d0d0d;--mute:#76767a;--line:#e2e2df;--sw:5px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Jost,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px);max-width:1240px;margin:0 auto}
+header{display:grid;gap:18px;padding-bottom:8px}
+header .mark{width:120px}
+h1{font:700 clamp(32px,5vw,48px)/1.05 Jost,sans-serif;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.lede{margin:0;color:var(--mute);max-width:56ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{font:500 15px Jost,sans-serif;min-height:44px;padding:0 20px;border-radius:999px;border:0;cursor:pointer;background:var(--ink);color:#fff;box-shadow:0 8px 18px -10px rgba(0,0,0,.6)}
+.btn.ghost{background:#fff;color:var(--ink);box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(0,0,0,.08),0 8px 18px -12px rgba(0,0,0,.3)}
+.btn[aria-pressed=false]{color:var(--mute)}
+.btn:focus-visible,.stage:focus-visible,.re:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:clamp(18px,2.4vw,30px);padding-top:18px}
+.tile{position:relative;border-radius:28px;background:linear-gradient(165deg,#fff 0%,#fbfbfa 55%,#f3f3f2 100%);box-shadow:inset 0 1px 0 #fff,inset 0 -2px 4px rgba(0,0,0,.035),0 1px 2px rgba(0,0,0,.05),0 22px 44px -24px rgba(0,0,0,.28);overflow:hidden}
+.tile::before{content:"";position:absolute;left:12%;right:12%;top:0;height:1px;background:linear-gradient(90deg,transparent,#fff 30%,#d9dadc 50%,#fff 70%,transparent);pointer-events:none}
+.stage{position:relative;aspect-ratio:4/3;display:grid;place-items:center;cursor:pointer;background:radial-gradient(120% 90% at 50% 40%,#fff 0%,#fafaf9 60%,#f1f1f0 100%);border-bottom:1px solid var(--line);overflow:hidden}
+.stage>svg{width:80%;overflow:visible}
+.cap{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:14px 14px 14px 18px}
+.no{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;font:500 14px Jost,sans-serif}
+.cap h2{font:700 18px/1.2 Jost,sans-serif;margin:0}
+.cap p{margin:2px 0 0;font-size:14px;color:var(--mute);line-height:1.35}
+.re{width:44px;height:44px;border-radius:50%;border:0;background:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(0,0,0,.1),0 6px 14px -8px rgba(0,0,0,.35)}
+.re svg{width:18px;height:18px}
+.spin{order:-2}.calm{order:-4;grid-column:span 1}.face.mf{overflow:visible}.bgl{position:absolute;inset:0;border-radius:9%/6.4%}.lead{order:-3;grid-column:1/-1}.lead .stage{aspect-ratio:16/9}@media(max-width:600px){.lead .stage{aspect-ratio:4/3}}.gs{grid-area:1/1;width:34%;height:6%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.26),transparent);transform:translateY(560%);pointer-events:none}
+.feat{order:-1;grid-column:1/-1}.feat .stage{aspect-ratio:16/9}@media(max-width:600px){.feat .stage{aspect-ratio:4/3}}
+.note{color:var(--mute);font-size:14px;margin:28px 0 0}
+/* the mark */
+.ch{font-family:"Playfair Display","Bodoni 72",Didot,Georgia,serif;font-weight:900;font-size:100px;fill:var(--ink);transform-box:fill-box;transform-origin:50% 100%}
+.sl{stroke:var(--ink);stroke-width:var(--sw);stroke-linecap:round;transform-box:fill-box}
+.tb{transform-box:fill-box;transform-origin:50% 50%}
+.tr{stroke:var(--ink);stroke-width:1.4px;stroke-dasharray:1600 1600;stroke-opacity:0}
+/* cards */
+.look{background:linear-gradient(155deg,#fff 0%,#f8f8f7 50%,#ececeb 100%);box-shadow:inset 0 1px 0 #fff,inset 0 -1px 2px rgba(0,0,0,.06),0 2px 4px rgba(0,0,0,.06),0 22px 34px -18px rgba(0,0,0,.4)}
+.table{position:absolute;inset:0;display:grid;grid-template:100%/100%;place-items:center;perspective:1000px}
+.cd{grid-area:1/1;height:var(--h);aspect-ratio:.7;position:relative;transform-style:preserve-3d;-webkit-transform-style:preserve-3d}
+.face{position:absolute;inset:0;border-radius:9%/6.4%;display:grid;place-items:center;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;container-type:size}
+.face svg{width:82%;overflow:visible;position:relative}
+.bkk,.dark{background:linear-gradient(160deg,#2c2c2c 0%,#0b0b0b 58%,#1d1d1d 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 4px rgba(0,0,0,.12),0 22px 34px -18px rgba(0,0,0,.55)}
+.bkk::before{content:"";position:absolute;inset:5.5%;border-radius:7%/5%;border:1px solid rgba(255,255,255,.1)}
+.bkk::after{content:"";position:absolute;left:50%;top:24%;height:52%;width:1.6px;border-radius:2px;background:linear-gradient(#ededee,#8d8f92 50%,#d6d7d9);transform:translateX(-50%) rotate(28deg)}
+.bk{transform:rotateY(180deg)}
+.dark span{color:#f2f2f2;font:500 11cqw Jost,sans-serif;letter-spacing:.1em}
+.sheen{position:absolute;inset:-30%;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.95) 50%,rgba(205,207,210,.35) 54%,transparent 62%);transform:translateX(-120%);pointer-events:none;z-index:2}
+@media(max-width:600px){.cap{padding:12px 12px 12px 14px}.stage>svg{width:84%}}
+</style></head><body>
+<main class="band">
+<header>
+<svg class="mark" id="hmark" aria-label="UPLIFT"></svg>
+<h1>Card tricks for your logo</h1>
+<p class="lede">First, two calmer takes: Quiet turn and Mark first. Then Carousel into Spin up and Carousel into Vortex. Then three takes on Spin up, Cascade and Orbit combined, and the other card tricks, played with your white cards and black card backs. Tap one to watch it again, or leave loop on to keep them all running.</p>
+<div class="bar"><button class="btn" id="all">Play all</button><button class="btn ghost" id="loop" aria-pressed="true">Loop on</button></div>
+</header>
+<section class="grid" id="grid" aria-label="Logo intros"></section>
+<p class="note">The wordmark here is rebuilt from your screenshot in Playfair Display Black with the hairline slash. Send me the original logo file and I'll swap it in.</p>
+</main>
+<script>
+{
+const EO='cubic-bezier(.16,1,.3,1)',EIO='cubic-bezier(.65,0,.35,1)';
+const eo=p=>1-Math.pow(1-p,3),eio=p=>p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
+const f=v=>+v.toFixed(2);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let G;
+function geo(){
+  const c=document.createElement('canvas').getContext('2d');
+  c.font="900 100px 'Playfair Display','Bodoni 72',Didot,Georgia,serif";
+  const w=[...'UPLIFT'],adv=w.map(ch=>c.measureText(ch).width),fm=c.measureText('UPLIFT');
+  const C=c.measureText('H').actualBoundingBoxAscent||71;
+  const k=(fm.width-adv.reduce((a,b)=>a+b,0))/5;
+  let i0=fm.actualBoundingBoxLeft,i1=fm.actualBoundingBoxRight;
+  if(!(i1>0)){i0=-2;i1=fm.width-2}
+  const t=Math.max(-3,Math.min(10,(5.13*C-(i0+i1))/5));
+  const xs=[];let x=0;adv.forEach(a=>{xs.push(x);x+=a+t+k});
+  const L=-i0,R=i1+5*t,W=R-L,X=r=>L+r*W;
+  const A={x:X(.705),y:-2.43*C},B={x:X(.30),y:1.46*C};
+  const at=y=>({x:A.x+(y-A.y)*(B.x-A.x)/(B.y-A.y),y});
+  const len=Math.hypot(B.x-A.x,B.y-A.y),d={x:(B.x-A.x)/len,y:(B.y-A.y)/len},n={x:d.y,y:-d.x};
+  const y0=-2.75*C,vh=4.55*C;
+  G={w,adv,xs,C,L,R,W,A,B,U1:at(-1.3*C),L1:at(.36*C),d,n,sw:.072*C,y0,vh,
+     P:t=>({x:A.x+t*(B.x-A.x),y:A.y+t*(B.y-A.y)}),
+     x0:L-.14*W,vw:1.28*W,vb:`${f(L-.14*W)} ${f(y0)} ${f(1.28*W)} ${f(vh)}`,vbt:`${f(L-.06*W)} ${f(y0)} ${f(1.12*W)} ${f(vh)}`};
+  document.documentElement.style.setProperty('--sw',f(G.sw)+'px');
+}
+const ln=(p,q,cls,ex='')=>`<line class="${cls}" x1="${f(p.x)}" y1="${f(p.y)}" x2="${f(q.x)}" y2="${f(q.y)}" ${ex}/>`;
+const segs=(ex='')=>ln(G.A,G.U1,'sl s1',ex)+ln(G.L1,G.B,'sl s2',ex);
+const word=(cls='',ex='')=>G.xs.map((x,i)=>`<text class="ch ${cls}" x="${f(x)}" y="0" ${ex}>${G.w[i]}</text>`).join('');
+const svg=(inner,tight)=>`<svg viewBox="${tight?G.vbt:G.vb}" aria-hidden="true">${inner}</svg>`;
+const DASH='pathLength="1" stroke-dasharray="1"';
+const pts=a=>a.map(p=>f(p.x)+','+f(p.y)).join(' ');
+const band=h=>{const p=G.P(-1.5),q=G.P(2.5);return pts([{x:p.x-h,y:p.y},{x:q.x-h,y:q.y},{x:q.x+h,y:q.y},{x:p.x+h,y:p.y}])};
+const half=s=>{const p=G.P(-3),q=G.P(4),b=3*G.W*s;return pts([p,q,{x:q.x+b,y:q.y},{x:p.x+b,y:p.y}])};
+const tr=v=>`translate(${f(v.x)}px,${f(v.y)}px)`;
+
+const TX=(x,y,r,rx,ry,s=1)=>`translate(${f(x)}%,${f(y)}%) rotate(${f(r)}deg) rotateX(${f(rx)}deg) rotateY(${f(ry)}deg) scale(${f(s)})`;
+const T=(x,y,r,ry,s=1)=>`translate(${f(x)}%,${f(y)}%) rotate(${f(r)}deg) rotateY(${f(ry)}deg) scale(${f(s)})`;
+const K=(dur,pts)=>pts.map(([ms,tf,ease])=>({offset:ms/dur,transform:tf,easing:ease||EIO}));
+const face=k=>k==='logo'?`<div class="face look"><div class="sheen"></div>${svg(word()+segs(DASH),true)}</div>`:k==='blank'?`<div class="face bkk"></div>`:`<div class="face dark"><span>${k}</span></div>`;
+const card=(k,cls,tf,ex='')=>`<div class="cd ${cls}" style="transform:${tf};${ex}">${face(k)}<div class="face bkk bk"></div></div>`;
+const tbl=(h,inner)=>`<div class="table" style="--h:${h}%">${inner}</div>`;
+const sheen=(r,A,delay)=>A(r.querySelector('.sheen'),[{transform:'translateX(-120%)'},{transform:'translateX(120%)'}],{duration:1100,delay,easing:EIO});
+const fade=(r,A,d=300)=>r.querySelectorAll('.cd').forEach(e=>A(e,[{opacity:0},{opacity:1}],{duration:d}));
+const BK=[[-10,-4,-14],[8,3,10],[-5,5,-6],[11,-2,15],[-2,1,-3]],CK=[[-12,-3,-15],[11,4,12],[-3,5,-5],[7,-3,9]],SY=i=>f(1.6*(CK.length-i));
+
+const I=[
+{name:'Deal and reveal',desc:'Three backs are dealt in and turn over, your mark in the middle.',len:2800,
+ html:()=>tbl(62,card('PIERCING','a',T(-60,4,-7,0))+card('TATTOO','b',T(60,4,7,0))+card('logo','c',T(0,0,0,0))),
+ play(r,A){const D=2800,[a,b,c]=r.querySelectorAll('.cd');
+  const side=(e,x,rz,d0,f0)=>A(e,K(D,[[0,T(0,170,-25,180)],[d0,T(0,170,-25,180),EO],[d0+550,T(x,4,rz,180)],[f0,T(x,4,rz,180)],[f0+250,T(x,-2,rz,90,1.04)],[f0+500,T(x,4,rz,0)],[D,T(x,4,rz,0)]]),{duration:D});
+  side(a,-60,-7,0,1500);side(b,60,7,150,1650);
+  A(c,K(D,[[0,T(0,170,-25,180)],[300,T(0,170,-25,180),EO],[850,T(0,0,0,180)],[1100,T(0,0,0,180)],[1350,T(0,-8,0,90,1.08)],[1650,T(0,0,0,0)],[D,T(0,0,0,0)]]),{duration:D});
+  sheen(r,A,1700)}},
+{name:'Riffle shuffle',desc:'The deck splits and riffles twice, then the top card turns.',len:2900,
+ html:()=>tbl(66,BK.map((p,i)=>card('blank','k',T(p[0]*.3,2,p[2]*.45,180))).join('')+card('logo','top',T(0,0,0,0))),
+ play(r,A){const D=2900,cs=[...r.querySelectorAll('.cd')];
+  cs.forEach((e,i)=>{const pile=T(0,-i*1.4,0,180),out=i%2?T(58,-i*.8,8,180):T(-58,-i*.8,-8,180),last=i<5?T(BK[i][0]*.3,2,BK[i][2]*.45,180):T(0,0,0,0);
+   const pts=[[0,T(0,20,0,180,.92),EO],[300,pile],[600,out],[650,out],[1000,pile],[1050,pile],[1350,out],[1400,out],[1750,pile],[1850,pile]];
+   if(i<5)pts.push([2350,last],[D,last]);else pts.push([2100,T(0,-12,0,180,1.04)],[2350,T(0,-10,0,90,1.07)],[2650,last],[D,last]);
+   A(e,K(D,pts),{duration:D})});
+  fade(r,A);sheen(r,A,2600)}},
+{name:'Fan and fold',desc:'A hand of backs fans open, folds shut and flips to the front.',len:2800,
+ html:()=>tbl(64,[-6,-3.6,-1.2,1.2,3.6,6].map(a=>card('blank','k',T(0,0,a,180),'transform-origin:50% 125%')).join('')+card('logo','top',T(0,0,0,0),'transform-origin:50% 125%')),
+ play(r,A){const D=2800,cs=[...r.querySelectorAll('.cd')],fan=[-40,-27,-13,13,27,40,0],end=[-6,-3.6,-1.2,1.2,3.6,6];
+  cs.forEach((e,i)=>{const pts=[[0,T(0,24,0,180,.9),EO],[300,T(0,0,0,180)],[1000,T(0,0,fan[i],180)],[1300,T(0,0,fan[i],180)],[1800,T(0,0,0,180)],[1900,T(0,0,0,180)]];
+   if(i<6)pts.push([2500,T(0,0,end[i],180)],[D,T(0,0,end[i],180)]);else pts.push([2200,T(0,-6,0,90,1.05)],[2500,T(0,0,0,0)],[D,T(0,0,0,0)]);
+   A(e,K(D,pts),{duration:D})});
+  fade(r,A);sheen(r,A,2450)}},
+{name:'Spin up',desc:'One card spins in from far away and lands face up.',len:2700,
+ html:()=>tbl(74,card('logo','c',T(0,0,0,0))),
+ play(r,A){const D=2700,c=r.querySelector('.cd');
+  A(c,K(D,[[0,T(0,0,-14,-1260,.25),'cubic-bezier(.2,.7,.2,1)'],[1700,T(0,0,2,10,1.03)],[2000,T(0,0,0,0)],[D,T(0,0,0,0)]]),{duration:D});
+  fade(r,A);sheen(r,A,1900)}},
+{name:'Carousel',desc:'The deck slides in like your app and the cards turn over.',len:2700,
+ html:()=>tbl(60,['blank','PIERCING','logo','TATTOO','blank'].map((k,i)=>card(k,'k',ctf(i-2,1),`z-index:${10-Math.abs(i-2)*3}`)).join('')),
+ play(r,A,Tw){const cs=[...r.querySelectorAll('.cd')],D=2700;
+  const win=(t,t0,d)=>Math.max(0,Math.min(1,(t-t0)/d));
+  Tw({dur:D,ease:p=>p,step:p=>{const t=p*D,sl=eo(win(t,0,1700));
+   cs.forEach((e,i)=>{const k=i-2,s=k+4*(1-sl),q=eio(win(t,k===0?1650:1850+Math.abs(k)*120,550));
+    e.style.transform=ctf(s,q);e.style.zIndex=10-Math.round(Math.abs(s)*3)})}})}},
+{name:'Find the card',desc:'Three cards turn down and swap places. Yours ends up in the middle.',len:3100,
+ html:()=>tbl(52,card('PIERCING','a',T(112,0,0,0))+card('TATTOO','c',T(-112,0,0,0))+card('logo','b',T(0,0,0,0))),
+ play(r,A){const D=3100,X=112,cs=r.querySelectorAll('.cd');
+  const go=(e,pts)=>A(e,K(D,pts.map(([ms,x,y,ry,s])=>[ms,T(x*X,y,0,ry,s||1)])),{duration:D});
+  go(cs[0],[[0,-1,0,0],[500,-1,0,0],[675,-1,-6,90,1.04],[850,-1,0,180],[950,-1,0,180],[1125,-.5,14,180],[1300,0,0,180],[1350,0,0,180],[1525,.5,14,180],[1700,1,0,180],[2450,1,0,180],[2650,1,-6,90,1.04],[2850,1,0,0],[D,1,0,0]]);
+  go(cs[2],[[0,0,0,0],[500,0,0,0],[675,0,-6,90,1.04],[850,0,0,180],[950,0,0,180],[1125,-.5,-14,180],[1300,-1,0,180],[1750,-1,0,180],[1925,-.5,14,180],[2100,0,0,180],[2250,0,0,180],[2450,0,-10,90,1.07],[2650,0,0,0],[D,0,0,0]]);
+  go(cs[1],[[0,1,0,0],[500,1,0,0],[675,1,-6,90,1.04],[850,1,0,180],[1350,1,0,180],[1525,.5,-14,180],[1700,0,0,180],[1750,0,0,180],[1925,-.5,-14,180],[2100,-1,0,180],[2450,-1,0,180],[2650,-1,-6,90,1.04],[2850,-1,0,0],[D,-1,0,0]]);
+  fade(r,A);sheen(r,A,2700)}},
+{name:'Drop and flip',desc:'A card drops, bounces, flips over and the slash draws in.',len:2900,
+ html:()=>tbl(74,card('logo','c',T(0,0,0,0))),
+ play(r,A){const D=2900,c=r.querySelector('.cd');
+  A(c,K(D,[[0,T(0,-190,-14,180),'cubic-bezier(.55,0,1,.45)'],[520,T(0,0,0,180),'ease-out'],[640,T(0,-9,2,180),'ease-in'],[760,T(0,0,0,180),'ease-out'],[840,T(0,-3,-1,180),'ease-in'],[920,T(0,0,0,180)],[1050,T(0,0,0,180)],[1300,T(0,-16,0,90,1.06)],[1550,T(0,0,0,0)],[1650,T(0,-2,0,-6)],[1750,T(0,0,0,0)],[D,T(0,0,0,0)]]),{duration:D});
+  r.querySelectorAll('.sl').forEach((e,i)=>A(e,[{strokeDashoffset:1},{strokeDashoffset:0}],{duration:450,delay:1750+i*200,easing:EIO}));
+  sheen(r,A,2250)}},
+{name:'Cascade',desc:'Backs tumble onto an uneven pile, your card lands on top, then the stack squares itself up.',len:3500,
+ html:()=>tbl(62,CK.map((p,i)=>card('blank','k',T(0,SY(i),0,180))).join('')+card('logo','top',T(0,0,0,0))),
+ play(r,A){const D=3400,cs=[...r.querySelectorAll('.cd')],n=cs.length-1,R=(a,b)=>a+Math.random()*(b-a),lp=(a,b,p)=>a+(b-a)*p,base=[0,320,450,830],Q='cubic-bezier(.22,1,.36,1)';
+  cs.forEach((e,i)=>{let pts;
+   if(i<n){const [x,y,z]=CK[i],d=Math.max(0,base[i]+R(-50,50)),du=R(380,650),sx=x+R(-70,70),sr=z+R(-75,75),fl=R(-45,45),bh=R(1,5),dr=R(-22,22),st=T(sx,-215,sr,180+fl),fx=2300+i*70;
+    pts=[[0,st],[d,st,'cubic-bezier(.45,0,.85,.55)'],[d+du*.55,T(lp(sx,x,.45)+dr,-95,lp(sr,z,.55),180-fl*.5),'cubic-bezier(.3,0,.9,.6)'],[d+du,T(x,y,z,180),'ease-out'],[d+du+90,T(x+R(-1.5,1.5),y-bh,z+R(-3,3),180),'ease-in'],[d+du+190,T(x,y,z,180)],[fx,T(x,y,z,180),Q],[fx+750,T(0,SY(i),0,180)],[D,T(0,SY(i),0,180)]]}
+   else{const d=1300+R(0,160),sx=R(-30,30),st=T(sx,-225,R(-34,-14),0,1.1),lx=R(-7,7),lr=R(-8,8);
+    pts=[[0,st],[d,st,'cubic-bezier(.45,0,.85,.55)'],[d+300,T(sx*.4+R(-8,8),-95,lr*2,0,1.05),'cubic-bezier(.3,0,.9,.6)'],[d+540,T(lx,0,lr,0),'ease-out'],[d+650,T(lx,-3,lr,0,1.01),'ease-in'],[d+760,T(lx,0,lr,0)],[2380,T(lx,0,lr,0),Q],[3130,T(0,0,0,0)],[D,T(0,0,0,0)]]}
+   A(e,K(D,pts),{duration:D})});
+  sheen(r,A,2950)}},
+{name:'Lift off',desc:'A black card wiggles, swings open and flies off your card.',len:2900,
+ html:()=>tbl(74,card('logo','b',T(0,0,0,0))+card('blank','t',T(-170,-24,-24,-120),'transform-origin:0% 50%;opacity:0')),
+ play(r,A){const D=2900,[b,t]=r.querySelectorAll('.cd');
+  A(b,K(D,[[0,T(0,8,0,0,.94),EO],[400,T(0,0,0,0)],[D,T(0,0,0,0)]]),{duration:D});
+  A(t,K(D,[[0,T(0,8,0,0,.94),EO],[400,T(0,0,0,0)],[700,T(0,0,0,0)],[800,T(0,0,-3,0)],[900,T(0,0,3,0)],[1000,T(0,0,-2,0)],[1100,T(0,0,0,0)],[1500,T(0,0,0,-60),'cubic-bezier(.5,0,.75,0)'],[2000,T(-170,-24,-24,-120)],[D,T(-170,-24,-24,-120)]]),{duration:D});
+  A(b,[{opacity:0},{opacity:1}],{duration:300});
+  A(t,[{opacity:0},{offset:.1,opacity:1},{offset:1850/D,opacity:1},{offset:2000/D,opacity:0},{opacity:0}],{duration:D});
+  r.querySelectorAll('.sl').forEach((e,i)=>A(e,[{strokeDashoffset:1},{strokeDashoffset:0}],{duration:450,delay:1650+i*200,easing:EIO}));
+  sheen(r,A,2200)}},
+{name:'Orbit',desc:'Two cards circle your card, then settle beside it like the app.',len:2600,
+ html:()=>tbl(60,card('PIERCING','a',T(-58,4,-4,0,.9),'z-index:1')+card('TATTOO','b',T(58,4,4,0,.9),'z-index:1')+card('logo','c',T(0,0,0,0),'z-index:10')),
+ play(r,A,Tw){const [a,b,c]=r.querySelectorAll('.cd'),D=2600;
+  Tw({dur:D,ease:p=>p,step:p=>{const t=p*D,p1=eo(Math.min(1,t/1900)),o=Math.min(1,t/300);
+   c.style.transform=T(0,0,-20*(1-p1),720*(1-p1),.25+.75*p1);c.style.opacity=o;
+   [[a,Math.PI],[b,0]].forEach(([e,aF])=>{const an=aF+(1-p1)*3*Math.PI,d=Math.sin(an);
+    e.style.transform=T(58*Math.cos(an),4-10*d,4*Math.cos(an),540*(1-p1),.9+.12*d);e.style.zIndex=d>.15?20:1;e.style.opacity=o})}});
+  sheen(r,A,2000)}},
+{name:'Cascade and orbit',desc:'Backs rain onto a pile, your card lands on top, then two cards lift out and circle it.',len:4100,feat:true,
+ html:()=>tbl(58,[[-4],[3],[-2]].map(([a])=>card('blank','k',T(0,0,a,180),'z-index:1')).join('')+card('PIERCING','sd',T(-58,4,-4,0,.9),'z-index:1')+card('TATTOO','sd',T(58,4,4,0,.9),'z-index:1')+card('logo','top',T(0,0,0,0),'z-index:10')),
+ play(r,A,Tw){const cs=[...r.querySelectorAll('.cd')],D=4000,P=[[-10,-4,-14],[8,3,10],[-5,5,-6],[11,-2,15],[-12,2,-9]],tidy=[-4,3,-2];
+  const cl=v=>Math.max(0,Math.min(1,v)),lerp=(a,b,p)=>a+(b-a)*p;
+  const R=(a,b)=>a+Math.random()*(b-a),V=[0,150,380,460,700].map(b=>({d:Math.max(0,b+R(-50,50)),du:R(400,620),s:R(-70,70)}));
+  const fall=(t,d,x,y,z,s,du=460)=>{const q=(t-d)/du;if(q<=0)return[x*2,-215,z+s];if(q<1){const e=q*q;return[lerp(x*2,x,e),lerp(-215,y,e),lerp(z+s,z,e)]}const b=(t-d-du)/160;return[x,y-(b<1?3*Math.sin(Math.PI*b):0),z]};
+  r.querySelectorAll('.top .sl').forEach((e,i)=>A(e,[{strokeDashoffset:1},{strokeDashoffset:0}],{duration:420,delay:1700+i*180,easing:EIO}));
+  Tw({dur:D,ease:p=>p,step:p=>{const t=p*D,o=eo(cl((t-1850)/1650)),tg=eio(cl((t-1850)/1300));
+   cs.forEach((e,i)=>{
+    if(i<3){const [x,y,z]=fall(t,V[i].d,...P[i],V[i].s,V[i].du);e.style.transform=T(lerp(x,0,tg),lerp(y,0,tg),lerp(z,tidy[i],tg),180)}
+    else if(i<5){const [x,y,z]=fall(t,V[i].d,...P[i],V[i].s,V[i].du),aF=i===3?Math.PI:0,an=aF+(1-o)*2*Math.PI,R=Math.min(1,o*2.5),d=Math.sin(an)*R;
+     if(t<1850){e.style.transform=T(x,y,z,180);e.style.zIndex=1}
+     else{e.style.transform=T(lerp(x,0,R)+58*Math.cos(an)*R,lerp(y,4,R)-10*d,lerp(z,i===3?-4:4,o),540*(1-o),1+(.9-1)*R+.12*d);e.style.zIndex=d>.15?20:1}}
+    else{const q=cl((t-1050)/500);
+     if(q<1)e.style.transform=T(0,lerp(-225,0,q*q),lerp(-30,0,q*q),0,lerp(1.1,1,q*q));
+     else{const b=cl((t-1550)/200);e.style.transform=T(0,-4*Math.sin(Math.PI*b),0,0,1+.01*Math.sin(Math.PI*b))}}})}});
+  sheen(r,A,3550)}},
+{name:'Spin up: coin toss',desc:'Your card is flicked up like a coin, flips through the air and lands face up.',len:3000,spin:true,
+ html:()=>tbl(66,`<div class="gs"></div>`+card('logo','c',TX(0,0,0,0,0,1))),
+ play(r,A,Tw){const c=r.querySelector('.cd'),g=r.querySelector('.gs'),D=2900;
+  r.querySelectorAll('.sl').forEach((e,i)=>A(e,[{strokeDashoffset:1},{strokeDashoffset:0}],{duration:420,delay:2050+i*180,easing:EIO}));
+  Tw({dur:D,ease:p=>p,step:p=>{const t=p*D;let y,rx,r0,s,h;
+   if(t<1500){const q=t/1500,e=1-Math.pow(1-q,1.6);y=(1-q)*170-560*q*(1-q);rx=-1800*(1-e);r0=14*Math.sin(Math.PI*q)*(1-q);s=.8+.2*q+.3*Math.sin(Math.PI*q);h=Math.max(0,-y)/140}
+   else{const q=(t-1500)/900,k=Math.exp(-4*q);rx=q<1?22*k*Math.sin(q*Math.PI*3):0;y=q<1?-5*k*Math.abs(Math.sin(q*Math.PI*2)):0;r0=0;s=1;h=0}
+   c.style.transform=TX(0,y,r0,rx,0,s);g.style.transform=`translateY(560%) scale(${f(1-.55*Math.min(1,h))})`;g.style.opacity=f(1-.6*Math.min(1,h))}});
+  sheen(r,A,2300)}},
+{name:'Spin up: vortex',desc:'Your card spirals in out of a trail of black cards and snaps still.',len:2900,spin:true,
+ html:()=>tbl(66,[1,2,3,4].map(()=>card('blank','gh',T(0,0,0,0),'opacity:0')).join('')+card('logo','c',T(0,0,0,0))),
+ play(r,A){const D=2400,cs=[...r.querySelectorAll('.cd')],N=12,pts=[];
+  for(let j=0;j<=N;j++){const u=j/N,e=1-Math.pow(1-u,2.4),th=(1-e)*2.6*Math.PI,R=150*(1-e);
+   pts.push([u*1800,T(R*Math.cos(th),R*Math.sin(th)*.55,-200*(1-e),-1080*(1-e),.15+.89*e),'linear'])}
+  pts.push([2050,T(0,0,0,0,1)],[D,T(0,0,0,0,1)]);
+  const kf=K(D,pts);
+  cs.forEach((e,i)=>{const main=i===cs.length-1,d=main?0:(4-i)*70;
+   A(e,kf,{duration:D,delay:d});
+   if(main)A(e,[{opacity:0},{opacity:1}],{duration:250});
+   else A(e,[{opacity:0},{offset:.06,opacity:.5-i*.08},{offset:1700/D,opacity:.35-i*.06},{offset:1900/D,opacity:0},{opacity:0}],{duration:D,delay:d})});
+  r.querySelectorAll('.sl').forEach((e,i)=>A(e,[{strokeDashoffset:1},{strokeDashoffset:0}],{duration:420,delay:2000+i*180,easing:EIO}));
+  sheen(r,A,2250)}},
+{name:'Spin up: spin and stop',desc:'Your card spins like a top, slows to a stop and opens up the deck.',len:3500,spin:true,
+ html:()=>tbl(60,`<div class="gs"></div>`+card('PIERCING','sd',T(-58,4,-4,0,.9),'z-index:1')+card('TATTOO','sd',T(58,4,4,0,.9),'z-index:1')+card('logo','c',T(0,0,0,0),'z-index:10')),
+ play(r,A,Tw){const [a,b,c]=r.querySelectorAll('.cd'),g=r.querySelector('.gs'),D=3400;
+  const side=(e,x,z,ts)=>{const q=eo(Math.max(0,Math.min(1,(ts-2650)/650)));e.style.transform=T(x*q,4*q,z*q,0,.9);e.style.opacity=q>0?1:0};
+  Tw({dur:D,ease:p=>p,step:p=>{const t=p*D,q=Math.min(1,t/2400),ry=t<2400?2160*(1-Math.pow(1-q,3)):2160+16*Math.exp(-5*(t-2400)/700)*Math.sin((t-2400)/700*Math.PI*2.5);
+   const drop=eo(Math.min(1,t/350));
+   c.style.transform=T(0,-24*(1-drop),0,ry,.9+.1*drop);c.style.opacity=f(drop);
+   g.style.transform=`translateY(520%) scaleX(${f(.35+.65*Math.abs(Math.cos(ry*Math.PI/180)))})`;g.style.opacity=f(drop);
+   side(a,-58,-4,t);side(b,58,4,t)}});
+  sheen(r,A,3000)}},
+{name:'Carousel into spin up',desc:'The deck slides in like your app, then your card lifts out, spins and lands face up.',len:3900,lead:true,
+ html:()=>tbl(58,['blank','PIERCING','logo','TATTOO','blank'].map((k,i)=>card(k,'k',ctf(i-2,1),`z-index:${10-Math.abs(i-2)*3}`)).join('')),
+ play(r,A,Tw){const cs=[...r.querySelectorAll('.cd')],D=3700;
+  const win=(t,t0,d)=>Math.max(0,Math.min(1,(t-t0)/d));
+  r.querySelectorAll('.sl').forEach((e,i)=>A(e,[{strokeDashoffset:1},{strokeDashoffset:0}],{duration:420,delay:3050+i*180,easing:EIO}));
+  Tw({dur:D,ease:p=>p,step:p=>{const t=p*D,sl=eo(win(t,0,1700));
+   cs.forEach((e,i)=>{const k=i-2,s=k+4*(1-sl);
+    if(k!==0){const q=eio(win(t,2750+(Math.abs(k)-1)*150,550));e.style.transform=ctf(s,q);e.style.zIndex=10-Math.round(Math.abs(s)*3);return}
+    const u=win(t,1750,1300),lift=Math.sin(Math.PI*u),ry=180+1260*(1-Math.pow(1-u,3)),w=t>3050?10*Math.exp(-6*(t-3050)/500)*Math.sin((t-3050)/500*Math.PI*2):0;
+    e.style.transform=u<=0?ctf(s,0):`translate(${f(s*80)}%,${f(-7*lift)}%) rotate(0deg) rotateY(${f(ry+w)}deg) scale(${f(1+.14*lift)})`;e.style.zIndex=u>0?30:10})}});
+  sheen(r,A,3250)}},
+{name:'Carousel into vortex',desc:'The deck slides in, then your card spirals out with a trail of black cards and lands face up.',len:4000,lead:true,
+ html:()=>tbl(58,[1,2,3].map(()=>card('blank','gh',ctf(0,1),'opacity:0;z-index:25')).join('')+['blank','PIERCING','logo','TATTOO','blank'].map((k,i)=>card(k,'k',ctf(i-2,1),`z-index:${10-Math.abs(i-2)*3}`)).join('')),
+ play(r,A,Tw){const all=[...r.querySelectorAll('.cd')],gh=all.slice(0,3),cs=all.slice(3),D=3800;
+  const win=(t,t0,d)=>Math.max(0,Math.min(1,(t-t0)/d));
+  const at=(t,s)=>{const u=win(t,1750,1400),e=1-Math.pow(1-u,2.2),R=60*Math.sin(Math.PI*e),th=e*3*Math.PI,lift=Math.sin(Math.PI*u);
+   return{u,tf:`translate(${f(s*80+R*Math.cos(th)-R*0)}%,${f(R*Math.sin(th)*.55-6*lift)}%) rotate(${f(-30*Math.sin(Math.PI*e))}deg) rotateY(${f(180+1260*e)}deg) scale(${f(1+.12*lift)})`}};
+  r.querySelectorAll('.sl').forEach((e,i)=>A(e,[{strokeDashoffset:1},{strokeDashoffset:0}],{duration:420,delay:3150+i*180,easing:EIO}));
+  Tw({dur:D,ease:p=>p,step:p=>{const t=p*D,sl=eo(win(t,0,1700));
+   cs.forEach((e,i)=>{const k=i-2,s=k+4*(1-sl);
+    if(k!==0){const q=eio(win(t,2900+(Math.abs(k)-1)*150,550));e.style.transform=ctf(s,q);e.style.zIndex=10-Math.round(Math.abs(s)*3);return}
+    const c=at(t,s),w=t>3150?8*Math.exp(-6*(t-3150)/500)*Math.sin((t-3150)/500*Math.PI*2):0;
+    e.style.transform=c.u<=0?ctf(s,0):c.u>=1?`translate(0%,0%) rotate(0deg) rotateY(${f(w)}deg) scale(1)`:c.tf;e.style.zIndex=c.u>0?30:10});
+   gh.forEach((e,j)=>{const c=at(t-(j+1)*70,0);e.style.transform=c.tf;e.style.opacity=f((.42-j*.12)*Math.sin(Math.PI*c.u))})}});
+  sheen(r,A,3350)}},
+{name:'Quiet turn',desc:'Three black cards glide in and settle. Yours turns over once, slowly, and the slash draws in.',len:4000,calm:true,
+ html:()=>tbl(58,card('PIERCING','sd',T(-74,5,0,0,.88),'z-index:1')+card('TATTOO','sd',T(74,5,0,0,.88),'z-index:1')+card('logo','c',T(0,0,0,0),'z-index:10')),
+ play(r,A){const [a,b,c]=r.querySelectorAll('.cd'),Q='cubic-bezier(.22,1,.36,1)',F='cubic-bezier(.65,0,.35,1)';
+  [[a,-74,5,.88,0,1750],[c,0,0,1,90,1500],[b,74,5,.88,160,1850]].forEach(([e,x,y,s,d,fl])=>{
+   A(e,[{transform:T(x+16,y,0,180,s),offset:0,easing:Q},{transform:T(x,y,0,180,s),offset:(d+1200)/3900,easing:'linear'},{transform:T(x,y,0,180,s),offset:fl/3900,easing:F},{transform:T(x,y,0,0,s),offset:(fl+1100)/3900},{transform:T(x,y,0,0,s),offset:1}],{duration:3900});
+   A(e,[{opacity:0},{opacity:1}],{duration:900,delay:d,easing:'ease-out'})});
+  A(c,[{scale:'1'},{scale:'1.035'},{scale:'1'}],{duration:1100,delay:1500,easing:'ease-in-out'});
+  r.querySelectorAll('.c .sl').forEach((e,i)=>A(e,[{strokeDashoffset:1},{strokeDashoffset:0}],{duration:700,delay:2650+i*220,easing:F}));
+  const sh=r.querySelector('.c .sheen');if(sh){sh.style.opacity=.5;A(sh,[{transform:'translateX(-120%)'},{transform:'translateX(120%)'}],{duration:1800,delay:3000,easing:F})}}},
+{name:'Mark first',desc:'The wordmark writes itself on white, the card forms beneath it, then the deck slides out.',len:4300,calm:true,
+ html:()=>tbl(58,card('PIERCING','sd',T(-74,5,0,0,.88),'z-index:1')+card('TATTOO','sd',T(74,5,0,0,.88),'z-index:1')+`<div class="cd c" style="transform:${T(0,0,0,0)};z-index:10"><div class="face mf"><div class="bgl look"></div>${svg(word()+segs(DASH),true)}</div></div>`),
+ play(r,A){const [a,b]=r.querySelectorAll('.sd'),Q='cubic-bezier(.22,1,.36,1)',F='cubic-bezier(.65,0,.35,1)';
+  r.querySelectorAll('.c .ch').forEach((e,i)=>A(e,[{opacity:0,transform:'translateY(10%)'},{opacity:1,transform:'translateY(0%)'}],{duration:900,delay:150+i*90,easing:Q}));
+  r.querySelectorAll('.c .sl').forEach((e,i)=>A(e,[{strokeDashoffset:1},{strokeDashoffset:0}],{duration:700,delay:900+i*220,easing:F}));
+  A(r.querySelector('.bgl'),[{opacity:0,transform:'translateY(3%) scale(.97)'},{opacity:1,transform:'translateY(0%) scale(1)'}],{duration:1100,delay:1900,easing:Q});
+  [[a,-74],[b,74]].forEach(([e,x],i)=>{A(e,[{transform:T(0,5,0,0,.88)},{transform:T(x,5,0,0,.88)}],{duration:1100,delay:3000+i*90,easing:Q});A(e,[{opacity:0},{opacity:1}],{duration:500,delay:3000+i*90})})}}
+];
+function ctf(s,q=0){const a=Math.min(Math.abs(s),2);return `translate(${f(s*80)}%,${f(a*4-6*Math.sin(Math.PI*q))}%) rotate(0deg) rotateY(${f(Math.max(-28,Math.min(28,-s*14))+180*(1-q))}deg) scale(${f(1-a*.1)})`}
+const grid=document.getElementById('grid'),loopBtn=document.getElementById('loop');
+let loop=!RM;loopBtn.setAttribute('aria-pressed',loop);loopBtn.textContent=loop?'Loop on':'Loop off';
+const icon='<svg viewBox="0 0 24 24" fill="none" stroke="#0d0d0d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>';
+const tiles=[];
+function run(i){
+  const t=tiles[i];clearTimeout(t.timer);
+  if(t.st){t.st.dead=true;t.st.anims.forEach(a=>a.cancel())}
+  t.stage.innerHTML=I[i].html();
+  const st=t.st={dead:false,anims:[]};
+  const A=(el,kf,o)=>{if(!el)return;const a=el.animate(kf,{fill:'both',...o});st.anims.push(a)};
+  const T=({dur,delay=0,ease=eo,from=0,to=1,step})=>{step(from);const t0=performance.now()+delay;const tick=now=>{if(st.dead)return;const p=Math.max(0,Math.min(1,(now-t0)/dur));step(from+(to-from)*ease(p));if(p<1)requestAnimationFrame(tick)};requestAnimationFrame(tick)};
+  try{I[i].play(t.stage,A,T)}catch(e){console.error(e)}
+  t.timer=setTimeout(()=>{if(loop&&t.vis)run(i)},I[i].len+1700);
+}
+function build(){
+  geo();
+  document.getElementById('hmark').outerHTML=svg(word()+segs(),true).replace('<svg','<svg class="mark" role="img" aria-label="UPLIFT"').replace(' aria-hidden="true"','');
+  grid.innerHTML=I.map((x,i)=>`<article class="tile${x.feat?' feat':''}${x.spin?' spin':''}${x.lead?' lead':''}${x.calm?' calm':''}"><div class="stage" role="button" tabindex="0" aria-label="Replay intro ${i+1}, ${x.name}"></div><div class="cap"><span class="no">${i+1}</span><div><h2>${x.name}</h2><p>${x.desc}</p></div><button class="re" aria-label="Replay ${x.name}">${icon}</button></div></article>`).join('');
+  [...grid.children].forEach((el,i)=>{const stage=el.querySelector('.stage');tiles[i]={stage,vis:false,timer:0,st:null};
+    stage.innerHTML=I[i].html();
+    stage.addEventListener('click',()=>run(i));
+    stage.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();run(i)}});
+    el.querySelector('.re').addEventListener('click',()=>run(i))});
+  const io=new IntersectionObserver(es=>es.forEach(e=>{const i=[...grid.children].indexOf(e.target),t=tiles[i];
+    if(e.isIntersecting&&!t.vis){t.vis=true;if(!RM)run(i)}else if(!e.isIntersecting)t.vis=false}),{threshold:.45});
+  [...grid.children].forEach(el=>io.observe(el));
+}
+document.getElementById('all').addEventListener('click',()=>tiles.forEach((t,i)=>run(i)));
+loopBtn.addEventListener('click',()=>{loop=!loop;loopBtn.setAttribute('aria-pressed',loop);loopBtn.textContent=loop?'Loop on':'Loop off';if(loop)tiles.forEach((t,i)=>{if(t.vis)run(i)})});
+const ready=document.fonts?Promise.race([Promise.all([document.fonts.load("900 100px 'Playfair Display'"),document.fonts.load("500 16px Jost")]),new Promise(r=>setTimeout(r,2500))]):Promise.resolve();
+ready.then(build,build);
+}
+</script>
+</body></html>
