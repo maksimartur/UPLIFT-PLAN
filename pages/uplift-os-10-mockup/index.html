@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UPLIFT OS 10.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE quiet, almost empty
+   IDEA a calm OS screen: one glass chat box, one bubble, nothing else until asked
+   PICTURE the OS itself, full height, the chat low in the middle
+   COLOUR near-black ground, white glass, one coral bubble
+   TYPE Inter 300/400 only
+   LAYOUT one screen; launcher left of chat, bubble right; apps open as one sheet */
+:root{color-scheme:light;--fgc:0,0,0;--txc:20,22,22;--bgc:250,250,249;--bg:#eef0ee;--os:#fbfbfa;--ink:#141616;--toast:rgba(255,255,255,.96);--okc:#2f9e6e;--warnc:#e08a2c;--mute:rgba(var(--txc),.5);--glass:rgba(255,255,255,.7);--edge:rgba(var(--fgc),.1);--coral:#ff6f59}
+:root.dark{color-scheme:dark;--fgc:255,255,255;--txc:242,244,243;--bgc:8,9,10;--bg:#08090a;--os:#0c0e0e;--ink:#f2f4f3;--toast:rgba(30,32,32,.95);--okc:#7fd6ae;--warnc:#ffb36b;--mute:rgba(var(--txc),.45);--glass:rgba(var(--fgc),.07)}
+:root:not(.dark) .chat,:root:not(.dark) .launch{box-shadow:0 10px 30px rgba(0,0,0,.08)}
+:root:not(.dark) .w{background:#fff;border-color:rgba(0,0,0,.06);box-shadow:0 4px 16px rgba(0,0,0,.05)}
+:root:not(.dark) .sheet{background:#fff;box-shadow:0 20px 50px rgba(0,0,0,.1)}
+.theme{margin-left:14px;border-left:1px solid var(--edge)!important;border-radius:0!important}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:300 16px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input{font:inherit;color:inherit;background:none;border:0}
+button{cursor:pointer}
+:focus-visible{outline:1px solid rgba(var(--fgc),.6);outline-offset:3px}
+[hidden]{display:none!important}
+.devs{display:flex;justify-content:center;gap:4px;padding:10px 0 6px}
+.devs button{min-height:36px;padding:0 12px;font-size:13px;color:var(--mute);border-radius:8px}
+.devs button[aria-pressed=true]{color:var(--ink)}
+.stage{flex:1;min-height:0;display:flex;justify-content:center;align-items:center;padding:0 12px 12px}
+.os{container-type:inline-size;position:relative;width:100%;max-width:1280px;height:100%;border-radius:18px;overflow:hidden;background:radial-gradient(60% 50% at 50% 100%,rgba(255,111,89,.10),transparent 70%),radial-gradient(70% 60% at 50% 0%,rgba(120,160,150,.10),transparent 70%),var(--os)}
+.os.ipad{max-width:780px;max-height:1000px;border-radius:28px}
+.os.iphone{max-width:380px;max-height:800px;border-radius:44px}
+.top{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;padding:16px 22px;font-size:13px;color:var(--mute)}
+.mac{position:absolute;top:50%;font-size:12px;color:var(--mute);display:flex;align-items:center;gap:8px}
+.mac i{width:6px;height:6px;border-radius:50%;background:rgba(var(--fgc),.25)}
+.mac.ml{left:22px}.mac.mr{right:22px}
+.dock{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(520px,calc(100% - 150px));z-index:5}
+.chat{background:var(--glass);border:1px solid var(--edge);border-radius:22px;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);padding:6px 8px 6px 14px}
+.msgs{max-height:120px;overflow:auto;-webkit-mask-image:linear-gradient(transparent,#000 70%);mask-image:linear-gradient(transparent,#000 70%);padding:28px 4px 6px;font-size:14px;display:flex;flex-direction:column;gap:10px;scrollbar-width:none}
+.m{color:rgba(var(--txc),.8)}
+.m.me{align-self:end;color:var(--mute)}
+form{display:flex;align-items:center;gap:6px}
+form input{flex:1;min-height:44px;font-size:16px}
+form input::placeholder{color:var(--mute)}
+form input:focus-visible{outline:none}
+.send{width:36px;height:36px;border-radius:50%;background:rgba(var(--fgc),.12);font-size:16px}
+.model{text-align:center;font-size:11.5px;color:var(--mute);margin-top:10px}
+.pbar{height:0;margin:0 6px;border-radius:2px;background:rgba(var(--fgc),.1);overflow:hidden;transition:height .3s .3s}
+.pbar i{display:block;height:100%;width:0;background:var(--coral);transition:width .3s}
+.split .pbar{height:3px;margin-top:8px}
+.side{position:absolute;bottom:34px;width:48px;height:48px;border-radius:50%}
+.launch{left:-64px;background:var(--glass);border:1px solid var(--edge);display:grid;place-items:center}
+.launch svg{width:16px;height:16px;fill:var(--ink);opacity:.8}
+.cell{right:-64px;background:var(--coral);box-shadow:0 10px 30px rgba(255,111,89,.3);overflow:hidden;transition:width .45s cubic-bezier(.5,1.5,.5,1),height .5s .12s cubic-bezier(.4,1.3,.5,1),border-radius .45s,bottom .5s .12s,right .45s}
+.cell .body{opacity:0;transition:opacity .2s;padding:18px;text-align:left;color:#2a0d08;width:240px}
+.split .cell{width:240px;height:150px;border-radius:22px;right:-24px;bottom:calc(100% + 16px);cursor:default}
+.split .cell .body{opacity:1;transition-delay:.4s}
+.cell b{font-weight:500;font-size:12px;letter-spacing:.04em}
+.cell p{margin:8px 0 12px;font-size:14px}
+.cell span[role=button]{font-size:13px;text-decoration:underline;text-underline-offset:3px;margin-right:14px;cursor:pointer}
+.veil{position:absolute;inset:0;z-index:10;background:rgba(var(--bgc),.72);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);display:grid;place-items:center;animation:fade .25s}
+@keyframes fade{from{opacity:0}}
+.apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 40px;padding:24px}
+.apps button{min-height:48px;text-align:left;font-size:clamp(17px,2.4cqw,22px);color:rgba(var(--txc),.75)}
+.apps button:hover{color:var(--ink)}
+.sheet{width:min(440px,calc(100% - 40px));max-height:calc(100% - 60px);overflow:auto;padding:28px;border-radius:24px;background:rgba(var(--fgc),.05);border:1px solid var(--edge)}
+.sheet h2{font-weight:400;font-size:22px;margin:0 0 18px;display:flex;justify-content:space-between;align-items:center}
+.x{font-size:13px;color:var(--mute);min-height:36px}
+.r{display:flex;justify-content:space-between;gap:16px;padding:10px 0;font-size:15px}
+.r span:last-child{color:var(--mute);white-space:nowrap}
+.act{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pill{min-height:44px;padding:0 20px;border-radius:999px;background:rgba(var(--fgc),.1);font-size:15px}
+.pill.pri{background:var(--ink);color:var(--bg)}
+.pill[disabled]{opacity:.35;cursor:default}
+.dim{color:var(--mute);font-size:13px}
+.tall{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.tall div{flex:0 0 150px;height:230px;scroll-snap-align:start;border-radius:18px;border:1px dashed var(--edge)}
+.tv{aspect-ratio:16/9;border-radius:14px;background:#000;display:grid;place-items:center;color:rgba(255,255,255,.55)}
+.toast{position:absolute;top:16px;left:50%;transform:translate(-50%,-80px);z-index:20;padding:10px 16px;border-radius:14px;background:var(--toast);font-size:13px;transition:transform .3s}
+.toast.on{transform:translate(-50%,0)}
+.watch{color:#f2f4f3;width:200px;height:240px;border-radius:48px;background:#000;border:10px solid #1a1a1a;display:grid;place-items:center;text-align:center;padding:20px;cursor:pointer}
+.watch b{display:block;font-weight:400;color:var(--coral);font-size:13px;margin-bottom:6px}
+.watch span{font-size:15px}
+@container (max-width:700px){.mac{display:none}.apps{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px}}
+@container (max-width:480px){.dock{width:calc(100% - 128px);bottom:24px}.side{width:44px;height:44px;bottom:32px}.launch{left:-56px}.cell{right:-56px}.split .cell{right:-50px;width:220px}.cell .body{width:220px}}
+
+.home{position:absolute;top:56px;left:0;right:0;bottom:230px;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:10px 20px;scrollbar-width:none}
+.wg-grid{display:grid;grid-template-columns:repeat(auto-fill,150px);grid-auto-rows:150px;grid-auto-flow:dense;gap:12px;justify-content:center;width:100%;max-width:960px}
+.w{position:relative;border-radius:22px;padding:14px 16px;background:rgba(var(--fgc),.06);border:1px solid rgba(var(--fgc),.09);display:flex;flex-direction:column;overflow:hidden;text-align:left}
+.w.m{grid-column:span 2}.w.l{grid-column:span 2;grid-row:span 2}
+.w .a{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:26px}
+.w .t{font-size:13px;color:rgba(var(--txc),.8);margin-top:1px}
+.w .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;min-height:0}
+.w .n{font-size:34px;font-weight:300;line-height:1.05;letter-spacing:-.02em;white-space:nowrap}
+.w .big{font-size:44px;font-weight:300;line-height:1}
+.w .sub{font-size:12px;color:var(--mute);margin-top:4px}
+.w .li{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-top:1px solid rgba(var(--fgc),.06)}
+.w .li span:last-child{color:var(--mute);white-space:nowrap}
+.w .bars{display:flex;align-items:flex-end;gap:5px;height:60%;min-height:40px}
+.w .bars i{flex:1;border-radius:3px 3px 0 0;background:rgba(var(--txc),.35);min-height:2px}
+.w .bars i:last-child{background:var(--coral)}
+.w svg{display:block}
+.w .ring{display:flex;align-items:center;gap:12px}
+.w .st{display:flex;align-items:center;gap:8px;font-size:14px}
+.w .st i{width:8px;height:8px;border-radius:50%;flex:none}
+.ok i,i.ok{background:var(--okc)}.off i,i.off{background:rgba(var(--fgc),.3)}.warn i,i.warn{background:var(--warnc)}
+.w .go{align-self:flex-start;min-height:36px;padding:0 16px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:400}
+.w .add,.w .rm{position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:50%;background:rgba(var(--fgc),.14);font-size:15px;line-height:24px;text-align:center;padding:0}
+.w .add.on{background:var(--ink);color:var(--bg)}
+.home .w .rm{opacity:0;transition:opacity .2s}.home .w:hover .rm,.home .w .rm:focus-visible{opacity:1}
+.gal{position:absolute;inset:0;z-index:10;background:rgba(var(--bgc),.86);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);display:flex;flex-direction:column;animation:fade .25s}
+.gal header{display:flex;justify-content:space-between;align-items:center;padding:18px 22px 6px}
+.gal h2{font-weight:400;font-size:22px;margin:0}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 22px 14px;scrollbar-width:none}
+.chips button{flex:none;min-height:34px;padding:0 14px;border-radius:999px;font-size:13px;color:var(--mute);border:1px solid var(--edge)}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gal .body{flex:1;overflow:auto;padding:0 20px 30px}
+.gal .wg-grid{max-width:1140px;margin:0 auto}
+.home .wg-grid{grid-template-columns:repeat(auto-fit,150px)}
+@container (max-width:480px){.home{bottom:220px;padding:8px 12px}.wg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gal .wg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<nav class="devs" aria-label="Device"><button id="d-mac" aria-pressed="true">Mac</button><button id="d-ipad" aria-pressed="false">iPad</button><button id="d-iphone" aria-pressed="false">iPhone</button><button id="d-watch" aria-pressed="false">Watch</button><button class="theme" id="theme">Dark</button></nav>
+<div class="stage">
+  <div class="os" id="os">
+    <div class="top"><span>UPLIFT</span><span id="clock"></span></div>
+    <div class="mac ml"><i></i>MacBook Pro</div>
+    <div class="mac mr">MacBook Air<i></i></div>
+    <div class="dock" id="dock">
+      <div class="chat">
+        <div class="pbar"><i id="pfill"></i></div>
+        <div class="msgs" id="msgs" aria-live="polite"></div>
+        <form id="cform"><input id="cin" placeholder="Message" autocomplete="off" aria-label="Message"><button class="send" aria-label="Send">↑</button></form>
+      </div>
+      <button class="side launch" id="launch" aria-label="Apps"><svg viewBox="0 0 16 16"><circle cx="3" cy="3" r="1.6"/><circle cx="8" cy="3" r="1.6"/><circle cx="13" cy="3" r="1.6"/><circle cx="3" cy="8" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="13" cy="8" r="1.6"/><circle cx="3" cy="13" r="1.6"/><circle cx="8" cy="13" r="1.6"/><circle cx="13" cy="13" r="1.6"/></svg></button>
+      <button class="side cell" id="cell" aria-label="Build completion"><div class="body"><b>BUILD COMPLETION</b><p id="bstat">Nothing building</p><span role="button" tabindex="0" id="bdemo">Sample</span><span role="button" tabindex="0" id="bjoin">Close</span></div></button>
+      <div class="model">Opus 5.5 · normal</div>
+    </div>
+    <div class="home" id="home"></div>
+    <div id="layer"></div>
+    <div class="toast" id="toast"></div>
+  </div>
+  <div class="watch" id="watch" hidden tabindex="0" role="button" aria-label="Next glance"><div id="wg"></div></div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const os=$('os'),layer=$('layer');
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
+const links=[];const devices=[['MacBook Pro',1],['MacBook Air',1],['iPhone',1],['Apple Watch',1]];
+const rows=a=>a.map(r=>`<div class="r"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
+const keep='<p class="dim">From OS 2.0</p>';
+const apps={
+ 'Calendar':()=>rows([['Cut and style','Mon 10:30'],['Colour','Mon 14:00'],['Consultation','Wed 11:15']]),
+ 'Booking':()=>rows([['Cut and style','$65']])+`<div class="act"><button class="pill pri" data-t="Test mode. Nothing charged.">Apple Pay</button><span class="dim">Test</span></div>`,
+ 'Finances':()=>rows([['This month','$8,420'],['Workshops','$1,150'],['Next payout','Fri']]),
+ 'TV':()=>`<div class="tv">Studio playlist</div>`,
+ 'Messages':()=>`<p class="dim">R.</p><p>Can I move Monday to 3pm?</p><p class="dim">Draft</p><p>3pm Monday works. Reply yes and it's booked.</p><div class="act"><button class="pill pri" data-t="Nothing is sent from this preview.">Send</button><button class="pill" data-t="Nothing is called from this preview.">Call</button></div>`,
+ 'Workshops':()=>`<div class="tall"><div></div><div></div><div></div></div>`,
+ 'Share':()=>`<div class="act" style="margin-top:0"><button class="pill" disabled>AirDrop</button><button class="pill pri" id="mk">New link</button></div><div id="lt"></div>`,
+ 'Devices':()=>`<div id="dl"></div>`,
+ 'Leads':()=>keep,'Careers':()=>keep,'Mail':()=>keep,'Racing':()=>keep,'System':()=>keep,'Lab':()=>keep};
+
+
+const W=[
+['Build','Build status','s','dot',['off','Nothing building']],
+['Build','Build completion','m','ring',[0,'No build connected']],
+['Build','Last build','s','num',['None','No builds yet']],
+['Build','Queue','m','list',[['Running','None'],['Waiting','Empty']]],
+['Build','Tests','s','dot',['off','No test run']],
+['Build','Build history','l','bars',[[],'Fills in after the first real build']],
+['Build','Build time','m','num',['None','Average build time']],
+['Build','Start a build','s','btn',['Build','Needs a connected Mac']],
+['Computers','MacBook Pro','s','dot',['off','Not connected']],
+['Computers','MacBook Air','s','dot',['off','Not connected']],
+['Computers','Windows PC','s','dot',['warn','Locked']],
+['Computers','All computers','m','list',[['MacBook Pro','Off'],['MacBook Air','Off'],['Windows PC','Locked']]],
+['Computers','Connect','s','btn',['Connect','On the computer itself']],
+['Computers','Locks','m','dot',['ok','Every computer is locked']],
+['Computers','Battery','s','num',['None','Not reported']],
+['Computers','Mode','s','dot',['ok','Normal permissions']],
+['Calendar','Next','s','num',['10:30','Mon · Cut and style']],
+['Calendar','Today','m','list',[['10:30','Cut and style'],['14:00','Colour']]],
+['Calendar','This week','l','bars',[[4,6,3,7,5,2,1],'Appointments, Mon to Sun']],
+['Calendar','Free slots','s','num',['5','Open today']],
+['Calendar','Day booked','s','ring',[62,'Of today']],
+['Calendar','Up next','m','list',[['10:30','Cut and style'],['14:00','Colour'],['Wed 11:15','Consultation']]],
+['Calendar','Date','s','big',['29','Sunday']],
+['Calendar','Week ahead','m','bars',[[5,4,6,3,7,2,0],'Booked per day']],
+['Calendar','Gaps','m','list',[['11:30 to 13:00','Free'],['16:00 to 17:00','Free']]],
+['Calendar','Month','l','spark',[[3,5,4,6,7,5,8,6,7,9,8,6,7,8,10,9,7,8,9,11,10,9,8,10,12,11,9,10,11,12],'Appointments per day, 30 days']],
+['Booking','New bookings','s','num',['3','Since yesterday']],
+['Booking','Requests','m','list',[['Colour','Waiting'],['Cut and style','Waiting']]],
+['Booking','Cancellations','s','num',['1','This week']],
+['Booking','Filled','s','ring',[78,'Slots this week']],
+['Booking','Book','s','btn',['Book','Opens Booking']],
+['Booking','Popular','m','bars',[[9,7,4,3],'Cut, colour, consult, workshop']],
+['Booking','No-shows','s','num',['0','This month']],
+['Booking','Booking page','s','dot',['ok','Online']],
+['Booking','Apple Pay','s','dot',['warn','Test mode']],
+['Booking','Trend','l','spark',[[2,3,3,4,3,5,4,6,5,6,7,6,8,7,9],'Bookings, 15 days']],
+['Finances','Payout','s','dot',['ok','Scheduled Friday']],
+['Finances','Versus last month','s','num',['+12%','Revenue']],
+['Finances','Paid bookings','s','num',['41','This month']],
+['Finances','Revenue trend','l','spark',[[5,6,5,7,8,7,9,8,10,9,11,12],'Last 12 weeks, amounts hidden']],
+['Finances','Open invoices','s','num',['2','Unpaid']],
+['Finances','Mix','m','bars',[[60,25,15],'Services, workshops, products']],
+['Finances','Monthly goal','s','ring',[70,'Reached']],
+['Finances','Refunds','s','num',['1','This month']],
+['Workshops','Next workshop','s','dot',['off','Not linked yet']],
+['Workshops','Seats','s','ring',[0,'Waiting for live records']],
+['Workshops','Workshops','m','list',[['CAREERS workshop','Not linked']]],
+['Workshops','Sign-ups','m','num',['None','Waiting for live records']],
+['Studio','Hours','m','list',[['Mon to Fri','9:00 to 19:00'],['Sat','10:00 to 16:00']]],
+['Studio','Opens','s','big',['9:00','Tomorrow']],
+['Studio','Team today','s','num',['3','On shift']],
+['Studio','Studio TV','s','dot',['ok','Playing']],
+['Messages','Unread','s','num',['4','Messages']],
+['Messages','Drafts','s','num',['2','AI drafts to review']],
+['Messages','Missed calls','s','num',['1','Today']],
+['Messages','Inbox','m','list',[['R.','New message'],['J.','New message'],['A.','New message']]],
+['Messages','Ask AI','s','btn',['Ask','Drafts only']],
+['Messages','Call back','s','btn',['Call','You tap to call']],
+['Messages','Reply time','s','num',['6 min','Average']],
+['Messages','Today','m','bars',[[1,3,5,2,4,6,3,2],'Messages by hour']],
+['Messages','AI drafts','m','list',[['Reminder','Ready'],['Reschedule','Ready']]],
+['Messages','Voicemail','s','num',['0','New']],
+['Share','Links','s','num',['1','Active']],
+['Share','Received','s','num',['2','Waiting to open']],
+['Share','New link','s','btn',['Link','24 hours, 1 download']],
+['Share','AirDrop','s','dot',['off','On device only']],
+['Share','Expiring','m','list',[['up-7k2qa','23h left'],['up-m41xd','Used']]],
+['Share','Storage','s','ring',[18,'Of 7-day space']],
+['Share','Alerts','s','dot',['ok','No new shares']],
+['Share','Recent files','m','list',[['UPLIFT-01.jpg','Today'],['UPLIFT-02.pdf','Yesterday']]],
+['Security','Devices','s','num',['4','With access']],
+['Security','New devices','s','dot',['ok','None this week']],
+['Security','App lock','s','dot',['ok','Face ID on']],
+['Security','Lost device','s','btn',['Remove','Cut off a device']],
+['Security','Sign-ins','m','list',[['iPhone','Today'],['MacBook Pro','Today'],['MacBook Air','2 days ago']]],
+['Security','Test restore','s','dot',['off','Not run yet']],
+['Security','Review','s','dot',['warn','Due before release']],
+['Security','Auto-lock','s','num',['2 min','Locks again after']],
+['TV','Now playing','m','dot',['ok','Studio playlist']],
+['TV','Up next','s','list',[['Ambient set','Next']]],
+['TV','Screen','s','dot',['ok','On']],
+['TV','Volume','s','ring',[40,'Level']],
+['TV','Playlist','l','list',[['Morning set','12 tracks'],['Ambient set','9 tracks'],['Studio films','4 videos'],['Evening set','10 tracks']]],
+['Leads','New leads','s','num',['6','This week']],
+['Leads','Sources','m','bars',[[8,5,3,2],'Site, referral, social, walk-in']],
+['Leads','Follow-ups','s','num',['3','Due today']],
+['Leads','Pipeline','l','bars',[[18,11,7,4],'New, contacted, booked, regular']],
+['Leads','Conversion','s','ring',[34,'Lead to booking']],
+['Careers','Open roles','s','num',['2','Posted']],
+['Careers','Applicants','s','num',['11','This month']],
+['Careers','Interviews','m','list',[['Tue 11:00','Interview'],['Thu 15:00','Interview']]],
+['Careers','Careers page','s','dot',['ok','Online']],
+['Mail','Unread','s','num',['9','Mail']],
+['Mail','Flagged','m','num',['2','Need a reply']],
+['Mail','Volume','m','spark',[[4,7,5,9,6,8,5],'Mail per day']],
+['Mail','Newsletter','s','dot',['ok','Sent Friday']],
+['Racing','Next race','s','num',['Sat','Next race']],
+['Racing','Results','m','list',[['Last race','P4'],['Best lap','1:42.3']]],
+['Racing','Season','l','spark',[[0,12,18,25,25,37,45,52,60],'Points this season']],
+['Racing','Lap times','m','bars',[[8,7,7,6,6,5],'Getting faster']]];
+const cats=['All',...new Set(W.map(w=>w[0]))];
+const ring=(p,sz)=>{const r=sz/2-5,c=2*Math.PI*r;return `<svg width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" style="stroke:rgba(var(--fgc),.12)" stroke-width="6"/><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="#ff6f59" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c*p/100} ${c}" transform="rotate(-90 ${sz/2} ${sz/2})"/></svg>`};
+const spark=a=>{const mx=Math.max(...a),pts=a.map((v,i)=>`${(i/(a.length-1)*100).toFixed(1)},${(38-v/mx*34).toFixed(1)}`).join(' ');return `<svg viewBox="0 0 100 40" preserveAspectRatio="none" style="width:100%;height:60%;min-height:40px"><polyline points="${pts}" fill="none" stroke="#ff6f59" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`};
+const wbody=(sz,ty,d)=>{
+ if(ty==='num')return `<div class="n">${d[0]}</div><div class="sub">${d[1]}</div>`;
+ if(ty==='big')return `<div class="big">${d[0]}</div><div class="sub">${d[1]}</div>`;
+ if(ty==='dot')return `<div class="st ${d[0]}"><i></i>${d[1]}</div>`;
+ if(ty==='ring')return `<div class="ring">${ring(d[0],sz==='s'?58:64)}<div><div class="n" style="font-size:24px">${d[0]}%</div><div class="sub">${d[1]}</div></div></div>`;
+ if(ty==='list')return d.slice(0,sz==='l'?6:sz==='m'?2:1).map(r=>`<div class="li"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
+ if(ty==='bars'){const mx=Math.max(1,...d[0]);return (d[0].length?`<div class="bars">${d[0].map(v=>`<i style="height:${v/mx*100}%"></i>`).join('')}</div>`:'')+`<div class="sub">${d[1]}</div>`}
+ if(ty==='spark')return spark(d[0])+`<div class="sub">${d[1]}</div>`;
+ if(ty==='btn')return `<button class="go" data-t="${d[1]}. Nothing runs from this preview.">${d[0]}</button><div class="sub">${d[1]}</div>`};
+const wcard=(i,mode)=>{const [a,t,sz,ty,d]=W[i];return `<div class="w ${sz}"><div class="a">${a}</div><div class="t">${t}</div><div class="c">${wbody(sz,ty,d)}</div>${mode==='gal'?`<button class="add ${added.includes(i)?'on':''}" data-add="${i}" aria-label="${added.includes(i)?'Remove':'Add'} ${t}">${added.includes(i)?'✓':'+'}</button>`:`<button class="rm" data-rm-w="${i}" aria-label="Remove ${t}">×</button>`}</div>`};
+let added=[16,0,52];try{const v=JSON.parse(localStorage.getItem('uplift-w'));if(Array.isArray(v))added=v.filter(x=>Number.isInteger(x)&&x>=0&&x<W.length)}catch(e){}
+const saveW=()=>{try{localStorage.setItem('uplift-w',JSON.stringify(added))}catch(e){}};
+const homeW=()=>{$('home').innerHTML=`<div class="wg-grid">${added.map(i=>wcard(i,'home')).join('')}</div>`};
+let cat='All';
+const gallery=()=>{const list=W.map((w,i)=>i).filter(i=>cat==='All'||W[i][0]===cat);layer.innerHTML=`<div class="gal"><header><h2>Widgets <span class="dim">${list.length}</span></h2><button class="x" data-close>Done</button></header><div class="chips">${cats.map(c=>`<button data-cat="${c}" aria-pressed="${c===cat}">${c}</button>`).join('')}</div><div class="body"><div class="wg-grid">${list.map(i=>wcard(i,'gal')).join('')}</div></div></div>`};
+os.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.cat){cat=t.dataset.cat;const sc=layer.querySelector('.chips').scrollLeft;gallery();layer.querySelector('.chips').scrollLeft=sc}
+ if(t.dataset.add){const i=+t.dataset.add,k=added.indexOf(i);k<0?added.push(i):added.splice(k,1);saveW();homeW();t.classList.toggle('on',k<0);t.textContent=k<0?'✓':'+'}
+ if(t.dataset.rmW){added.splice(added.indexOf(+t.dataset.rmW),1);saveW();homeW()}
+ if(t.dataset.app==='Widgets')gallery();
+});
+homeW();
+
+const close=()=>layer.innerHTML='';
+const launcher=()=>{layer.innerHTML=`<div class="veil" data-bg><div class="apps">${['Widgets',...Object.keys(apps)].map(n=>`<button data-app="${n}">${n}</button>`).join('')}</div></div>`};
+const open=n=>{layer.innerHTML=`<div class="veil" data-bg><div class="sheet"><h2>${n}<button class="x" data-close>Close</button></h2>${apps[n]()}</div></div>`;links_();devs_()};
+function links_(){const t=$('lt');if(!t)return;t.innerHTML=links.map((l,i)=>`<div class="r"><span>${esc(l.c)}</span><span>${l.on?(l.used?'used':`<button class="x" data-dl="${i}">open</button> · <button class="x" data-off="${i}">off</button>`):'off'}</span></div>`).join('')}
+function devs_(){const d=$('dl');if(!d)return;d.innerHTML=devices.map((x,i)=>`<div class="r"><span>${x[0]}</span><span>${i===0?'this Mac':x[1]?`<button class="x" data-rm="${i}">Remove</button>`:'removed'}</span></div>`).join('')}
+
+os.addEventListener('click',e=>{const t=e.target.closest('button,[data-bg]');if(!t)return;
+ if(t.dataset.bg!==undefined&&e.target===t)return close();
+ if(t.dataset.app&&t.dataset.app!=='Widgets')open(t.dataset.app);
+ if(t.dataset.close!==undefined)close();
+ if(t.dataset.t)toast(t.dataset.t);
+ if(t.id==='mk'){links.push({c:'up-'+Math.random().toString(36).slice(2,7),on:1,used:0});links_();toast('Link ready. 24 hours, 1 download.')}
+ if(t.dataset.dl){const l=links[+t.dataset.dl];l.used=1;links_();toast('Opened once. Used up.')}
+ if(t.dataset.off){links[+t.dataset.off].on=0;links_()}
+ if(t.dataset.rm){devices[+t.dataset.rm][1]=0;devs_();toast('Access removed.')}
+});
+$('launch').onclick=e=>{e.stopPropagation();layer.innerHTML?close():launcher()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+
+const msgs=[['ai','Three appointments today.'],['me','Draft Monday reminders'],['ai','Two drafts are ready for you to send.']];
+const paint=()=>{$('msgs').innerHTML=msgs.map(m=>`<div class="m ${m[0]}">${esc(m[1])}</div>`).join('');$('msgs').scrollTop=1e6};paint();
+$('cform').onsubmit=e=>{e.preventDefault();const v=$('cin').value.trim();if(!v)return;msgs.push(['me',v],['ai','Drafted. You tap Send.']);$('cin').value='';paint()};
+
+const dock=$('dock');let run=null;
+$('cell').onclick=()=>dock.classList.add('split');
+const join=()=>{clearInterval(run);run=null;$('pfill').style.width='0';$('bstat').textContent='Nothing building';dock.classList.remove('split')};
+const demo=()=>{if(run)return;let p=0;run=setInterval(()=>{p+=4;$('pfill').style.width=p+'%';$('bstat').textContent='Sample · '+p+'%';if(p>=100){clearInterval(run);run=null}},120)};
+for(const [id,fn] of [['bdemo',demo],['bjoin',join]]){const el=$(id);el.addEventListener('click',e=>{e.stopPropagation();fn()});el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();fn()}})}
+
+const tick=()=>$('clock').textContent=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});tick();setInterval(tick,30000);
+
+const g=[['Build','Nothing building'],['Next','Mon 10:30'],['Shares','None']];let gi=0;
+const wp=()=>$('wg').innerHTML=`<b>${g[gi][0]}</b><span>${g[gi][1]}</span>`;wp();
+const wn=()=>{gi=(gi+1)%g.length;wp()};$('watch').onclick=wn;$('watch').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();wn()}};
+
+
+const th=$('theme');const setT=t=>{document.documentElement.classList.toggle('dark',t==='dark');th.textContent=t==='dark'?'Light':'Dark';try{localStorage.setItem('uplift-theme',t)}catch(e){}};
+let tt='light';try{tt=localStorage.getItem('uplift-theme')||'light'}catch(e){}setT(tt);
+th.onclick=()=>setT(document.documentElement.classList.contains('dark')?'light':'dark');
+const ds=['mac','ipad','iphone','watch'];
+const set=d=>{ds.forEach(x=>$('d-'+x).setAttribute('aria-pressed',x===d));os.hidden=d==='watch';$('watch').hidden=d!=='watch';os.className='os'+(d==='ipad'||d==='iphone'?' '+d:'');try{localStorage.setItem('uplift-dev',d)}catch(e){}};
+ds.forEach(d=>$('d-'+d).onclick=()=>set(d));
+let s='mac';try{s=localStorage.getItem('uplift-dev')||'mac'}catch(e){}
+set(ds.includes(s)?s:'mac');
+}
+</script>
+</body>
+</html>

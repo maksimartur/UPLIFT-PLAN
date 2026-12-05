@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UPLIFT Admin, Kinetic</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&amp;display=swap">
+<style>
+body{margin:0;background:#1c14c9}
+a{color:#ffffff}
+.lb{font-family:'Archivo','Helvetica Neue',Arial,sans-serif;font-weight:800;font-stretch:110%;letter-spacing:.08em;text-transform:uppercase}
+.scr{scrollbar-width:none}.scr::-webkit-scrollbar{display:none}
+button,a{-webkit-tap-highlight-color:transparent}
+@keyframes mq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+</style>
+</helmet>
+<div style="position:relative;width:390px;height:844px;overflow:hidden;background:#2a1fff;color:#ffffff;font-family:'Archivo','Arial Black',Arial,sans-serif">
+
+<div class="scr" ref="{{ scRef }}" style="position:absolute;inset:0;overflow-y:auto;padding:0 0 160px;box-sizing:border-box">
+<div style="display:flex;align-items:center;justify-content:space-between;height:60px;padding:8px 18px 0">
+<div style="font:900 15px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;letter-spacing:.2em">UPLIFT</div>
+<button onClick="{{ settingsToggle }}" aria-label="Studio settings" style="width:44px;height:44px;border:0;border-radius:50%;background:#e1ff00;display:grid;place-items:center;cursor:pointer;color:#140f8c"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="display:block;flex:none"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4" fill="none" stroke="#140f8c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+</div>
+<div style="overflow:hidden;margin-top:6px"><div style="display:flex;width:max-content;animation:mq 14s linear infinite"><div style="display:flex;gap:16px;padding:0 8px;font:900 34px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;color:transparent;-webkit-text-stroke:1.2px #ffffff;white-space:nowrap"><span>UPLIFT Concierge</span><span>·</span><span>Ask me anything</span><span>·</span><span>Drafts only</span><span>·</span><span>You press send</span><span>·</span></div><div aria-hidden="true" style="display:flex;gap:16px;padding:0 8px;font:900 34px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;color:transparent;-webkit-text-stroke:1.2px #ffffff;white-space:nowrap"><span>UPLIFT Concierge</span><span>·</span><span>Ask me anything</span><span>·</span><span>Drafts only</span><span>·</span><span>You press send</span><span>·</span></div></div></div>
+<div style="padding:0 18px">
+<div class="lb" style="font-size:9px;margin-top:18px;color:#e1ff00">{{ dateLabel }}</div>
+<div style="margin-top:10px;display:flex;flex-direction:column;gap:18px">
+<sc-for list="{{ msgs }}" as="x" hint-placeholder-count="2">
+<sc-if value="{{ x.me }}" hint-placeholder-val="{{ false }}"><div style="display:flex;justify-content:flex-end"><div class="lb" style="max-width:80%;background:#e1ff00;color:#140f8c;border-radius:16px;padding:12px 14px 10px;font-size:10px">{{ x.text }}</div></div></sc-if>
+<sc-if value="{{ x.them }}" hint-placeholder-val="{{ true }}"><div>
+<sc-if value="{{ x.first }}" hint-placeholder-val="{{ true }}"><div style="font:900 40px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;line-height:.96">{{ greet }}.</div>
+<button onClick="{{ ask.today }}" style="display:block;width:100%;border:0;background:none;padding:10px 0 0;text-align:left;cursor:pointer;color:#ffffff;animation:rise .6s ease both"><span style="font:800 96px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:75%;text-transform:uppercase;letter-spacing:-.01em;color:#e1ff00">{{ counts.chairs }}</span><span style="font:900 26px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;display:block;margin-top:-6px">in the chairs</span></button>
+<button onClick="{{ ask.texts }}" style="display:block;width:100%;border:0;background:none;padding:10px 0 0;text-align:left;cursor:pointer;color:#ffffff;animation:rise .6s .12s ease both"><span style="font:800 96px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:75%;text-transform:uppercase;letter-spacing:-.01em;color:#e1ff00">{{ counts.texts }}</span><span style="font:900 26px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;display:block;margin-top:-6px">texts to send</span></button>
+<button onClick="{{ ask.month }}" style="display:block;width:100%;border:0;background:none;padding:10px 0 0;text-align:left;cursor:pointer;color:#ffffff;animation:rise .6s .24s ease both"><span style="font:800 96px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:75%;text-transform:uppercase;letter-spacing:-.01em;color:#e1ff00">{{ m.pct }}</span><span style="font:900 26px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;display:block;margin-top:-6px">of the goal</span></button>
+<div class="lb" style="font-size:8px;opacity:.8;margin-top:12px">Tap a number to open it</div></sc-if>
+<sc-if value="{{ x.notFirst }}" hint-placeholder-val="{{ false }}"><div style="font:900 24px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;line-height:1.02;animation:rise .5s ease both">{{ x.text }}</div></sc-if>
+
+<sc-if value="{{ x.isDay }}" hint-placeholder-val="{{ false }}"><div style="background:#140f8c;border-radius:24px;margin-top:12px;padding:4px 16px">
+<sc-for list="{{ x.day }}" as="b" hint-placeholder-count="3"><div style="border-bottom:1px solid rgba(255,255,255,.14)">
+<button onClick="{{ b.toggle }}" style="width:100%;border:0;background:none;padding:13px 0;display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer;color:#ffffff"><span style="font:800 22px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:75%;text-transform:uppercase;letter-spacing:-.01em;color:#e1ff00;width:56px">{{ b.time }}</span><span style="flex:1;display:grid;gap:4px"><span style="font:900 18px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em">{{ b.name }}</span><span class="lb" style="font-size:8px;opacity:.8">{{ b.svc }}</span></span><span class="lb" style="font-size:8px;color:{{ b.tone }}">{{ b.status }}</span></button>
+<sc-if value="{{ b.open }}" hint-placeholder-val="{{ false }}"><div style="padding-bottom:14px"><div style="font:500 15px/1.45 'Archivo','Arial Black',Arial,sans-serif;opacity:.9">{{ b.what }} · {{ b.chair }}</div><div class="lb" style="font-size:8px;margin-top:8px;color:#e1ff00">{{ b.dep }} · {{ b.ids }} · {{ b.value }}</div>
+<sc-if value="{{ b.notOut }}" hint-placeholder-val="{{ true }}"><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px"><button onClick="{{ b.coToggle }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:#e1ff00;color:#140f8c;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px">Check out</button><button onClick="{{ b.mvToggle }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:rgba(255,255,255,.12);color:#ffffff;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px">Move</button><a href="{{ b.textHref }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:rgba(255,255,255,.12);color:#ffffff;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px">Text</a></div>
+<sc-if value="{{ b.co }}" hint-placeholder-val="{{ false }}"><div style="margin-top:10px;background:rgba(0,0,0,.2);border-radius:18px;padding:8px 14px"><sc-for list="{{ b.lines }}" as="l" hint-placeholder-count="2"><div style="display:flex;justify-content:space-between;padding:7px 0"><span class="lb" style="font-size:8px;opacity:.85">{{ l.k }}</span><span style="font:800 20px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:75%;text-transform:uppercase;letter-spacing:-.01em">{{ l.v }}</span></div></sc-for><sc-if value="{{ b.hasCredit }}" hint-placeholder-val="{{ true }}"><button onClick="{{ b.crToggle }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:rgba(255,255,255,.12);color:#ffffff;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px;width:100%;margin-top:6px;background:{{ b.crBg }};color:{{ b.crFg }}">{{ b.crLabel }}</button></sc-if><button onClick="{{ b.charge }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:#e1ff00;color:#140f8c;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px;width:100%;margin:8px 0 6px;height:54px;font-size:12px">{{ b.chargeLabel }}</button></div></sc-if>
+<sc-if value="{{ b.mv }}" hint-placeholder-val="{{ false }}"><div style="margin-top:10px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px"><sc-for list="{{ b.moveDays }}" as="y" hint-placeholder-count="4"><button onClick="{{ y.pick }}" style="height:60px;border:0;border-radius:18px;background:rgba(255,255,255,.12);display:grid;place-items:center;align-content:center;gap:2px;cursor:pointer;color:#ffffff"><span class="lb" style="font-size:7.5px">{{ y.label }}</span><span style="font:800 24px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:75%;text-transform:uppercase;letter-spacing:-.01em;color:#e1ff00">{{ y.num }}</span></button></sc-for></div></sc-if>
+</sc-if></div></sc-if></div></sc-for></div></sc-if>
+<sc-if value="{{ x.isFu }}" hint-placeholder-val="{{ false }}"><div style="background:#140f8c;border-radius:24px;margin-top:12px;padding:4px 16px">
+<sc-for list="{{ x.fu }}" as="f" hint-placeholder-count="3"><div style="border-bottom:1px solid rgba(255,255,255,.14)"><button onClick="{{ f.expand }}" style="width:100%;border:0;background:none;padding:12px 0;display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer;color:#ffffff"><span style="width:9px;height:9px;border-radius:50%;background:{{ f.tone }};flex:none"></span><span style="flex:1;display:grid;gap:4px"><span style="font:900 17px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em">{{ f.name }}</span><span class="lb" style="font-size:7.5px;opacity:.85">{{ f.type }} · {{ f.why }}</span></span></button>
+<sc-if value="{{ f.expanded }}" hint-placeholder-val="{{ false }}"><div style="padding-bottom:14px"><div style="font:500 15px/1.45 'Archivo','Arial Black',Arial,sans-serif">{{ f.draft }}</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px"><button onClick="{{ f.copy }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:rgba(255,255,255,.12);color:#ffffff;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px">{{ f.copyLabel }}</button><a href="{{ f.href }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:#e1ff00;color:#140f8c;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px">Open</a><button onClick="{{ f.mark }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:rgba(255,255,255,.12);color:#ffffff;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px">{{ f.markLabel }}</button></div></div></sc-if></div></sc-for>
+<div class="lb" style="font-size:7.5px;opacity:.8;padding:12px 0">Drafts only. You press send.</div></div></sc-if>
+<sc-if value="{{ x.isMoney }}" hint-placeholder-val="{{ false }}"><div style="background:#140f8c;border-radius:24px;margin-top:12px;padding:18px 16px"><div style="font:900 44px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;color:#e1ff00">{{ x.m.mtd }}</div><div style="height:8px;border-radius:4px;background:rgba(255,255,255,.16);margin-top:14px"><div style="height:100%;width:{{ x.m.pct }};background:#e1ff00;border-radius:4px"></div></div><div class="lb" style="font-size:8px;margin-top:8px">{{ x.m.pct }} of {{ x.m.goal }} · {{ x.m.gap }}</div>
+<div style="display:flex;align-items:flex-end;gap:3px;height:54px;margin-top:14px"><sc-for list="{{ x.bars }}" as="b" hint-placeholder-count="12"><div style="flex:1;height:{{ b.h }};background:{{ b.bg }};border-radius:2px"></div></sc-for></div>
+<sc-for list="{{ x.funnel }}" as="y" hint-placeholder-count="5"><div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid rgba(255,255,255,.16);margin-top:6px"><span class="lb" style="font-size:7.5px;opacity:.85">{{ y.label }}</span><span style="font:800 18px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:75%;text-transform:uppercase;letter-spacing:-.01em">{{ y.n }}</span></div></sc-for></div></sc-if>
+<sc-if value="{{ x.isDraft }}" hint-placeholder-val="{{ false }}"><div style="background:#140f8c;border-radius:24px;margin-top:12px;padding:16px"><div class="lb" style="font-size:8px;color:#e1ff00">Draft to {{ x.w.name }}</div><div style="font:500 15px/1.45 'Archivo','Arial Black',Arial,sans-serif;margin-top:8px">{{ x.w.draft }}</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:12px"><a href="{{ x.w.href }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:#e1ff00;color:#140f8c;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px">Open text</a><button onClick="{{ x.w.offer }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:rgba(255,255,255,.12);color:#ffffff;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px">{{ x.w.offerLabel }}</button></div></div></sc-if>
+<sc-if value="{{ x.isPhone }}" hint-placeholder-val="{{ false }}"><div style="background:#140f8c;border-radius:24px;margin-top:12px;padding:14px 16px">
+<div style="display:flex;align-items:center;gap:10px"><span style="width:9px;height:9px;border-radius:50%;background:{{ x.phone.dot }};flex:none"></span><span class="lb" style="font-size:7.5px;line-height:1.6">{{ x.phone.status }}</span></div>
+<div style="display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.16)"><span style="flex:1;font:900 15px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em">Missed at {{ x.missed0.at }}</span><a href="{{ x.missed0.href }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:#e1ff00;color:#140f8c;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px;height:40px">Text back</a></div>
+<sc-for list="{{ x.tests }}" as="t" hint-placeholder-count="4"><div style="border-top:1px solid rgba(255,255,255,.16);margin-top:10px"><button onClick="{{ t.toggle }}" style="width:100%;border:0;background:none;padding:10px 0 0;display:flex;justify-content:space-between;cursor:pointer;color:#ffffff"><span class="lb" style="font-size:8px">{{ t.t }}</span><span class="lb" style="font-size:7.5px;color:#e1ff00">{{ t.score }}</span></button><sc-if value="{{ t.open }}" hint-placeholder-val="{{ false }}"><div style="display:grid;gap:8px;margin-top:8px"><sc-for list="{{ t.lines }}" as="l" hint-placeholder-count="5"><div><div class="lb" style="font-size:7px;color:#e1ff00">{{ l.who }}</div><div style="font:500 14px/1.45 'Archivo','Arial Black',Arial,sans-serif;margin-top:2px">{{ l.text }}</div></div></sc-for></div></sc-if></div></sc-for></div></sc-if>
+<sc-if value="{{ x.isClient }}" hint-placeholder-val="{{ false }}"><div style="background:#140f8c;border-radius:24px;margin-top:12px;padding:16px">
+<div style="font:900 30px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em">{{ x.c.name }}</div><div class="lb" style="font-size:8px;color:#e1ff00;margin-top:8px">{{ x.c.tier }} · {{ x.c.status }}</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px;border-top:1px solid rgba(255,255,255,.16)"><div style="padding:12px 0"><div style="font:800 30px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:75%;text-transform:uppercase;letter-spacing:-.01em">{{ x.c.visits }}</div><div class="lb" style="font-size:7px;opacity:.8;margin-top:4px">Visits</div></div><div style="padding:12px 0"><div style="font:800 30px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:75%;text-transform:uppercase;letter-spacing:-.01em">{{ x.c.spent }}</div><div class="lb" style="font-size:7px;opacity:.8;margin-top:4px">Spent</div></div><div style="padding:12px 0"><div style="font:800 30px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:75%;text-transform:uppercase;letter-spacing:-.01em;color:#e1ff00">{{ x.c.credit }}</div><div class="lb" style="font-size:7px;opacity:.8;margin-top:4px">Credit</div></div></div>
+<sc-for list="{{ x.c.hist }}" as="v" hint-placeholder-count="2"><div style="display:flex;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.16)"><span class="lb" style="font-size:7.5px;width:34px;opacity:.85">{{ v.m }}</span><span style="flex:1;font:500 14px/1.45 'Archivo','Arial Black',Arial,sans-serif">{{ v.what }}</span><span style="font:800 18px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:75%;text-transform:uppercase;letter-spacing:-.01em">{{ v.amt }}</span></div></sc-for>
+<sc-if value="{{ x.c.hasDraft }}" hint-placeholder-val="{{ true }}"><div style="font:500 15px/1.45 'Archivo','Arial Black',Arial,sans-serif;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.16)">{{ x.c.draft }}</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px"><a href="{{ x.c.draftHref }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:#e1ff00;color:#140f8c;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px">Open text</a><button onClick="{{ x.c.draftMark }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:rgba(255,255,255,.12);color:#ffffff;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px">{{ x.c.draftMarkLabel }}</button></div></sc-if></div></sc-if>
+<sc-if value="{{ x.isWeek }}" hint-placeholder-val="{{ false }}"><div style="background:#140f8c;border-radius:24px;margin-top:12px;padding:14px">
+<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px"><sc-for list="{{ x.week }}" as="d" hint-placeholder-count="5"><button onClick="{{ d.pick }}" aria-pressed="{{ d.on }}" style="height:72px;border:0;border-radius:18px;background:{{ d.bg }};color:{{ d.fg }};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer"><span class="lb" style="font-size:7px">{{ d.label }}</span><span style="font:800 26px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:75%;text-transform:uppercase;letter-spacing:-.01em">{{ d.num }}</span><span class="lb" style="font-size:6.5px">{{ d.count }}</span></button></sc-for></div>
+<div class="lb" style="font-size:8px;margin:14px 2px 2px;color:#e1ff00">{{ x.dayTitle }}</div>
+<sc-for list="{{ x.dayList }}" as="b" hint-placeholder-count="2"><div style="display:flex;gap:12px;padding:10px 2px;border-top:1px solid rgba(255,255,255,.16)"><span style="font:800 18px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:75%;text-transform:uppercase;letter-spacing:-.01em;width:50px">{{ b.time }}</span><span style="flex:1;font:900 15px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em">{{ b.name }}</span><span class="lb" style="font-size:7px;color:{{ b.tone }}">{{ b.status }}</span></div></sc-for></div></sc-if>
+<sc-if value="{{ x.isClients }}" hint-placeholder-val="{{ false }}"><div style="background:#140f8c;border-radius:24px;margin-top:12px;padding:4px 16px">
+<sc-for list="{{ x.clients }}" as="c" hint-placeholder-count="6"><div style="border-bottom:1px solid rgba(255,255,255,.14)"><button onClick="{{ c.toggle }}" style="width:100%;border:0;background:none;padding:11px 0;display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer;color:#ffffff"><span style="width:38px;height:38px;border-radius:50%;background:#e1ff00;color:#140f8c;display:grid;place-items:center;font:900 15px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;flex:none">{{ c.initial }}</span><span style="flex:1;display:grid;gap:4px"><span style="font:900 15px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em">{{ c.name }}</span><span class="lb" style="font-size:7px;color:{{ c.tone }}">{{ c.status }}</span></span></button>
+<sc-if value="{{ c.open }}" hint-placeholder-val="{{ false }}"><div style="padding-bottom:12px"><div class="lb" style="font-size:7.5px;color:#e1ff00">{{ c.visits }} visits · {{ c.spent }} · {{ c.credit }} credit</div><div style="font:500 14px/1.45 'Archivo','Arial Black',Arial,sans-serif;margin-top:8px">{{ c.note }}</div><a href="{{ c.textHref }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:rgba(255,255,255,.12);color:#ffffff;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px;margin-top:10px">Text {{ c.name }}</a></div></sc-if></div></sc-for></div></sc-if>
+<sc-if value="{{ x.isWait }}" hint-placeholder-val="{{ false }}"><div style="background:#140f8c;border-radius:24px;margin-top:12px;padding:4px 16px">
+<sc-for list="{{ x.wait }}" as="w" hint-placeholder-count="3"><div style="display:flex;align-items:center;gap:8px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.14)"><span style="flex:1;display:grid;gap:4px"><span style="font:900 15px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em">{{ w.name }}</span><span class="lb" style="font-size:7px;opacity:.85">{{ w.want }}</span></span><a href="{{ w.href }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:#e1ff00;color:#140f8c;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px;height:40px">Offer</a><button onClick="{{ w.offer }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:rgba(255,255,255,.12);color:#ffffff;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px;height:40px">{{ w.offerLabel }}</button></div></sc-for>
+<div style="display:flex;align-items:center;gap:10px;padding:12px 0"><span class="lb" style="font-size:7.5px;flex:1;opacity:.85">Link out · Nina · 2 days</span><a href="{{ x.nina.href }}" class="lb" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:rgba(255,255,255,.12);color:#ffffff;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px;height:40px">Nudge</a></div></div></sc-if>
+<sc-if value="{{ x.isGoLive }}" hint-placeholder-val="{{ false }}"><div style="background:#140f8c;border-radius:24px;margin-top:12px;padding:6px 16px 10px">
+<sc-for list="{{ x.goLive }}" as="g" hint-placeholder-count="5"><button onClick="{{ g.toggle }}" style="width:100%;border:0;background:none;display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.14);text-align:left;cursor:pointer;color:#ffffff;font:500 14px/1.45 'Archivo','Arial Black',Arial,sans-serif"><span style="width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 2px #e1ff00;background:{{ g.bg }};display:grid;place-items:center;flex:none"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="display:block;flex:none"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#140f8c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><span>{{ g.t }}</span></button></sc-for>
+<button onClick="{{ x.phone.scriptToggle }}" class="lb" style="width:100%;border:0;background:none;padding:12px 0 4px;text-align:left;font-size:8px;cursor:pointer;color:#e1ff00">See the phone script</button>
+<sc-if value="{{ x.phone.scriptOpen }}" hint-placeholder-val="{{ false }}"><div style="font:500 14px/1.45 'Archivo','Arial Black',Arial,sans-serif;opacity:.9;padding:6px 0">{{ x.phone.script }}</div></sc-if></div></sc-if>
+
+</div></sc-if>
+</sc-for></div>
+<div style="margin-top:30px;display:flex;align-items:baseline;justify-content:space-between"><span style="font:900 22px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em">Ask me</span><sc-if value="{{ hasAsked }}" hint-placeholder-val="{{ false }}"><button onClick="{{ chatReset }}" class="lb" style="border:0;background:none;font-size:8.5px;color:#e1ff00;padding:12px 0;cursor:pointer">Start over</button></sc-if></div>
+<div style="margin-top:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><sc-for list="{{ prompts }}" as="p" hint-placeholder-count="6"><button onClick="{{ p.ask }}" style="min-height:64px;border:0;border-radius:20px;background:#ffffff;font:900 13px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;line-height:1.15;padding:10px 12px;cursor:pointer;color:#2a1fff;text-align:left">{{ p.label }}</button></sc-for></div>
+</div></div>
+
+<sc-if value="{{ settingsOpen }}" hint-placeholder-val="{{ false }}"><div style="position:absolute;top:70px;right:14px;width:300px;background:#140f8c;border-radius:24px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5);padding:16px;z-index:5">
+<div style="display:flex;align-items:center;justify-content:space-between"><span style="font:900 18px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em">Settings</span><button onClick="{{ settingsToggle }}" aria-label="Close settings" style="width:44px;height:44px;border:0;background:none;display:grid;place-items:center;cursor:pointer;color:#ffffff"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="display:block;flex:none"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></div>
+<div class="lb" style="font-size:8px;margin-top:6px;opacity:.85">Group deposit</div>
+<div style="margin-top:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:3px;border-radius:24px;background:rgba(255,255,255,.1)"><sc-for list="{{ ruleTrack }}" as="r" hint-placeholder-count="2"><button onClick="{{ r.pick }}" class="lb" style="height:40px;border:0;border-radius:21px;font-size:8.5px;cursor:pointer;background:{{ r.bg }};color:{{ r.fg }}">{{ r.label }}</button></sc-for></div>
+<div class="lb" style="font-size:8px;margin-top:14px;opacity:.85">Monthly goal</div>
+<div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px"><button onClick="{{ goalDown }}" aria-label="Lower the goal" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:rgba(255,255,255,.12);color:#ffffff;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px;width:46px;padding:0"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="display:block;flex:none"><path d="M5 12h14" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span style="font:800 30px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:75%;text-transform:uppercase;letter-spacing:-.01em;color:#e1ff00">{{ m.goal }}</span><button onClick="{{ goalUp }}" aria-label="Raise the goal" style="display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border:0;border-radius:23px;background:rgba(255,255,255,.12);color:#ffffff;text-decoration:none;font-size:10px;cursor:pointer;padding:0 12px;width:46px;padding:0"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="display:block;flex:none"><path d="M12 5v14M5 12h14" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></div>
+<div class="lb" style="font-size:7.5px;margin-top:14px;line-height:1.8;opacity:.85">Wednesday to Sunday · 11 AM to 7 PM<br>Test texts go to 000-000-0001</div></div></sc-if>
+
+<sc-if value="{{ chatOpen }}" hint-placeholder-val="{{ false }}"><div style="position:absolute;left:10px;right:10px;bottom:104px;background:#ffffff;border-radius:28px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5);padding:14px;z-index:6">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px 8px"><span style="font:900 16px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;color:#2a1fff">What do you need?</span><button onClick="{{ chatClose }}" aria-label="Close" style="width:44px;height:44px;border:0;background:none;display:grid;place-items:center;cursor:pointer;color:#2a1fff"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="display:block;flex:none"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="#2a1fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><sc-for list="{{ prompts }}" as="p" hint-placeholder-count="6"><button onClick="{{ p.ask }}" style="min-height:56px;border:0;border-radius:18px;background:#2a1fff;font:900 12px/.92 'Archivo','Arial Black',Arial,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;line-height:1.15;padding:8px 12px;cursor:pointer;color:#ffffff;text-align:left">{{ p.label }}</button></sc-for></div>
+</div></sc-if>
+
+<button onClick="{{ chatToggle }}" aria-label="Ask UPLIFT Concierge" style="position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:66px;height:66px;border:0;border-radius:50%;background:#e1ff00;box-shadow:0 0 0 6px #2a1fff,0 0 0 8px #e1ff00;cursor:pointer;z-index:7;display:grid;place-items:center"><span style="width:36px;height:36px;border-radius:50%;box-shadow:inset 0 0 0 3px #2a1fff"></span></button>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  componentDidUpdate() {
+    const n = ((this.state || {}).chat || []).length;
+    if (this.sc && n !== this._n) { this._n = n; const el = this.sc; setTimeout(() => { el.scrollTop = el.scrollHeight; }, 30); }
+  }
+  renderVals() {
+    const C = {"tabs": [["home", "HOME"]], "askCloses": true, "on": ["#e1ff00", "#140f8c"], "muted": "#c9c6ff", "ink": "#ffffff", "tile": "rgba(255,255,255,.12)", "soft": "rgba(255,255,255,.12)", "bar": "#e1ff00", "barOff": "rgba(255,255,255,.16)", "okFill": "#e1ff00", "tone": {"ok": "#e1ff00", "due": "#ffb199", "done": "#c9c6ff", "heal": "#9fe7ff", "wait": "#ffe08a", "star": "#ffffff"}};
+    const st = this.state || {};
+    const set = o => this.setState(o);
+    const flip = (k, id) => { const o = Object.assign({}, st[k] || {}); if (o[id]) delete o[id]; else o[id] = true; const r = {}; r[k] = o; set(r); };
+    const TEST = '+10000000001', BOOK = 'https://book.uplifttattoo.app';
+    const sms = t => 'sms:' + TEST + '?&body=' + encodeURIComponent(t);
+    const money = n => '$' + Math.round(n).toLocaleString('en-US');
+    const MOS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const WDN = ['SUN', '', '', 'WED', 'THU', 'FRI', 'SAT'];
+    const WDL = ['Sunday', '', '', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const isOpen = d => d.getDay() === 0 || d.getDay() >= 3;
+    const add = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+    const key = d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    const fromKey = k => new Date(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, k % 100);
+    const now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let D0 = t0; while (!isOpen(D0)) D0 = add(D0, 1);
+    const nextOpen = d => { let x = add(d, 1); while (!isOpen(x)) x = add(x, 1); return x; };
+    const OD = [D0]; while (OD.length < 6) OD.push(nextOpen(OD[OD.length - 1]));
+    const D1 = OD[1], D2 = OD[2];
+    const isToday = key(D0) === key(t0);
+    const lab = d => WDN[d.getDay()] + ' ' + d.getDate() + ' ' + MOS[d.getMonth()];
+    const rel = d => key(d) === key(t0) ? 'TODAY' : key(d) === key(add(t0, 1)) ? 'TOMORROW' : WDN[d.getDay()];
+    const tl = h => (h > 12 ? h - 12 : h) + (h >= 12 ? ' PM' : ' AM');
+    const hr = now.getHours(), openNow = isOpen(now) && hr >= 11 && hr < 19;
+    const greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+    const tone = k => C.tone[k] || C.muted;
+
+    /* bookings: test clients only */
+    const BK = [
+      { id: 'george', name: 'George', d: D0, h: 12, svc: 'TATTOO', what: 'Fine line moon, inner wrist', price: 299, care: 100, dep: 100, paid: true, ids: 1, need: 1, chair: 'CHAIR 1', tier: 'SILVER', credit: 31 },
+      { id: 'maya', name: 'Maya', d: D0, h: 14, svc: 'TATTOO AND PIERCING', what: 'Script on the ribs, two 14k studs', price: 497, care: 0, dep: 200, paid: true, ids: 1, need: 1, chair: 'CHAIR 2', tier: 'GOLD', credit: 48 },
+      { id: 'lena', name: 'Lena', d: D0, h: 16, svc: 'GROUP OF 4', what: 'Four matching suns', price: 796, care: 0, dep: 225, paid: true, ids: 3, need: 4, chair: 'CHAIRS 1 AND 2', tier: '', credit: 15 },
+      { id: 'ava', name: 'Ava', d: D1, h: 13, svc: 'PIERCING', what: '14k gold helix hoop', price: 149, care: 0, dep: 100, paid: true, ids: 1, need: 1, chair: 'PIERCING ROOM', tier: '', credit: 9 },
+      { id: 'jo', name: 'Jo', d: D1, h: 15, svc: 'PIERCING', what: 'Second lobe, 14k studs', price: 149, care: 0, dep: 100, paid: false, ids: 1, need: 1, chair: 'PIERCING ROOM', tier: 'SILVER', credit: 22 },
+      { id: 'sam', name: 'Sam', d: D2, h: 12, svc: 'TATTOO', what: 'Small sun, collarbone', price: 299, care: 0, dep: 100, paid: true, ids: 1, need: 1, chair: 'CHAIR 1', tier: '', credit: 0 }
+    ];
+    const outs = st.out || {}, useCr = st.cr || {}, moved = st.moved || {};
+    const bookings = BK.map(b => {
+      const d = moved[b.id] ? fromKey(moved[b.id]) : b.d;
+      const out = !!outs[b.id], ready = b.paid && b.ids >= b.need;
+      const kind = out ? 'done' : ready ? 'ok' : 'due';
+      const status = out ? 'CHECKED OUT' : !b.paid ? 'DEPOSIT DUE' : b.ids < b.need ? 'NEEDS ' + (b.need - b.ids) + ' ID' : 'READY';
+      const crMax = Math.min(b.credit, Math.floor(b.price / 2)), cr = useCr[b.id] ? crMax : 0;
+      const due = b.price + b.care - (b.paid ? b.dep : 0) - cr;
+      const lines = [{ k: b.svc, v: money(b.price) }].concat(b.care ? [{ k: 'CARE+ 6 MONTHS', v: money(b.care) }] : [], b.paid ? [{ k: 'LESS DEPOSIT', v: money(b.dep) }] : [], cr ? [{ k: 'LESS CIRCLE CREDIT', v: money(cr) }] : []);
+      const isOpenCard = st.bk === b.id, isCo = st.co === b.id, isMv = st.mv === b.id;
+      return {
+        id: b.id, name: b.name, initial: b.name[0], time: tl(b.h), hour: b.h, day: lab(d), rel: rel(d), dayKey: key(d), when: rel(d) + ' · ' + tl(b.h),
+        svc: b.svc, what: b.what, chair: b.chair, tier: b.tier, hasTier: !!b.tier, status, kind, tone: tone(kind), ok: kind === 'ok', isDue: kind === 'due', out, notOut: !out,
+        ids: b.ids + ' OF ' + b.need + ' ID', dep: money(b.dep) + (b.paid ? ' PAID' : ' DUE'), value: money(b.price + b.care),
+        open: isOpenCard, closed: !isOpenCard, toggle: () => set({ bk: isOpenCard ? null : b.id, co: null, mv: null }),
+        co: isCo, coToggle: () => set({ co: isCo ? null : b.id, mv: null, bk: b.id }), lines, total: money(due),
+        chargeLabel: 'CHARGE ' + money(due), earn: money((due + (b.paid ? b.dep : 0)) * 0.05),
+        hasCredit: crMax > 0, crOn: !!useCr[b.id], crLabel: useCr[b.id] ? 'USING ' + money(cr) + ' CREDIT' : 'USE ' + money(crMax) + ' CREDIT', crToggle: () => flip('cr', b.id),
+        crBg: useCr[b.id] ? C.on[0] : C.soft, crFg: useCr[b.id] ? C.on[1] : C.ink,
+        charge: () => { const o = Object.assign({}, outs); o[b.id] = true; set({ out: o, co: null }); },
+        mv: isMv, mvToggle: () => set({ mv: isMv ? null : b.id, co: null, bk: b.id }),
+        moveDays: OD.filter(x => key(x) !== key(d)).slice(0, 4).map(x => ({ label: WDN[x.getDay()], num: String(x.getDate()), pick: () => { const m = Object.assign({}, moved); m[b.id] = key(x); set({ moved: m, mv: null }); } })),
+        textHref: sms('Hi ' + b.name + ', this is UPLIFT in Soho. ')
+      };
+    });
+
+    /* the week: Wednesday to Sunday only */
+    const dw = D0.getDay(), wed = add(D0, dw === 0 ? -4 : 3 - dw);
+    const strip = [0, 1, 2, 3, 4].map(i => add(wed, i));
+    const d0i = strip.findIndex(x => key(x) === key(D0));
+    const sel = st.day == null ? d0i : st.day, selDay = strip[sel] || strip[d0i];
+    const PAST = [3, 2, 4, 3, 2];
+    const week = strip.map((x, i) => {
+      const n = bookings.filter(b => b.dayKey === key(x)).length, past = i < d0i, on = i === sel;
+      const list = bookings.filter(b => b.dayKey === key(x)).sort((p, q) => p.hour - q.hour);
+      const plist = past ? [['Zoe', 'TATTOO', 299], ['Rio', 'PIERCING', 149], ['Hazel', 'TATTOO', 349], ['Remy', 'PIERCING', 99]].slice(0, PAST[i]).map((y, j) => ({ name: y[0], svc: y[1], amt: money(y[2]), time: tl(12 + j * 2) })) : [];
+      return { label: WDN[x.getDay()], long: WDL[x.getDay()], date: lab(x), num: String(x.getDate()), count: String(past ? PAST[i] : n), sub: past ? 'DONE' : 'BOOKED', past, on, notPast: !past, list, plist, empty: !past && n === 0, today: i === d0i && isToday,
+        toggleDay: () => set({ day: on ? -1 : i, bk: null, co: null, mv: null }),
+        bg: on ? C.on[0] : C.tile, fg: on ? C.on[1] : past ? C.muted : C.ink, dot: on ? C.on[1] : C.ink, pick: () => set({ day: i, bk: null, co: null, mv: null }) };
+    });
+    const dayList = bookings.filter(b => b.dayKey === key(selDay)).sort((a, b) => a.hour - b.hour);
+    const DONE = [['Zoe', 'TATTOO', 299], ['Rio', 'PIERCING', 149], ['Hazel', 'TATTOO', 349], ['Remy', 'PIERCING', 99]];
+    const isPast = sel >= 0 && sel < d0i;
+    const pastList = isPast ? DONE.slice(0, PAST[sel]).map((x, i) => ({ name: x[0], svc: x[1], amt: money(x[2]), time: tl(12 + i * 2) })) : [];
+    const hours = [11, 12, 13, 14, 15, 16, 17, 18].map(h => { const b = dayList.find(x => x.hour === h); return { time: tl(h), has: !!b, free: !b && !isPast, b: b || bookings[0] }; });
+    const todays = bookings.filter(b => b.dayKey === key(D0));
+    const dayTitle = (sel === d0i && isToday ? 'TODAY · ' : '') + lab(selDay);
+
+    /* follow ups: every one is a draft he sends by hand */
+    const FU = [
+      { k: 'miss', type: 'MISSED CALL', name: 'Missed caller', why: 'RANG AT 4:10 PM', kind: 'due', draft: 'Hi, this is UPLIFT in Soho. Sorry we missed your call. How can I help?' },
+      { k: 'jo', type: 'DEPOSIT DUE', name: 'Jo', why: lab(D1) + ' · 3 PM', kind: 'due', draft: 'Hi Jo, your ' + WDL[D1.getDay()] + ' at 3 PM is held for you. Here is the link to secure it. ' + BOOK },
+      { k: 'nina', type: 'LINK NOT FINISHED', name: 'Nina', why: 'LINK SENT 2 DAYS AGO', kind: 'due', draft: 'Hi Nina, here is your link again to secure your best time. ' + BOOK },
+      { k: 'ava', type: 'SEE YOU SOON', name: 'Ava', why: lab(D1) + ' · 1 PM', kind: 'ok', draft: 'Hi Ava, see you ' + WDL[D1.getDay()] + ' at 1 PM at 497 Broome Street. Please bring your photo ID.' },
+      { k: 'kai', type: 'HEALED CHECK', name: 'Kai', why: 'TATTOO 22 DAYS AGO', kind: 'heal', draft: 'Hi Kai, how is your new piece healing? Send me a photo when you can.' },
+      { k: 'maya', type: 'BIRTHDAY MONTH', name: 'Maya', why: 'GOLD · $48 CREDIT', kind: 'star', draft: 'Happy birthday month, Maya! You have $48 in Circle credit toward your next piece.' },
+      { k: 'george', type: 'ASK FOR A FRIEND', name: 'George', why: '4 VISITS · NO FRIEND YET', kind: 'star', draft: 'Hi George, thank you for coming back. If a friend wants a piece, send them to us and you both get $25.' },
+      { k: 'tess', type: 'REFERRAL THANK YOU', name: 'Tess', why: 'SENT RIO', kind: 'star', draft: 'Tess, thank you for sending Rio. $25 is on your card.' }
+    ];
+    const sent = st.sent || {};
+    const fu = FU.map(f => ({ k: f.k, type: f.type, name: f.name, why: f.why, draft: f.draft, tone: tone(f.kind), sent: !!sent[f.k], open: !sent[f.k], href: sms(f.draft),
+      expanded: st.fx === f.k, expand: () => set({ fx: st.fx === f.k ? null : f.k }), mark: () => flip('sent', f.k), markLabel: sent[f.k] ? 'UNDO' : 'I SENT IT',
+      copyLabel: st.copied === f.k ? 'COPIED' : st.copied === 'x' + f.k ? 'COPY BY HAND' : 'COPY',
+      copy: () => { try { navigator.clipboard.writeText(f.draft).then(() => set({ copied: f.k }), () => set({ copied: 'x' + f.k })); } catch (e) { set({ copied: 'x' + f.k }); } } }));
+    const fuOpen = fu.filter(f => f.open), fuSent = fu.filter(f => f.sent);
+    const fuAll = !!st.fuAll;
+
+    /* clients */
+    const NOTE = { maya: 'Birthday this month. Loves 14k gold.', george: 'Inner wrist moon today, with Care+.', lena: 'Bringing three friends for matching suns.', jo: 'Second lobe, 14k studs.', ava: 'Helix hoop in 14k gold.', sam: 'First tattoo. Sent by Maya.', nina: 'Asked about a small fine line piece.', kai: 'First tattoo, a wave on the ankle.', tess: 'Our best referrer.', rio: 'Wants any Sunday.', zoe: 'Wants a weekend piercing.', hazel: 'Wants an evening tattoo.' };
+    const CL = [
+      ['maya', 'Maya', 'GOLD', 6, 1840, 48, 'in', 'IN TODAY · 2 PM', 2, '', [['OCT', 'Fine line script', 349], ['AUG', '14k gold helix', 149], ['MAY', 'Small sun', 299]]],
+      ['george', 'George', 'SILVER', 4, 1196, 31, 'in', 'IN TODAY · 12 PM', 0, '', [['SEP', 'Fine line wave', 299], ['JUN', 'Script', 299]]],
+      ['lena', 'Lena', '', 1, 299, 15, 'in', 'IN TODAY · 4 PM · 4 OF US', 0, '', [['JUL', 'Tiny star', 299]]],
+      ['jo', 'Jo', 'SILVER', 3, 687, 22, 'due', 'DEPOSIT DUE · ' + WDN[D1.getDay()] + ' 3 PM', 1, '', [['OCT', '14k gold stud', 149], ['APR', 'Fine line heart', 299]]],
+      ['ava', 'Ava', '', 2, 298, 9, 'ok', 'BOOKED · ' + WDN[D1.getDay()] + ' 1 PM', 0, '', [['JUN', 'Lobe piercing', 149]]],
+      ['sam', 'Sam', '', 0, 0, 0, 'ok', 'BOOKED · ' + WDN[D2.getDay()] + ' 12 PM', 0, 'Maya', []],
+      ['nina', 'Nina', '', 0, 0, 0, 'due', 'LINK OUT · NO TIME YET', 0, '', []],
+      ['kai', 'Kai', '', 1, 279, 14, 'heal', 'HEALING · 22 DAYS', 0, 'Tess', [['NOV', 'Fine line wave', 279]]],
+      ['tess', 'Tess', 'GOLD', 7, 2210, 64, 'star', 'SENT 3 FRIENDS', 3, '', [['OCT', 'Botanical sprig', 349], ['JUL', '14k gold hoops', 198]]],
+      ['rio', 'Rio', '', 1, 149, 7, 'wait', 'WAITLIST · ANY SUNDAY', 0, 'Tess', [['SEP', 'Nostril, 14k gold', 149]]],
+      ['zoe', 'Zoe', '', 2, 448, 12, 'wait', 'WAITLIST · WEEKENDS', 0, '', [['AUG', 'Fine line moon', 299]]],
+      ['hazel', 'Hazel', '', 1, 349, 17, 'wait', 'WAITLIST · EVENINGS', 0, '', [['OCT', 'Botanical', 349]]]
+    ];
+    const fuBy = {}; fu.forEach(f => { fuBy[f.k] = f; });
+    const cf = st.cf || 'all';
+    const clientsAll = CL.map(c => {
+      const id = c[0], f = fuBy[id] || null, open = st.cl === id;
+      const ci = CL.findIndex(x => x[0] === id);
+      return { id, rot: ['-1.6deg', '1.3deg', '-0.9deg', '1.8deg', '-1.2deg', '0.8deg'][ci % 6], art: (C.art || {})[id] || '', name: c[1], initial: c[1][0], tier: c[2], hasTier: !!c[2], visits: String(c[3]), spent: money(c[4]), credit: money(c[5]), kind: c[6], status: c[7], tone: tone(c[6] === 'in' ? 'ok' : c[6]),
+        friends: String(c[8]), hasFriends: c[8] > 0, ref: c[9], hasRef: !!c[9], note: NOTE[id], hist: c[10].map(h => ({ m: h[0], what: h[1], amt: money(h[2]) })), hasHist: c[10].length > 0, isNew: c[3] === 0,
+        open, closed: !open, toggle: () => set({ cl: open ? null : id }), span: open ? '1 / -1' : 'auto',
+        hasDraft: !!f, draft: f ? f.draft : '', draftType: f ? f.type : '', draftHref: f ? f.href : '', draftSent: f ? f.sent : false, draftMark: f ? f.mark : () => {}, draftMarkLabel: f ? f.markLabel : '',
+        textHref: sms('Hi ' + c[1] + ', this is UPLIFT in Soho. '),
+        isToday: c[6] === 'in', isText: !!f && !f.sent, isHeal: c[6] === 'heal', isWait: c[6] === 'wait' };
+    });
+    const FILTERS = [['all', 'EVERYONE'], ['today', 'IN TODAY'], ['text', 'TO TEXT'], ['heal', 'HEALING'], ['wait', 'WAITLIST']];
+    const fcount = { all: clientsAll.length, today: clientsAll.filter(c => c.isToday).length, text: clientsAll.filter(c => c.isText).length + fuOpen.filter(f => !CL.some(c => c[0] === f.k)).length, heal: clientsAll.filter(c => c.isHeal).length, wait: clientsAll.filter(c => c.isWait).length };
+    const filters = FILTERS.map(x => ({ id: x[0], label: x[1], n: String(fcount[x[0]]), on: cf === x[0], bg: cf === x[0] ? C.on[0] : C.tile, fg: cf === x[0] ? C.on[1] : C.ink, sub: cf === x[0] ? C.on[1] : C.muted, pick: () => set({ cf: x[0], cl: null }) }));
+    const clients = clientsAll.filter(c => cf === 'all' || (cf === 'today' && c.isToday) || (cf === 'text' && c.isText) || (cf === 'heal' && c.isHeal) || (cf === 'wait' && c.isWait));
+    const maya = clientsAll[0];
+
+    /* money */
+    const dom = now.getDate(), dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const goal = st.goal || 12000, mtd = 395 * dom, pace = 395 * dim, pct = Math.min(100, Math.round(mtd / goal * 100));
+    const held = bookings.filter(b => !b.out).reduce((s, b) => s + (BK.find(x => x.id === b.id).paid ? BK.find(x => x.id === b.id).dep : 0), 0);
+    const todayVal = BK.filter(b => key(b.d) === key(D0)).reduce((s, b) => s + b.price + b.care, 0);
+    const taken = BK.filter(b => outs[b.id]).reduce((s, b) => s + b.price + b.care, 0);
+    const bars = []; for (let i = 1; i <= dim; i++) { const x = new Date(now.getFullYear(), now.getMonth(), i); if (!isOpen(x)) continue; const v = i <= dom ? 22 + ((i * 37) % 70) : 6; bars.push({ h: v + '%', past: i <= dom, bg: i <= dom ? C.bar : C.barOff }); }
+    const m = { mtd: money(mtd), goal: money(goal), pct: pct + '%', deg: Math.round(pct * 3.6) + 'deg', pace: money(pace), gap: pace >= goal ? 'ON PACE TO PASS IT' : money(goal - pace) + ' SHORT AT THIS PACE', onPace: pace >= goal,
+      held: money(held), today: money(todayVal), taken: money(taken), month: MOS[now.getMonth()], avg: money(332), visits: String(Math.round(mtd / 332)), newc: '22', refs: '4', refPct: '18%' };
+    const FUN = [['NEW CALLS AND TEXTS', 14], ['LINKS SENT', 11], ['ID ADDED', 8], ['DEPOSIT PAID', 7], ['CHECKED OUT', 5]];
+    const funnel = FUN.map(x => ({ label: x[0], n: String(x[1]), w: Math.round(x[1] / 14 * 100) + '%' }));
+    const refs = [{ name: 'Tess', friends: '3 FRIENDS', earned: '$75 EARNED' }, { name: 'Maya', friends: '2 FRIENDS', earned: '$50 EARNED' }, { name: 'Jo', friends: '1 FRIEND', earned: '$25 EARNED' }];
+    const waitlist = [{ name: 'Rio', want: 'TATTOO · ANY SUNDAY', since: '5 DAYS' }, { name: 'Zoe', want: 'PIERCING · WEEKENDS', since: '3 DAYS' }, { name: 'Hazel', want: 'TATTOO · EVENINGS', since: '1 DAY' }].map(w => {
+      const draft = 'Hi ' + w.name + ', a time just opened on ' + WDL[D1.getDay()] + ' at 5 PM. Want it? ' + BOOK, off = !!(st.offered || {})[w.name];
+      return { name: w.name, want: w.want, since: w.since, href: sms(draft), draft, offered: off, offer: () => flip('offered', w.name), offerLabel: off ? 'OFFERED' : 'I OFFERED IT' };
+    });
+    const linksOut = [{ name: 'Nina', svc: 'TATTOO', age: 'SENT 2 DAYS AGO', href: fuBy.nina.href }];
+
+    /* phone concierge: 4 test callers, all scripted here */
+    const gl0 = 'Good ' + (hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening') + ', UPLIFT in Soho, the concierge speaking.';
+    const TESTS = [
+      ['price', 'PRICE SHOPPER', [['h', 'Hi, how much is a small fine line tattoo?'], ['c', 'Flash tattoos start at $199 and custom pieces at $299. Your artist confirms the final price.'], ['h', "Okay, I'm Dana. Can I come this week?"], ['c', 'We have times this week, Dana. You will get a text from us shortly with the link to secure your best time.']]],
+      ['group', 'GROUP OF FIVE', [['h', 'Hi! Five of us want matching tattoos.'], ['c', 'Lovely, we love groups. A group holds with $225 for every 5 people, and everyone adds their own ID from the link. What should I call you?'], ['h', "I'm Priya. Can we come Saturday?"], ['c', 'We are open Saturday, Priya, 11 AM to 7 PM. You will get a text from us shortly with the link to secure your best time.']]],
+      ['closed', 'CLOSED DAY', [['h', 'Can I come in early next week for a piercing?'], ['c', 'We are closed early in the week. We are open Wednesday to Sunday, 11 AM to 7 PM. Would Wednesday work?'], ['h', "Okay, I'm Kim. Wednesday works."], ['c', 'We are open Wednesday, Kim, 11 AM to 7 PM. You will get a text from us shortly with the link to secure your best time.']]],
+      ['upset', 'UPSET CLIENT', [['h', 'Hi, I want to talk to the owner. My tattoo is healing badly.'], ['c', 'I am sorry to hear that. Maksim will call you back today, and if it looks infected, please see a doctor. What should I call you?'], ['h', 'My name is Ari.'], ['c', 'Thank you, Ari. Maksim will call you back today, and you will get a text from us with a link to send a photo.']]]
+    ];
+    const tests = TESTS.map(x => ({ k: x[0], t: x[1], first: x[2][0][1], open: st.test === x[0], span: st.test === x[0] ? '1 / -1' : 'auto', tileBg: st.test === x[0] ? C.on[0] : C.tile, tileFg: st.test === x[0] ? C.on[1] : C.ink, toggle: () => set({ test: st.test === x[0] ? null : x[0] }), score: '7 OF 7 RULES KEPT',
+      lines: [{ who: 'CONCIERGE', text: gl0, c: true, h: false }].concat(x[2].map(l => ({ who: l[0] === 'c' ? 'CONCIERGE' : 'CALLER', text: l[1], c: l[0] === 'c', h: l[0] === 'h' }))) }));
+    const GL = [['acct', 'Open a voice line account, ThunderPhone or similar'], ['paste', 'Paste the script into it'], ['num', 'Forward 000-000-0000 to the new line'], ['tool', 'Have a developer connect its booking tool'], ['tests', 'Pass all four test callers']];
+    const gls = st.gl || {};
+    const goLive = GL.map(g => { const done = g[0] === 'tests' || !!gls[g[0]]; return { t: g[1], done, notDone: !done, bg: done ? C.okFill : 'transparent', toggle: () => { if (g[0] !== 'tests') flip('gl', g[0]); } }; });
+    const SCRIPT = 'You are the UPLIFT Concierge answering the phone for UPLIFT Tattoo and Piercing, 497 Broome Street, Soho. Never give yourself a person’s name. Learn what they want, get their first name, and tell them: you will get a text from us shortly with the link to secure your best time. Never take payment or ID on the phone. Times: Wednesday to Sunday only, 11 AM to 7 PM.';
+    const phone = { openNow, status: openNow ? 'OPEN NOW · EVERY CALL LANDS IN NEW' : 'CLOSED NOW · IT TAKES A MESSAGE FOR THE MORNING', dot: openNow ? C.tone.ok : C.muted,
+      missed: [{ at: '4:10 PM', href: fuBy.miss.href }], glDone: goLive.filter(g => g.done).length + ' OF ' + GL.length + ' DONE', scriptOpen: !!st.sc, scriptToggle: () => set({ sc: !st.sc }), script: SCRIPT };
+
+    /* the concierge chat: scripted answers in these versions */
+    const draftRio = waitlist[0];
+    const PROMPTS = [
+      ['today', 'TODAY’S CHAIRS', todays.length + ' in the chairs ' + (isToday ? 'today' : WDL[D0.getDay()]) + ': George at 12, Maya at 2, and Lena’s group of 4 at 4. Lena still needs one ID.', 'day'],
+      ['texts', 'WHO DO I TEXT?', fuOpen.length + ' drafts are ready. Start with the missed call and Jo’s deposit.', 'fu'],
+      ['month', 'HOW IS THE MONTH?', money(mtd) + ' so far, ' + pct + '% of your ' + money(goal) + ' goal. ' + (pace >= goal ? 'You are on pace to pass it.' : 'At this pace you end near ' + money(pace) + '. A flash drop on a quiet day closes the gap.'), 'money'],
+      ['fill', 'FILL AN OPEN TIME', WDL[D1.getDay()] + ' at 5 PM is open. Rio is first on the waitlist. Here is a draft for her.', 'draft'],
+      ['calls', 'PHONE CALLS', 'One missed call at 4:10 PM. Its draft is in your texts. All four test callers kept every rule.', 'phone'],
+      ['maya', 'TELL ME ABOUT MAYA', 'Maya is Gold: 6 visits, $1,840 spent, $48 in credit. Her birthday is this month, and she is in at 2 PM.', 'client'],
+      ['week', 'THIS WEEK', 'Here is the week, Wednesday to Sunday. Tap a day to see who is in.', 'week'],
+      ['clients', 'ALL CLIENTS', clientsAll.length + ' clients on the books. Tap one to open their card.', 'clients'],
+      ['wait', 'WHO IS WAITING?', 'Rio, Zoe and Hazel are on the waitlist, and Nina has a link out.', 'wait'],
+      ['golive', 'PHONE LINE SETUP', 'Five steps put me on your phone line. Tick them off as you go.', 'golive']
+    ];
+    const asked = st.chat || [];
+    const msgs = [{ me: false, them: true, first: true, notFirst: false, text: greet + '. ' + todays.length + ' in the chairs ' + (isToday ? 'today' : WDL[D0.getDay()]) + ', ' + fuOpen.length + ' texts to send, and ' + money(held) + ' in deposits held.', none: true }];
+    asked.forEach(k => { const p = PROMPTS.find(x => x[0] === k); if (!p) return; msgs.push({ me: true, them: false, text: p[1], none: true });
+      msgs.push({ me: false, them: true, text: p[2], none: false, isDay: p[3] === 'day', isFu: p[3] === 'fu', isMoney: p[3] === 'money', isDraft: p[3] === 'draft', isPhone: p[3] === 'phone', isClient: p[3] === 'client',
+        isWeek: p[3] === 'week', isClients: p[3] === 'clients', isWait: p[3] === 'wait', isGoLive: p[3] === 'golive', first: false, notFirst: true,
+        day: todays, fu: fuOpen.slice(0, 3), m, bars, funnel, w: draftRio, phone, missed0: phone.missed[0], c: maya, tests, week, dayList, dayTitle, clients: clientsAll, wait: waitlist, nina: linksOut[0], goLive }); });
+    const askOne = k => () => { if (asked.indexOf(k) >= 0) set({ chatOpen: false }); else set({ chat: asked.concat(k), chatOpen: !C.askCloses }); };
+    const ask = {}; PROMPTS.forEach(p => { ask[p[0]] = askOne(p[0]); });
+    const prompts = PROMPTS.filter(p => asked.indexOf(p[0]) < 0).map(p => ({ label: p[1], ask: askOne(p[0]) }));
+
+    /* one task at a time */
+    const TK = ['f:miss', 'b:george', 'f:jo', 'f:nina', 'b:maya', 'f:ava', 'f:kai', 'b:lena', 'f:maya', 'f:george', 'f:tess'];
+    const skip = st.skip || [];
+    const tasks = TK.map(k => {
+      const isF = k[0] === 'f', id = k.slice(2);
+      if (isF) { const f = fuBy[id]; return { k, isText: true, isOut: false, kind: 'TEXT · ' + f.type, title: f.name === 'Missed caller' ? 'Text the missed caller' : 'Text ' + f.name, sub: f.why, draft: f.draft, href: f.href, done: f.sent, act: f.mark, tone: f.tone }; }
+      const b = bookings.find(x => x.id === id); return { k, isText: false, isOut: true, kind: 'CHECK OUT · ' + b.time, title: 'Check out ' + b.name, sub: b.svc + ' · ' + b.chair, b, lines: b.lines, total: b.total, chargeLabel: b.chargeLabel, done: b.out, act: b.charge, tone: tone('ok') };
+    });
+    const live = tasks.filter(t => !t.done), order = live.filter(t => skip.indexOf(t.k) < 0).concat(live.filter(t => skip.indexOf(t.k) >= 0));
+    const cur = order[0] || null, nxt = order[1] || null;
+    const now1 = { has: !!cur, none: !cur, cur: cur || tasks[0], next: nxt || tasks[0], hasNext: !!nxt, left: String(order.length), done: String(tasks.length - live.length), total: String(tasks.length), w: Math.round((tasks.length - live.length) / tasks.length * 100) + '%',
+      skip: () => { if (cur) set({ skip: skip.filter(x => x !== cur.k).concat(cur.k) }); }, later: order.slice(1, 6) };
+
+    /* tabs and sheets */
+    const tab = st.tab || C.tabs[0][0], is = {};
+    C.tabs.forEach(t => { is[t[0]] = t[0] === tab; });
+    const tabs = C.tabs.map(t => ({ label: t[1], on: t[0] === tab, bg: t[0] === tab ? C.on[0] : 'transparent', fg: t[0] === tab ? (C.tabOn || C.on[1]) : C.muted, pick: () => set({ tab: t[0], bk: null, cl: null, co: null, mv: null }) }));
+    const grow = st.grow || '', g = {}; ['chairs', 'texts', 'week', 'clients', 'money', 'phone', 'wait', 'refs'].forEach(x => { g[x] = grow === x; g[x + 'Off'] = grow !== x; g[x + 'Go'] = () => set({ grow: grow === x ? '' : x }); g[x + 'Span'] = grow === x ? '1 / -1' : 'auto'; });
+    const rule = st.rule || 'per5';
+    const ruleTrack = [['per5', '$225 PER 5'], ['each', '$100 EACH']].map(r => ({ label: r[1], on: rule === r[0], bg: rule === r[0] ? C.on[0] : 'transparent', fg: rule === r[0] ? C.on[1] : C.muted, pick: () => set({ rule: r[0] }) }));
+    return {
+      greet, dateLabel: lab(D0), isToday, rel0: isToday ? 'TODAY' : WDN[D0.getDay()],
+      tabs, tabBy: tabs.reduce((o, t, i) => { o[C.tabs[i][0]] = t; return o; }, {}), is, grow: g, ninaLink: linksOut[0], missed0: phone.missed[0], week, dayList, dayEmpty: !isPast && dayList.length === 0, isPast, notPast: !isPast, pastList, hours, dayTitle, todays, bookings,
+      fu, fuOpen, fuSent, fuShown: fuAll ? fuOpen : fuOpen.slice(0, 3), fuAllLabel: fuAll ? 'SHOW FEWER' : 'SEE ALL ' + fuOpen.length, fuTop: fuOpen.slice(0, 3), fuRest: fuOpen.slice(3), fuLeft: String(fuOpen.length), fuDone: String(fuSent.length), hasSent: fuSent.length > 0, fuAll, notFuAll: !fuAll, fuAllToggle: () => set({ fuAll: !fuAll }),
+      clients, clientsAll, filters, maya, waitlist, linksOut, m, bars, funnel, refs, tests, goLive, phone,
+      msgs, prompts, ask, hasAsked: asked.length > 0, scRef: el => { this.sc = el; }, hasPrompts: prompts.length > 0, chatReset: () => set({ chat: [] }), chatOpen: !!st.chatOpen, chatToggle: () => set({ chatOpen: !st.chatOpen }), chatClose: () => set({ chatOpen: false }),
+      now: now1, settingsOpen: !!st.set, settingsToggle: () => set({ set: !st.set }), ruleTrack, goalUp: () => set({ goal: goal + 1000 }), goalDown: () => set({ goal: Math.max(1000, goal - 1000) }),
+      sub: { chairs: (todays.find(b => !b.out) ? 'Next: ' + todays.find(b => !b.out).name + ' at ' + todays.find(b => !b.out).time : 'All checked out'), texts: fuOpen.length ? fuOpen[0].name + ' first' : 'All sent', week: week.reduce((s2, d) => s2 + Number(d.count), 0) + ' visits, Wed to Sun', clients: 'Maya has a birthday', wait: 'Rio, Zoe and Hazel', refs: 'Tess sent 3', phone: openNow ? 'Open now' : 'Closed now' },
+      counts: { chairs: String(todays.length), texts: String(fuOpen.length), wait: String(waitlist.length), links: String(linksOut.length), clients: String(clientsAll.length), missed: '1' }
+    };
+  }
+}
+
+</script>
+</body>
+</html>

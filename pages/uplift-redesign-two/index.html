@@ -1,0 +1,220 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uplift Redesign Two</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@200;300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0b0b;--panel:#141414;--grey:#1e1e1e;--line:#2b2b2b;--ink:#f2f2f2;--muted:#9a9a9a;--dim:#5e5e5e;--font:"Le Havre","Josefin Sans",Futura,"Century Gothic",sans-serif}
+:root[data-theme="light"]{--bg:#0b0b0b}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 17px/1.6 var(--font);letter-spacing:.02em;overflow-x:hidden}
+*{box-sizing:border-box}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+.concept{background:var(--grey);color:var(--muted);font-size:11px;letter-spacing:.18em;text-transform:uppercase;text-align:center;padding:8px 16px}
+nav{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:18px clamp(16px,4vw,56px);background:rgba(11,11,11,.86);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.logo{font-weight:600;font-size:20px;letter-spacing:.4em}
+.logo i{display:inline-block;width:1px;height:26px;background:var(--ink);transform:rotate(30deg) translateY(6px);margin:0 6px 0 -2px}
+nav ul{display:flex;gap:32px;list-style:none;margin:0;padding:0;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
+nav ul a:hover{color:var(--ink)}
+.btn{display:inline-block;font-weight:600;font-size:12px;letter-spacing:.24em;text-transform:uppercase;padding:15px 28px;border:1px solid var(--ink);transition:background .35s,color .35s}
+.btn:hover,.btn.fill{background:var(--ink);color:var(--bg)}
+.btn.fill:hover{background:transparent;color:var(--ink)}
+@media (max-width:760px){nav ul{display:none}}
+@keyframes up{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes wipe{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes slide{to{transform:translateX(-50%)}}
+.r{animation:up 1.1s cubic-bezier(.2,.7,.2,1) both}
+.d1{animation-delay:.15s}.d2{animation-delay:.3s}.d3{animation-delay:.45s}.d4{animation-delay:.6s}
+@supports (animation-timeline: view()){
+  .reveal{animation:up linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
+  .unveil{animation:wipe linear both;animation-timeline:view();animation-range:entry 0% entry 60%}
+}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="concept">Redesign concept two · photos from uplifttattoo.com · buttons not live</div>
+<nav>
+  <a class="logo" href="#top">UPL<i></i>IFT</a>
+  <ul><li><a href="#work">Work</a></li><li><a href="#services">Services</a></li><li><a href="#artists">Artists</a></li><li><a href="#pricing">Pricing</a></li></ul>
+  <a class="btn fill" href="#book" style="padding:11px 20px">Book</a>
+</nav>
+
+<header id="top" style="display:grid;grid-template-columns:1fr auto;min-height:calc(100vh - 100px);border-bottom:1px solid var(--line)">
+  <div style="display:flex;flex-direction:column;justify-content:center;padding:clamp(40px,6vw,96px) clamp(16px,4vw,56px)">
+    <p class="r" style="font-size:12px;letter-spacing:.32em;text-transform:uppercase;color:var(--muted);margin:0 0 28px">Fine line tattoo &amp; piercing · SoHo, NYC</p>
+    <h1 class="r d1" style="font-weight:200;font-size:clamp(46px,6.6vw,104px);line-height:.98;letter-spacing:.01em;text-transform:uppercase;margin:0 0 28px">Fine line<br>tattoos that<br><b style="font-weight:600">age beautifully</b></h1>
+    <p class="r d2" style="color:var(--muted);max-width:30em;margin:0 0 36px">Delicate linework, same-day flash, matching sets and precise piercing. A calm room, clean healing, artists who sweat the millimetre.</p>
+    <div class="r d3" style="display:flex;gap:14px;flex-wrap:wrap;margin:0 0 44px"><a class="btn fill" href="#book">Book a tattoo</a><a class="btn" href="#book">Text your idea</a></div>
+    <div class="r d4" style="display:flex;gap:40px;flex-wrap:wrap;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim)">
+      <span><b style="display:block;font-size:30px;font-weight:300;letter-spacing:.02em;color:var(--ink)">4.8 ★</b>Google</span>
+      <span><b style="display:block;font-size:30px;font-weight:300;letter-spacing:.02em;color:var(--ink)">1,500+</b>Reviews</span>
+      <span><b style="display:block;font-size:30px;font-weight:300;letter-spacing:.02em;color:var(--ink)">11–7</b>Daily</span>
+    </div>
+  </div>
+  <div style="background:var(--panel);border-left:1px solid var(--line);animation:fade 1.6s .2s both">
+    <img src="img/peony.jpg" alt="Fine line peony, figure and butterflies tattoo on an arm" style="height:calc(100vh - 100px);min-height:560px;width:auto;max-width:none">
+  </div>
+</header>
+<style>@media (max-width:900px){header#top{grid-template-columns:1fr!important}header#top img{width:100%!important;height:auto!important;min-height:0!important}}</style>
+
+<style>
+.ticker{overflow:hidden;border-bottom:1px solid var(--line);padding:18px 0;background:var(--panel)}
+.ticker div{display:flex;width:max-content;gap:56px;animation:slide 38s linear infinite;font-size:13px;letter-spacing:.32em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.ticker b{color:var(--ink);font-weight:400}
+</style>
+<div class="ticker" aria-hidden="true"><div>
+<span><b>Fine line</b> /</span><span>Flash same day /</span><span><b>Custom design</b> /</span><span>Matching sets /</span><span><b>Walk-ins daily</b> /</span><span>Gold &amp; titanium piercing /</span>
+<span><b>Fine line</b> /</span><span>Flash same day /</span><span><b>Custom design</b> /</span><span>Matching sets /</span><span><b>Walk-ins daily</b> /</span><span>Gold &amp; titanium piercing /</span>
+</div></div>
+
+<style>
+.head{display:flex;justify-content:space-between;align-items:end;gap:24px;flex-wrap:wrap;padding:clamp(64px,8vw,112px) clamp(16px,4vw,56px) 40px}
+.eyebrow{font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:var(--muted);margin:0 0 14px}
+.h2{font-weight:200;font-size:clamp(36px,4.8vw,72px);line-height:1;text-transform:uppercase;margin:0}
+.h2 b{font-weight:600}
+.lead{color:var(--muted);max-width:32em;margin:0}
+/* full-size photos: whole image, never cropped, one screen tall, scroll sideways */
+.reel{display:flex;gap:2px;overflow-x:auto;scroll-snap-type:x mandatory;background:var(--line);border-block:1px solid var(--line);scrollbar-width:thin;scrollbar-color:var(--dim) var(--bg)}
+.reel figure{flex:none;margin:0;scroll-snap-align:start;position:relative;background:var(--bg)}
+.reel img{height:min(92vh,980px);width:auto;max-width:none;transition:filter .8s}
+.reel figure:not(:hover) img{filter:grayscale(.35) brightness(.92)}
+.reel figcaption{position:absolute;left:0;right:0;bottom:0;padding:48px 20px 18px;background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:11px;letter-spacing:.28em;text-transform:uppercase;opacity:0;transform:translateY(10px);transition:opacity .5s,transform .5s}
+.reel figure:hover figcaption{opacity:1;transform:none}
+@media (max-width:700px){.reel img{height:78vh}}
+</style>
+<section id="work">
+  <div class="head reveal">
+    <div><p class="eyebrow">Recent work</p><h2 class="h2">New York's most<br><b>reviewed fine line</b></h2></div>
+    <p class="lead">Since 2020, our international team has built Uplift on one thing: lines that stay crisp. Scroll the work, full size, the way it heals.</p>
+  </div>
+  <div class="reel unveil">
+    <figure><img src="img/bridge.jpg" alt="Matching fine line Brooklyn Bridge tattoos on two arms"><figcaption>Brooklyn Bridge · matching</figcaption></figure>
+    <figure><img src="img/crown.jpg" alt="Four friends with matching Statue of Liberty crown tattoos"><figcaption>Liberty crown · group of four</figcaption></figure>
+    <figure><img src="img/statue.jpg" alt="Fine line classical statue with ivy on a shoulder"><figcaption>Custom · statue &amp; ivy</figcaption></figure>
+    <figure><img src="img/skyline.jpg" alt="Fine line New York skyline with flowers on a forearm"><figcaption>Skyline &amp; florals</figcaption></figure>
+    <figure><img src="img/peony.jpg" alt="Peony, figure and butterflies fine line tattoo"><figcaption>Peony &amp; butterflies</figcaption></figure>
+  </div>
+  <p style="text-align:right;padding:14px clamp(16px,4vw,56px) 0;margin:0;font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--dim)">Scroll →</p>
+</section>
+
+<style>
+.svc{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);margin-top:8px}
+.svc article{padding:40px clamp(16px,3vw,40px);border-right:1px solid var(--line);border-bottom:1px solid var(--line);transition:background .4s}
+.svc article:nth-child(3n){border-right:0}
+.svc article:hover{background:var(--panel)}
+.svc .n{font-size:12px;letter-spacing:.3em;color:var(--dim)}
+.svc h3{font-weight:300;font-size:30px;text-transform:uppercase;letter-spacing:.06em;margin:14px 0 12px}
+.svc p{color:var(--muted);font-size:15px;margin:0 0 22px}
+.svc .p{font-size:11px;letter-spacing:.28em;text-transform:uppercase}
+@media (max-width:860px){.svc{grid-template-columns:1fr}.svc article{border-right:0}}
+</style>
+<section id="services">
+  <div class="head reveal"><div><p class="eyebrow">Services</p><h2 class="h2">Six ways <b>in</b></h2></div></div>
+  <div class="svc">
+    <article class="reveal"><span class="n">01</span><h3>Fine line</h3><p>Single-needle detail, soft shading and clean negative space, drawn to suit your body.</p><span class="p">Our signature</span></article>
+    <article class="reveal"><span class="n">02</span><h3>Flash</h3><p>A rotating collection drawn by our artists. Pick it today, wear it today.</p><span class="p">From $199</span></article>
+    <article class="reveal"><span class="n">03</span><h3>Custom</h3><p>Designed with you, priced by the piece. $50 consults count toward your deposit.</p><span class="p">From $299</span></article>
+    <article class="reveal"><span class="n">04</span><h3>Matching</h3><p>Best friends, siblings, the whole team. Groups of 2 to 10, run so nobody waits.</p><span class="p">Groups 2–10</span></article>
+    <article class="reveal"><span class="n">05</span><h3>Walk-ins</h3><p>Passing through SoHo? Walk-ins every day as available. Last start 6:30 PM.</p><span class="p">Daily</span></article>
+    <article class="reveal"><span class="n">06</span><h3>Piercing</h3><p>Ear, face and body in implant-grade titanium and 14k solid gold. Free check-ups.</p><span class="p">From $50</span></article>
+  </div>
+</section>
+
+<style>
+.split{display:grid;grid-template-columns:auto 1fr;border-block:1px solid var(--line);margin-top:clamp(64px,8vw,112px)}
+.split img{height:min(100vh,1100px);width:auto;max-width:none}
+.split>div:last-child{display:flex;flex-direction:column;justify-content:center;padding:clamp(40px,6vw,96px) clamp(16px,4vw,72px);border-left:1px solid var(--line)}
+@media (max-width:900px){.split{grid-template-columns:1fr}.split img{width:100%;height:auto}.split>div:last-child{border-left:0}}
+</style>
+<section class="split">
+  <div class="unveil"><img src="img/crown.jpg" alt="Group of friends with matching crown tattoos"></div>
+  <div class="reveal">
+    <p class="eyebrow">Matching tattoos</p>
+    <h2 class="h2" style="margin-bottom:24px">For two of you,<br><b>or ten</b></h2>
+    <p class="lead" style="margin-bottom:14px">NYC's go-to studio for matching sets. Bachelorettes, siblings, a team offsite. We plan the designs ahead, line up artists side by side and keep the day moving.</p>
+    <p class="lead" style="margin-bottom:34px">Group deposit is $225 per five people.</p>
+    <div><a class="btn fill" href="#book">Book a group</a></div>
+  </div>
+</section>
+
+<style>
+.team{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:var(--line);border-block:1px solid var(--line)}
+.team figure{margin:0;background:var(--bg)}
+.team img{width:100%;height:auto;filter:grayscale(1);transition:filter .8s}
+.team figure:hover img{filter:grayscale(0)}
+.team figcaption{display:flex;justify-content:space-between;padding:16px 18px 20px;font-size:12px;letter-spacing:.28em;text-transform:uppercase}
+.team figcaption span{color:var(--dim)}
+@media (max-width:860px){.team{grid-template-columns:1fr 1fr}}
+</style>
+<section id="artists">
+  <div class="head reveal">
+    <div><p class="eyebrow">The team</p><h2 class="h2">Meet the <b>artists</b></h2></div>
+    <p class="lead">Fourteen tattoo artists and a dedicated piercer, each with a hand of their own. Book the one whose lines you love, or any artist for the soonest slot.</p>
+  </div>
+  <div class="team">
+    <figure class="reveal"><img src="img/helly.jpg" alt="Portrait of Helly"><figcaption>Helly<span>Tattoo</span></figcaption></figure>
+    <figure class="reveal"><img src="img/christopher.jpg" alt="Portrait of Christopher"><figcaption>Christopher<span>Tattoo</span></figcaption></figure>
+    <figure class="reveal"><img src="img/alina.jpg" alt="Portrait of Alina"><figcaption>Alina<span>Tattoo</span></figcaption></figure>
+    <figure class="reveal"><img src="img/paige.jpg" alt="Portrait of Paige"><figcaption>Paige<span>Piercing</span></figcaption></figure>
+  </div>
+  <div style="text-align:center;padding:36px 16px 0"><a class="btn" href="#artists">All 15 artists</a></div>
+</section>
+
+<style>
+.prices{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,6vw,96px);padding:clamp(64px,8vw,112px) clamp(16px,4vw,56px)}
+.row{display:flex;justify-content:space-between;gap:16px;padding:18px 0;border-bottom:1px solid var(--line)}
+.row span{color:var(--muted)}
+.row b{font-weight:400;letter-spacing:.06em;white-space:nowrap}
+.steps{list-style:none;counter-reset:s;padding:0;margin:0 0 32px}
+.steps li{counter-increment:s;position:relative;padding:0 0 26px 64px}
+.steps li::before{content:counter(s,decimal-leading-zero);position:absolute;left:0;top:-6px;font-size:32px;font-weight:200;color:var(--dim)}
+.steps b{display:block;font-weight:600;font-size:13px;letter-spacing:.24em;text-transform:uppercase;margin-bottom:4px}
+.steps span{color:var(--muted);font-size:15px}
+@media (max-width:860px){.prices{grid-template-columns:1fr}}
+</style>
+<section id="pricing" class="prices">
+  <div class="reveal">
+    <p class="eyebrow">Pricing</p><h2 class="h2" style="margin-bottom:28px">Set by <b>the piece</b></h2>
+    <div class="row"><span>Flash</span><b>from $199</b></div>
+    <div class="row"><span>Custom fine line</span><b>from $299</b></div>
+    <div class="row"><span>Fine line lettering</span><b>from $399</b></div>
+    <div class="row"><span>Fingers, ribs, neck, hands, feet</span><b>from $499</b></div>
+    <div class="row"><span>Piercing service</span><b>from $50</b></div>
+    <p style="color:var(--dim);font-size:14px;margin-top:18px">One free touch-up within 6 months of healing.</p>
+  </div>
+  <div id="book" class="reveal">
+    <p class="eyebrow">Booking</p><h2 class="h2" style="margin-bottom:28px">Three <b>steps</b></h2>
+    <ol class="steps">
+      <li><b>Choose</b><span>Flash, custom, group or piercing online, or text us your idea.</span></li>
+      <li><b>Hold your spot</b><span>A $100 deposit goes toward your tattoo. Returning clients skip the booking fee.</span></li>
+      <li><b>Show up</b><span>Physical photo ID, 18+ for tattoos. Need to move? Give us 48 hours.</span></li>
+    </ol>
+    <a class="btn fill" href="#book">Book now</a>
+  </div>
+</section>
+
+<section class="split" style="margin-top:0">
+  <div class="unveil"><img src="img/statue.jpg" alt="Fine line statue and ivy tattoo"></div>
+  <div class="reveal">
+    <p class="eyebrow">Visit</p>
+    <h2 class="h2" style="margin-bottom:24px">A calm studio<br><b>for careful work</b></h2>
+    <p class="lead" style="margin-bottom:34px">[Studio address], SoHo · Open daily 11 AM to 7 PM · Text [phone]</p>
+    <div style="display:flex;gap:14px;flex-wrap:wrap"><a class="btn fill" href="#book">Book a tattoo</a><a class="btn" href="#book">Gift cards</a></div>
+  </div>
+</section>
+
+<footer style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:28px clamp(16px,4vw,56px);font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim)">
+  <span class="logo" style="font-size:14px;color:var(--ink)">UPL<i style="height:18px;transform:rotate(30deg) translateY(4px)"></i>IFT</span>
+  <span>Licensed artists · NYS &amp; NYC DOH standards</span>
+  <span>Concept two · Dec 2026</span>
+</footer>
+</body>
+</html>
+
+</body></html>

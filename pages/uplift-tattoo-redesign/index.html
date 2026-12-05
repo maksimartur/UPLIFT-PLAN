@@ -1,0 +1,226 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Uplift Tattoo Redesign</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion, hushed: a calm SoHo studio
+   IDEA the studio's own flash sheet, pinned on the wall, drawn in one fine needle line
+   PICTURE a six-piece fine line flash sheet (rose, moon, heart, skyline, bridge, stamp)
+   COLOUR UPLIFT OS 10: page #EEF0EE, surface #FBFBFA, ink #141616, coral #FF6F59 only accent
+   TYPE Inter 400 titles, Inter 300 body
+   LAYOUT title row with live status on the right, flash sheet full width beneath; phone stacks title, sheet, buttons */
+:root{color-scheme:light dark;--bg:light-dark(#EEF0EE,#08090A);--surface:light-dark(#FBFBFA,#0C0E0E);--ink:light-dark(#141616,#F2F4F3);--muted:light-dark(#555c5a,#9ca3a1);--line:light-dark(#dde1de,#1d2121);--soft:light-dark(#e4e7e4,#141717);--coral:#FF6F59;--r:22px}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:11}
+.bar{display:flex;align-items:center;gap:16px;height:64px}
+.mark{font-weight:400;letter-spacing:.14em;font-size:15px;text-decoration:none}
+.mark small{letter-spacing:0;color:var(--muted);font-weight:300;margin-left:8px;font-size:14px}
+nav.links{display:flex;gap:4px;margin-left:auto}
+nav.links a{text-decoration:none;font-size:15px;padding:10px 14px;border-radius:999px;transition:background .25s}
+nav.links a:hover{background:var(--soft)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 22px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:400 15px Inter,sans-serif;text-decoration:none;cursor:pointer;transition:background .25s,border-color .25s,transform .25s;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn:active{transform:scale(.98)}
+.btn.go{background:var(--coral);border-color:var(--coral);color:#141616}
+.btn.go:hover{background:#ff8571;border-color:#ff8571}
+.btn:focus-visible,nav.links a:focus-visible,.seg button:focus-visible,.chip:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--coral);display:inline-block;flex:none}
+.dot.off{background:var(--muted)}
+.hero{padding-block:clamp(28px,5vw,64px) 24px}
+.head{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:end;margin-bottom:28px}
+h1{font-weight:400;font-size:clamp(38px,5.4vw,64px);line-height:1.05;letter-spacing:-.025em;margin:0}
+h2{font-weight:400;font-size:clamp(30px,3.6vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px}
+h3{font-weight:400;font-size:22px;letter-spacing:-.01em;margin:0 0 6px}
+.lede{font-size:18px;color:var(--muted);max-width:30em;margin:14px 0 0}
+.status{background:var(--surface);border-radius:var(--r);padding:20px 22px;display:grid;gap:14px}
+.status p{margin:0;display:flex;align-items:center;gap:10px;font-size:15px}
+.status .acts{display:flex;gap:8px;flex-wrap:wrap}
+.sheet{background:var(--surface);border-radius:var(--r);padding:clamp(14px,2vw,22px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.4vw,16px)}
+.piece{border-radius:16px;background:var(--bg);padding:14px 16px 16px;display:grid;grid-template-rows:auto auto;gap:8px;border:1px solid transparent;transition:border-color .25s,background .25s;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.piece:hover,.piece[aria-pressed=true]{border-color:var(--ink)}
+.piece svg{width:100%;height:clamp(110px,14vw,170px);display:block}
+.piece svg *{fill:none;stroke:var(--ink);stroke-width:1.15;stroke-linecap:round;stroke-linejoin:round}
+.piece svg .c{stroke:var(--coral)}
+.piece svg .f{fill:var(--coral);stroke:none}
+.cap{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.cap span:last-child{color:var(--muted)}
+.pick{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:14px;font-size:15px;color:var(--muted)}
+section.band{padding-block:clamp(36px,5vw,72px)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{background:var(--surface);border-radius:var(--r);padding:24px;display:flex;flex-direction:column;gap:6px}
+.card p{margin:0 0 14px;color:var(--muted)}
+.card .acts{margin-top:auto;display:flex;gap:8px;flex-wrap:wrap}
+.sec-head{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:24px;flex-wrap:wrap}
+.sec-head p{margin:0;color:var(--muted);max-width:28em}
+.match{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.seg{display:inline-flex;background:var(--bg);border-radius:999px;padding:4px;gap:2px}
+.seg button{min-width:48px;min-height:44px;border:0;border-radius:999px;background:none;color:var(--ink);font:400 16px Inter,sans-serif;cursor:pointer;transition:background .25s}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.hearts{display:flex;gap:clamp(10px,2vw,22px);align-items:center;justify-content:center;min-height:180px;flex-wrap:wrap}
+.hearts svg{width:clamp(48px,7vw,74px);height:auto;transition:opacity .25s}
+.hearts path{fill:none;stroke:var(--ink);stroke-width:1.4;stroke-linecap:round}
+.hearts circle{fill:var(--coral)}
+.pierce{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:16px}
+.ear svg{width:100%;height:220px}
+.ear svg *{fill:none;stroke:var(--ink);stroke-width:1.2;stroke-linecap:round}
+.ear svg .g{fill:var(--coral);stroke:none}
+.visit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:12px 24px}
+dt{color:var(--muted)}
+dd{margin:0}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:400 15px Inter,sans-serif;cursor:pointer;transition:background .25s,border-color .25s}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.answer{min-height:72px;margin-top:16px;font-size:17px;transition:opacity .25s}
+footer{padding-block:32px 96px;color:var(--muted);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:12;display:flex;gap:6px;background:var(--surface);border-radius:999px;padding:6px;box-shadow:0 1px 0 var(--line),0 8px 24px rgba(0,0,0,.08)}
+.toast{position:fixed;left:50%;transform:translate(-50%,8px);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:13;max-width:calc(100vw - 32px);text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:900px){.grid3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pierce{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ear{grid-column:1/-1}}
+@media(max-width:720px){nav.links{display:none}.bar .btn{margin-left:auto}.head{grid-template-columns:minmax(0,1fr);gap:20px}.match,.visit{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.sheet{grid-template-columns:repeat(2,minmax(0,1fr))}.grid3,.pierce{grid-template-columns:minmax(0,1fr)}.piece{padding:10px 12px 12px}.piece svg{height:110px}.dock .btn{padding:0 16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+
+<header class="top">
+<div class="wrap bar">
+<a class="mark" href="#top">UPLIFT<small>Tattoo and Piercing</small></a>
+<nav class="links" aria-label="Sections">
+<a href="#tattoo">Tattoo</a><a href="#matching">Matching</a><a href="#piercing">Piercing</a><a href="#visit">Visit</a>
+</nav>
+<a class="btn go" href="#book">Book</a>
+</div>
+</header>
+
+<main id="top">
+<div class="wrap hero">
+<div class="head">
+<div>
+<h1>Fine line tattoos and piercing in SoHo.</h1>
+<p class="lede">Flash you can get today, custom pieces drawn for you, and solid gold ear curation. Open daily, walk-ins welcome.</p>
+</div>
+<div class="status" aria-live="polite">
+<p><span class="dot" id="sdot"></span><span id="stext">Open daily, 11 AM to 7 PM</span></p>
+<p style="color:var(--muted)" id="swalk">Last walk-in starts at 6:30 PM.</p>
+<div class="acts"><a class="btn go" href="#book" data-mock="Opens booking for a tattoo">Book a tattoo</a><a class="btn" href="#visit" data-mock="Opens a text to the studio">Text us your idea</a></div>
+</div>
+</div>
+
+<div class="sheet" id="sheet" aria-label="Flash sheet">
+<button class="piece" aria-pressed="false" data-n="Rose"><svg viewBox="0 0 160 120" aria-hidden="true"><path class="c" d="M80 46c-5-4-2-11 4-10 7 1 7 11 0 13-9 3-15-6-11-13 5-8 19-6 21 4 2 11-10 18-20 14-9-4-11-15-6-22"/><path d="M62 40c-6 8-5 22 6 27 11 5 26 0 28-13M99 45c3 12-6 24-20 24"/><path d="M80 69c-1 14 1 28 4 42"/><path d="M82 86c10-8 22-8 30-3-8 7-20 8-30 3zM81 97c-9-6-20-5-27 1 8 6 19 5 27-1z"/></svg><span class="cap"><span>Rose</span><span>Flash</span></span></button>
+<button class="piece" aria-pressed="false" data-n="Moon and stars"><svg viewBox="0 0 160 120" aria-hidden="true"><path d="M92 22a38 38 0 1 0 18 66 32 32 0 1 1-18-66z"/><path class="c" d="M118 34l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><path d="M50 30l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5zM124 80l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z"/></svg><span class="cap"><span>Moon and stars</span><span>Symbol</span></span></button>
+<button class="piece" aria-pressed="false" data-n="Heart"><svg viewBox="0 0 160 120" aria-hidden="true"><path d="M80 96C52 76 40 62 40 46c0-12 9-20 20-20 9 0 16 6 20 14 4-8 11-14 20-14 11 0 20 8 20 20 0 16-12 30-40 50z"/><path class="c" d="M30 60c20-6 40 4 50 2s30-12 50-4"/><circle class="f" cx="130" cy="58" r="2.4"/></svg><span class="cap"><span>Heart</span><span>Script ready</span></span></button>
+<button class="piece" aria-pressed="false" data-n="Skyline"><svg viewBox="0 0 160 120" aria-hidden="true"><path d="M18 100h124"/><path d="M26 100V70h12v30M42 100V58h10v42M56 100V44h6V34h4V20h1v14h4v10h6v56M84 100V62h12v38M100 100V50h8l4-8 4 8v50M124 100V72h12v28"/><path class="c" d="M66.5 20V12"/><path d="M60 54h12M60 64h12M60 74h12M60 84h12"/></svg><span class="cap"><span>Skyline</span><span>New York</span></span></button>
+<button class="piece" aria-pressed="false" data-n="Bridge"><svg viewBox="0 0 160 120" aria-hidden="true"><path d="M14 86h132"/><path d="M42 86V36l6-8 6 8v50M106 86V36l6-8 6 8v50"/><path d="M45 52h6M45 52v12h6V52M109 52h6M109 52v12h6V52"/><path class="c" d="M14 70Q30 74 42 40M54 40q26 40 52 0M118 40q12 34 28 30"/><path d="M62 86V58M70 86V66M78 86V70M86 86V68M94 86V60"/><path d="M14 96q10 4 20 0t20 0 20 0 20 0 20 0 20 0 20 0"/></svg><span class="cap"><span>Bridge</span><span>New York</span></span></button>
+<button class="piece" aria-pressed="false" data-n="Stamp"><svg viewBox="0 0 160 120" aria-hidden="true"><path d="M50 18h60v84H50z" stroke-dasharray="2 4"/><path d="M58 26h44v68H58z"/><path d="M74 86V50l6-6 6 6v36M70 86h20"/><path class="c" d="M80 44V34m0 0c-3-3-1-7 0-8 1 1 3 5 0 8"/><path d="M66 60h4M90 60h4M64 72h6M90 72h6"/></svg><span class="cap"><span>Stamp</span><span>New York</span></span></button>
+</div>
+<div class="pick"><span id="picked">Tap a design to pick it. Flash goes the same day.</span><a class="btn" href="#book" data-mock="Opens the full flash gallery">See all the flash</a></div>
+</div>
+
+<section class="band" id="tattoo">
+<div class="wrap">
+<div class="sec-head"><h2>Three ways to get tattooed</h2><p>Florals, script and small symbols. Your artist gives the final quote in the studio.</p></div>
+<div class="grid3">
+<div class="card"><h3>Flash</h3><p>Pick a design from our flash and get it the same day.</p><div class="acts"><a class="btn go" href="#book" data-mock="Opens booking for flash">Book flash</a></div></div>
+<div class="card"><h3>New York flash</h3><p>Skylines, stamps, bridges and the Statue of Liberty, drawn for this city. Same day.</p><div class="acts"><a class="btn go" href="#book" data-mock="Opens booking for flash">Book flash</a><a class="btn" href="#sheet">See the flash</a></div></div>
+<div class="card"><h3>Custom</h3><p>Drawn for you. Send your idea first and we'll match you with an artist.</p><div class="acts"><a class="btn go" href="#book" data-mock="Opens booking for a tattoo">Book a tattoo</a><a class="btn" href="#visit" data-mock="Opens a text to the studio">Text your idea</a></div></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="matching" style="padding-top:0">
+<div class="wrap match">
+<div class="card" style="justify-content:center">
+<h2>Come together</h2>
+<p id="mtext">Couples, friends and families, booked back to back so both of you sit the same day.</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+<div class="seg" role="group" aria-label="How many people">
+<button aria-pressed="true" data-k="2">2</button><button aria-pressed="false" data-k="3">3</button><button aria-pressed="false" data-k="4">4</button><button aria-pressed="false" data-k="5">5</button>
+</div>
+<a class="btn go" href="#book" id="mbook" data-mock="Opens group booking">Book for 2</a>
+</div>
+</div>
+<div class="card"><div class="hearts" id="hearts" aria-hidden="true"></div></div>
+</div>
+</section>
+
+<section class="band" id="piercing" style="padding-top:0">
+<div class="wrap">
+<div class="sec-head"><h2>Piercing</h2><p>Solid gold and titanium jewelry. Check-ups are on us.</p></div>
+<div class="pierce">
+<div class="card ear"><svg viewBox="0 0 220 220" role="img" aria-label="Fine line drawing of an ear with a gold curation"><path d="M120 28c-40-4-70 26-68 66 1 22 10 34 14 50 4 18-2 28 8 42 10 14 34 14 42-2 6-12 0-22 8-34 10-16 30-26 32-58 2-34-16-60-36-64z"/><path d="M118 54c-24-2-42 16-40 40M100 88c6-14 26-12 28 4 2 12-8 18-16 22"/><circle class="g" cx="134" cy="46" r="3.4"/><circle class="g" cx="150" cy="62" r="2.6"/><circle class="g" cx="158" cy="84" r="2.6"/><path class="c" d="M84 176a8 8 0 1 0 12 2" style="stroke:var(--coral)"/><circle class="g" cx="96" cy="166" r="3"/><circle class="g" cx="88" cy="96" r="2.4"/></svg></div>
+<div class="card"><h3>Ear</h3><p>Ear curation in 14k solid gold or titanium, planned with you piece by piece.</p><div class="acts"><a class="btn go" href="#book" data-mock="Opens booking for a piercing">Book a piercing</a></div></div>
+<div class="card"><h3>Body</h3><p>Body piercing in 14k solid gold or titanium. Come back any time for a free check-up.</p><div class="acts"><a class="btn go" href="#book" data-mock="Opens booking for a piercing">Book a piercing</a><a class="btn" href="#visit" data-mock="Opens a text to the studio">Ask us</a></div></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="visit" style="padding-top:0">
+<div class="wrap visit">
+<div class="card">
+<h2>Visit</h2>
+<p>Walk in for small flash, lettering and symbols, as the day allows. Text first and we'll tell you the wait.</p>
+<dl>
+<dt>Where</dt><dd>Broome Street, SoHo, New York</dd>
+<dt>Open</dt><dd>Daily, 11 AM to 7 PM</dd>
+<dt>Walk-ins</dt><dd>Last one starts at 6:30 PM</dd>
+<dt>Text</dt><dd>(212) 555-0148</dd>
+</dl>
+<div class="acts" style="margin-top:22px"><a class="btn go" href="#visit" data-mock="Opens directions">Directions</a><a class="btn" href="#visit" data-mock="Opens a text to the studio">Text us first</a><a class="btn" href="#visit" data-mock="Opens Instagram">Instagram</a></div>
+</div>
+<div class="card" id="book">
+<h2>Ask UPLIFT</h2>
+<p>Quick answers, before you book.</p>
+<div class="chips" role="group" aria-label="Questions">
+<button class="chip" aria-pressed="true" data-q="hours">Hours</button><button class="chip" aria-pressed="false" data-q="where">Where</button><button class="chip" aria-pressed="false" data-q="walk">Walk-ins</button><button class="chip" aria-pressed="false" data-q="book">Booking</button>
+</div>
+<div class="answer" id="answer" aria-live="polite"></div>
+<div class="acts" style="margin-top:auto;display:flex;gap:8px;flex-wrap:wrap"><a class="btn go" href="#book" data-mock="Opens booking">Book now</a><a class="btn" href="#book" data-mock="Opens check-in">Check in</a></div>
+</div>
+</div>
+</section>
+</main>
+
+<footer><div class="wrap"><span>UPLIFT Tattoo and Piercing · SoHo, New York</span><span>Design mockup. Phone, links and booking are placeholders.</span></div></footer>
+
+<nav class="dock" aria-label="Quick actions"><a class="btn go" href="#book" data-mock="Opens booking">Book</a><a class="btn" href="#visit">Visit</a><a class="btn" href="#sheet">Flash</a></nav>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const toast=$('#toast');let tt;
+const say=t=>{toast.textContent=t;toast.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove('on'),2200)};
+$$('[data-mock]').forEach(a=>a.addEventListener('click',()=>say(a.dataset.mock+' on the live site. Nothing happens in this mockup.')));
+
+const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date());
+const h=+parts.find(p=>p.type==='hour').value,m=+parts.find(p=>p.type==='minute').value,t=h*60+m;
+const open=t>=660&&t<1140;
+$('#sdot').classList.toggle('off',!open);
+$('#stext').textContent=open?'Open now, until 7 PM':'Closed now, opens at 11 AM';
+$('#swalk').textContent=open?(t<1110?'Walk-ins welcome until 6:30 PM.':'Last walk-in has started. Book for tomorrow.'):'Walk-ins from 11 AM, last one at 6:30 PM.';
+
+$$('.piece').forEach(b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';$$('.piece').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed',on);$('#picked').textContent=on?b.dataset.n+' picked. Book flash and get it the same day.':'Tap a design to pick it. Flash goes the same day.'}));
+
+const heart='<svg viewBox="0 0 60 56"><path d="M30 50C12 38 4 28 4 18 4 10 10 4 18 4c5 0 9 3 12 8 3-5 7-8 12-8 8 0 14 6 14 14 0 10-8 20-26 32z"/><circle cx="30" cy="28" r="2.6"/></svg>';
+const words={2:'both of you',3:'all 3 of you',4:'all 4 of you',5:'all 5 of you'};
+const setK=k=>{$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==k));$('#hearts').innerHTML=heart.repeat(k);$('#mtext').textContent='Couples, friends and families, booked back to back so '+words[k]+' sit the same day.';$('#mbook').textContent='Book for '+k};
+$$('.seg button').forEach(b=>b.addEventListener('click',()=>setK(b.dataset.k)));setK(2);
+
+const ans={hours:'Open every day, 11 AM to 7 PM.',where:'On Broome Street in SoHo, a short walk from Spring Street.',walk:'Small flash, lettering and symbols, as the day allows. The last walk-in starts at 6:30 PM, so text first.',book:'Book online for a tattoo, flash, a group or a piercing. Your artist gives the final quote in the studio.'};
+const answer=$('#answer');
+const ask=q=>{$$('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.q===q));answer.style.opacity=0;setTimeout(()=>{answer.textContent=ans[q];answer.style.opacity=1},120)};
+$$('.chip').forEach(c=>c.addEventListener('click',()=>ask(c.dataset.q)));ask('hours');
+}
+</script>
+
+</body></html>

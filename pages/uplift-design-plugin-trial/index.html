@@ -1,0 +1,760 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>UPLIFT Design Plugin Trial</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Playfair+Display:wght@900&family=Big+Shoulders+Stencil+Display:wght@800&family=Michroma&display=swap">
+<style>
+/* VOICE work: a design review board, shown to the person who owns the product
+   IDEA his own markup carried through: the yellow highlighter marks what each example changed
+   PICTURE live phone mockups of the card screen, sixteen outputs grouped by plugin
+   COLOUR white ground, ink #111, his highlighter yellow #F6D44C for marks, mockups keep their own palettes
+   TYPE Playfair Display 900 for the UPLIFT wordmark, Jost for everything else
+   LAYOUT laptop: title and his screenshot side by side, then a band per plugin with four items across; phone: one column */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#131313);--ink:light-dark(#111,#EDEDEA);--muted:light-dark(#5C5C61,#A6A6AB);--line:light-dark(rgba(17,17,17,.12),rgba(255,255,255,.12));--panel:light-dark(#F5F5F3,#1C1C1C);--hl:light-dark(#F6D44C,#8A7419);--hlink:light-dark(#111,#FFF6CC)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Jost,system-ui,sans-serif;overflow-x:clip;margin:0;-webkit-font-smoothing:antialiased}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+mark{background:linear-gradient(transparent 12%,var(--hl) 12%,var(--hl) 88%,transparent 88%);color:var(--hlink);padding:0 .15em}
+a{color:inherit}
+h1{margin:0;font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;font-weight:600}
+h2{margin:0;font-size:clamp(28px,3.4vw,38px);line-height:1.08;letter-spacing:-.015em;font-weight:600}
+h3{margin:0 0 6px;font-size:19px;font-weight:600;line-height:1.25}
+p{margin:0 0 12px}
+.lead{font-size:18px;color:var(--muted);max-width:62ch;margin-top:16px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:40px;align-items:start}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:28px;color:var(--muted);font-size:14px}
+.brand svg{width:74px;height:40px;color:var(--ink)}
+.shot{margin:0}
+.shot img{display:block;width:100%;border-radius:22px;border:1px solid var(--line)}
+.shot figcaption{font-size:13px;color:var(--muted);margin-top:8px}
+.marks{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:8px;max-width:62ch}
+.marks li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:baseline}
+.marks b{font-weight:600;white-space:nowrap}
+nav.jump{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+nav.jump a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);text-decoration:none;font-weight:500;font-size:15px}
+nav.jump a:hover{background:var(--panel)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.sec{border-top:1px solid var(--line)}
+.sechead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 40px;align-items:end;margin-bottom:28px}
+.good{margin:0;font-size:17px;color:var(--muted)}
+.good b{color:var(--ink);font-weight:600}
+.note{margin-top:14px;padding:14px 16px;border-radius:14px;background:var(--panel);font-size:15px;color:var(--ink)}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 22px}
+.ex{display:flex;flex-direction:column;gap:12px}
+.ex p{font-size:15px;color:var(--muted);margin:0}
+.ex h3{margin:0}
+.chg{font-size:14px;margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.chg li{padding-left:14px;position:relative}
+.chg li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--hl)}
+.sw{display:flex;gap:6px}
+.sw i{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+/* phone frame, everything inside scales with the frame width */
+.phone{position:relative;width:100%;max-width:300px;aspect-ratio:300/650;border-radius:13%/6%;background:#0E0E0E;padding:3%;box-shadow:0 1px 2px rgba(0,0,0,.2),0 18px 40px -22px rgba(0,0,0,.45);container-type:inline-size}
+.scr{--u:calc(100cqw/280);position:relative;width:100%;height:100%;border-radius:10.5%/4.9%;overflow:hidden;background:#F7F7F5;color:#111;font-family:Jost,system-ui,sans-serif;font-size:calc(13*var(--u));line-height:1.3;isolation:isolate}
+.scr *{position:absolute}
+.scr svg{display:block}
+.sb{top:0;left:0;right:0;height:calc(34*var(--u));display:flex;justify-content:space-between;align-items:center;padding:0 calc(24*var(--u)) 0 calc(28*var(--u));font-weight:600;font-size:calc(12*var(--u))}
+.sb *,.tp *,.tb *,.cap *{position:static}
+.scr .cd .row *{position:static}
+.sb svg{width:calc(44*var(--u));height:calc(11*var(--u))}
+.x{top:calc(42*var(--u));left:calc(14*var(--u));width:calc(38*var(--u));height:calc(38*var(--u));border-radius:50%;background:#fff;border:1px solid rgba(17,17,17,.1);display:grid;place-items:center}
+.x svg,.tp svg,.tb svg{width:calc(17*var(--u));height:calc(17*var(--u));fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.x svg{position:static}
+.tp{top:calc(42*var(--u));right:calc(14*var(--u));height:calc(38*var(--u));padding:0 calc(14*var(--u));border-radius:calc(19*var(--u));background:#fff;border:1px solid rgba(17,17,17,.1);display:flex;align-items:center;gap:calc(16*var(--u))}
+.wm{left:50%;transform:translateX(-50%);width:calc(66*var(--u));height:calc(36*var(--u));color:inherit}
+.deck{left:0;right:0;height:calc(230*var(--u))}
+.cd{border-radius:calc(13*var(--u));display:grid;place-items:center;overflow:hidden}
+.cd *{position:absolute}
+.cd.l,.cd.r{width:calc(120*var(--u));height:calc(170*var(--u));top:calc(30*var(--u));background:linear-gradient(170deg,#1C1C1C,#0B0B0B);color:#F6F4F1;font-weight:600;font-size:calc(10*var(--u));letter-spacing:.09em}
+.cd.l{left:calc(-34*var(--u));transform:perspective(500px) rotateY(24deg)}
+.cd.r{right:calc(-34*var(--u));transform:perspective(500px) rotateY(-24deg)}
+.cd.l span{right:calc(14*var(--u))}.cd.r span{left:calc(14*var(--u))}
+.cd.c{left:50%;width:calc(158*var(--u));height:calc(222*var(--u));transform:translateX(-50%) rotate(-1.5deg);background:linear-gradient(165deg,#fff,#F2F2F0);box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.08),0 18px 28px -16px rgba(0,0,0,.35);z-index:2}
+.cd.c .wm{position:relative;left:auto;transform:none;width:calc(112*var(--u));height:calc(61*var(--u))}
+.cap{left:0;right:0;text-align:center;display:flex;flex-direction:column;align-items:center;gap:calc(2*var(--u))}
+.cap b{font-weight:600;font-size:calc(14*var(--u));letter-spacing:.09em}
+.cap span{font-size:calc(12*var(--u));color:#6B6B70}
+.dots{display:flex;gap:calc(4*var(--u));margin-top:calc(6*var(--u))}
+.dots i{width:calc(5*var(--u));height:calc(5*var(--u));border-radius:9px;background:rgba(17,17,17,.2)}
+.dots i.on{width:calc(15*var(--u));background:#111}
+.tb{left:calc(20*var(--u));right:calc(20*var(--u));bottom:calc(20*var(--u));height:calc(50*var(--u));border-radius:calc(25*var(--u));background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.06),0 12px 24px -12px rgba(0,0,0,.25);display:flex;align-items:center;padding:calc(5*var(--u));gap:calc(1*var(--u))}
+.ib{flex:none;width:calc(38*var(--u));height:calc(38*var(--u));display:grid;place-items:center}
+.ib .o{width:calc(20*var(--u));height:calc(20*var(--u));border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);background:#F2F2F0}
+.act{flex:1;height:calc(40*var(--u));border-radius:calc(20*var(--u));background:#111;color:#fff;display:grid;place-items:center;font-weight:600;font-size:calc(11*var(--u));letter-spacing:.06em;white-space:nowrap}
+.pill{height:calc(26*var(--u));padding:0 calc(12*var(--u));border-radius:calc(13*var(--u));background:#fff;border:1px solid rgba(17,17,17,.1);display:grid;place-items:center;font-weight:600;font-size:calc(13*var(--u))}
+.lbl{font-size:calc(8.5*var(--u));color:#6B6B70;letter-spacing:.02em}
+.bal{font-weight:600;font-size:calc(20*var(--u));font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.chip{display:flex;align-items:center;gap:calc(4*var(--u));height:calc(18*var(--u));padding:0 calc(7*var(--u));border-radius:calc(9*var(--u));font-size:calc(8.5*var(--u));font-weight:600;border:1px solid currentColor}
+.hlr{background:linear-gradient(transparent 10%,#F6D44C 10%,#F6D44C 90%,transparent 90%)!important}
+/* FD1 letterpress */
+.fd1 .cd.c{width:calc(172*var(--u));height:calc(240*var(--u))}
+.fd1 .cd.c .wm{color:#1d1d1d;filter:drop-shadow(0 1px 0 rgba(255,255,255,.95)) drop-shadow(0 -.5px 0 rgba(0,0,0,.25))}
+.fd1 .press{color:#262626;text-shadow:0 1px 0 rgba(255,255,255,.95),0 -.5px 0 rgba(0,0,0,.28)}
+/* FD2 stencil */
+.fd2 .scr{background:#fff;color:#22194A}
+.fd2 .x,.fd2 .tp,.fd2 .tb{background:transparent;border:1.5px solid #4F3CC9;color:#4F3CC9;box-shadow:none}
+.fd2 .wm{color:#4F3CC9}
+.fd2 .cd.c{background:#fff;box-shadow:inset 0 0 0 1.5px #4F3CC9;transform:translateX(-50%)}
+.fd2 .cd.c::after{content:"";position:absolute;inset:calc(7*var(--u));border:1px dashed rgba(79,60,201,.55);border-radius:calc(8*var(--u))}
+.fd2 .cd.l,.fd2 .cd.r{background:repeating-linear-gradient(-45deg,#fff 0 calc(4*var(--u)),rgba(79,60,201,.35) calc(4*var(--u)) calc(5*var(--u)));box-shadow:inset 0 0 0 1.5px #4F3CC9;color:#4F3CC9}
+.fd2 .cd.l span,.fd2 .cd.r span{background:#fff;padding:0 calc(4*var(--u))}
+.fd2 .stn{font-family:'Big Shoulders Stencil Display',Impact,sans-serif;font-weight:800;font-size:calc(44*var(--u));line-height:1;color:#4F3CC9;font-variant-numeric:tabular-nums}
+.fd2 .cap span{color:#4A4566}
+.fd2 .act{background:#4F3CC9}
+.fd2 .dots i{background:rgba(79,60,201,.3)}.fd2 .dots i.on{background:#4F3CC9}
+.fd2 .ib .o{background:#fff;box-shadow:inset 0 0 0 1.5px #4F3CC9}
+/* FD3 anodized */
+.fd3 .scr{background:radial-gradient(120% 60% at 50% 38%,#26282D,#141518 70%);color:#ECEDEF}
+.fd3 .x,.fd3 .tp{background:#212327;border-color:rgba(255,255,255,.08);color:#ECEDEF}
+.fd3 .tb{background:#212327;box-shadow:0 12px 24px -10px rgba(0,0,0,.7);color:#ECEDEF}
+.fd3 .ib .o{background:conic-gradient(#C8913A,#B0558A,#5B4DC2,#2F7FC0,#C8913A);box-shadow:none}
+.fd3 .cd.c{border:calc(2.5*var(--u)) solid transparent;background:repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 1px,transparent 1px 3px) padding-box,linear-gradient(140deg,#D5D8DC,#8F959C 38%,#E4E6E9 58%,#7C8289) padding-box,linear-gradient(120deg,#C8913A,#B0558A,#5B4DC2,#2F7FC0) border-box;box-shadow:0 22px 34px -14px rgba(0,0,0,.8)}
+.fd3 .cd.c .wm{color:#2E3136;filter:drop-shadow(0 1px 0 rgba(255,255,255,.55))}
+.fd3 .eng{font-family:Michroma,Jost,sans-serif;color:#2E3136;text-shadow:0 1px 0 rgba(255,255,255,.55);font-variant-numeric:tabular-nums}
+.fd3 .cd.l{background:linear-gradient(160deg,#3555B5,#6A3CA8);color:#fff}
+.fd3 .cd.r{background:linear-gradient(160deg,#B88433,#6E3F17);color:#fff}
+.fd3 .cap span{color:#A9ADB4}
+.fd3 .act{background:linear-gradient(100deg,#D9A44C,#C2669A 45%,#6B5CD6 75%,#3B8ED2);color:#101114}
+.fd3 .dots i{background:rgba(255,255,255,.22)}.fd3 .dots i.on{background:#ECEDEF}
+/* FD4 gallery */
+.fd4 .scr{background:radial-gradient(70% 45% at 50% 34%,#E6E3DE,#C9C5BF 75%)}
+.fd4 .cd.c{transform:translateX(-50%);box-shadow:0 0 0 calc(7*var(--u)) #fff,0 0 0 calc(8*var(--u)) rgba(0,0,0,.08),0 26px 30px -18px rgba(0,0,0,.45)}
+.fd4 .cd.l,.fd4 .cd.r{transform:none;box-shadow:0 0 0 calc(5*var(--u)) #1a1a1a,0 20px 24px -16px rgba(0,0,0,.5)}
+.fd4 .lab{left:calc(52*var(--u));right:calc(52*var(--u));background:#fff;padding:calc(10*var(--u)) calc(12*var(--u));box-shadow:0 1px 2px rgba(0,0,0,.12);text-align:left;display:grid;gap:calc(2*var(--u))}
+.fd4 .lab *{position:static}
+.fd4 .lab b{font-family:'Playfair Display',Georgia,serif;font-weight:900;font-size:calc(14*var(--u))}
+.fd4 .lab span{font-size:calc(10*var(--u));color:#55555A}
+.fd4 .lab .r2{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #E6E6E6;margin-top:calc(4*var(--u));padding-top:calc(5*var(--u));font-size:calc(10*var(--u))}
+.fd4 .lab .r2 strong{font-size:calc(15*var(--u));font-weight:600;font-variant-numeric:tabular-nums}
+/* SD shared tweaks */
+.sd2 .tab{left:50%;transform:translateX(-50%);z-index:3}
+.sd3 .cd.c{display:block;transform:translateX(-50%)}
+.sd4 .stk{left:calc(26*var(--u));right:calc(26*var(--u));height:calc(40*var(--u));border-radius:calc(13*var(--u)) calc(13*var(--u)) 0 0;background:linear-gradient(170deg,#1C1C1C,#0B0B0B);color:#F6F4F1;font-weight:600;font-size:calc(9.5*var(--u));letter-spacing:.09em;padding:calc(11*var(--u)) calc(14*var(--u));display:flex;justify-content:space-between;box-shadow:0 -1px 0 rgba(255,255,255,.08) inset}
+.sd4 .stk *{position:static}
+.sd4 .big{left:calc(26*var(--u));right:calc(26*var(--u));height:calc(176*var(--u));border-radius:calc(13*var(--u));background:linear-gradient(165deg,#fff,#F2F2F0);box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),0 -10px 20px -10px rgba(0,0,0,.35),0 18px 28px -16px rgba(0,0,0,.3);display:block}
+/* documents */
+.docs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.doc{border:1px solid var(--line);border-radius:18px;padding:22px;background:var(--bg);display:flex;flex-direction:column;gap:12px}
+.doc .kind{font-size:14px;color:var(--muted);margin:0}
+.doc h4{margin:6px 0 0;font-size:16px;font-weight:600}
+.doc ul,.doc ol{margin:0;padding-left:20px;font-size:15px;display:grid;gap:6px}
+.doc p{font-size:15px;margin:0}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--muted);font-size:13px}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+.sev{display:inline-block;padding:1px 9px;border-radius:10px;font-size:13px;font-weight:600;white-space:nowrap}
+.s1{background:#F7D4D1;color:#7A1A12}.s2{background:#F6E7B8;color:#5E4600}.s3{background:#DDEBDD;color:#1E4D26}
+.ok{color:light-dark(#1E7A43,#6FD39A);font-weight:600}.no{color:light-dark(#B42318,#FF8A80);font-weight:600}
+pre{margin:0;padding:16px;border-radius:14px;background:var(--panel);font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;white-space:pre}
+.tok{display:flex;flex-wrap:wrap;gap:8px}
+.tok span{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 10px 4px 4px;border:1px solid var(--line);border-radius:16px}
+.tok i{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+/* browser frames for the two page builds */
+.builds{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:22px}
+.bw{border:1px solid var(--line);border-radius:16px;overflow:hidden;container-type:inline-size;background:#F7F7F5;color:#111}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:light-dark(#ECECEA,#262626);color:var(--muted);font-size:13px}
+.bar i{width:10px;height:10px;border-radius:50%;background:light-dark(#CFCFCC,#444)}
+.bar span{margin-left:10px;padding:3px 12px;border-radius:8px;background:light-dark(#fff,#1a1a1a);flex:1;max-width:320px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lp{padding:0 clamp(16px,5cqw,56px)}
+.lp nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0;border-bottom:1px solid rgba(17,17,17,.1)}
+.lp nav svg{width:70px;height:38px}
+.lp nav ul{display:flex;gap:22px;list-style:none;margin:0;padding:0;font-size:15px}
+.lp .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:22px;background:#111;color:#fff;font-weight:600;font-size:14px;letter-spacing:.06em;text-decoration:none;border:0;font-family:inherit;cursor:pointer}
+.lp .btn.q{background:#fff;color:#111;box-shadow:inset 0 0 0 1px rgba(17,17,17,.18)}
+.lhero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center;padding:clamp(28px,6cqw,72px) 0}
+.lhero h5{margin:0;font-size:clamp(32px,5.4cqw,58px);line-height:1.02;letter-spacing:-.02em;font-weight:600}
+.lhero p{font-size:18px;color:#55555A;max-width:44ch;margin:18px 0 24px}
+.fan{position:relative;height:clamp(240px,34cqw,380px)}
+.fan div{position:absolute;top:50%;left:50%;width:clamp(130px,17cqw,190px);aspect-ratio:5/7;border-radius:14px;display:grid;place-items:center;font-weight:600;letter-spacing:.09em;font-size:13px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 22px 34px -18px rgba(0,0,0,.4)}
+.fan .k{background:linear-gradient(170deg,#1C1C1C,#0B0B0B);color:#F6F4F1}
+.fan .w{background:linear-gradient(165deg,#fff,#F2F2F0);z-index:3}
+.fan .w svg{width:72%;height:auto;aspect-ratio:220/120}
+.fan .a{transform:translate(-118%,-46%) rotate(-10deg)}.fan .b{transform:translate(18%,-46%) rotate(10deg)}.fan .w{transform:translate(-50%,-52%)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:32px 0;border-top:1px solid rgba(17,17,17,.1)}
+.steps div{display:grid;gap:6px;font-size:15px;color:#55555A}
+.steps b{font-size:17px;color:#111;font-weight:600}
+.steps em{font-style:normal;font-family:'Playfair Display',Georgia,serif;font-weight:900;font-size:30px;line-height:1;color:#111}
+.cards5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;padding:8px 0 32px}
+.cards5 div{aspect-ratio:5/7;border-radius:12px;display:grid;place-items:end start;padding:12px;font-weight:600;font-size:12px;letter-spacing:.08em;color:#fff}
+.lfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:20px 0;border-top:1px solid rgba(17,17,17,.1);font-size:14px;color:#55555A}
+.gift{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px;padding:clamp(24px,5cqw,56px) 0;align-items:start}
+.gift h5{margin:0 0 6px;font-size:clamp(28px,4cqw,40px);line-height:1.05;letter-spacing:-.02em;font-weight:600}
+.gp{position:sticky;top:20px;display:grid;justify-items:center;gap:14px}
+.gcard{width:min(100%,260px);aspect-ratio:5/7;border-radius:18px;display:grid;grid-template-rows:auto 1fr auto;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 26px 40px -22px rgba(0,0,0,.45);transition:background .3s}
+.gcard .gn{align-self:end;font-weight:600;font-size:22px;letter-spacing:.08em;overflow-wrap:anywhere}
+.gcard .gt{display:flex;justify-content:space-between;align-items:center}
+.gcard .gt b{font-family:'Playfair Display',Georgia,serif;font-weight:900;font-size:18px}
+.gcard .gv{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid rgba(128,128,128,.35);padding-top:10px;margin-top:10px}
+.gcard .gv strong{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}
+.gcard .gm{font-size:14px;opacity:.8;margin-top:8px;min-height:1.4em;overflow-wrap:anywhere}
+.gform{display:grid;gap:18px}
+.gform fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
+.gform legend,.gform label.t{font-size:14px;font-weight:500;color:#55555A;padding:0;margin-bottom:6px}
+.opts{display:flex;flex-wrap:wrap;gap:10px}
+.opts label{position:relative;cursor:pointer}
+.opts input{position:absolute;opacity:0;width:1px;height:1px}
+.opts .fin{display:block;width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.opts input:checked+.fin{box-shadow:inset 0 0 0 1px rgba(0,0,0,.15),0 0 0 2px #F7F7F5,0 0 0 4px #111}
+.opts .amt{display:grid;place-items:center;min-width:72px;height:44px;padding:0 14px;border-radius:22px;background:#fff;box-shadow:inset 0 0 0 1px rgba(17,17,17,.18);font-weight:600;font-variant-numeric:tabular-nums}
+.opts input:checked+.amt{background:#111;color:#fff;box-shadow:none}
+.opts input:focus-visible+span{outline:2px solid #111;outline-offset:3px}
+.gform input[type=text],.gform input[type=email],.gform textarea{width:100%;min-height:48px;padding:10px 14px;border-radius:12px;border:1px solid rgba(17,17,17,.22);background:#fff;font:16px Jost,system-ui,sans-serif;color:#111}
+.gform textarea{min-height:84px;resize:vertical}
+.gform .help{font-size:13px;color:#55555A;margin:4px 0 0}
+.gform .done{padding:12px 14px;border-radius:12px;background:#E6F4EA;color:#14532D;font-size:15px}
+.gform .err{padding:12px 14px;border-radius:12px;background:#FDECEA;color:#7A1A12;font-size:15px}
+footer.band{border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+@container (max-width:720px){.lhero,.gift{grid-template-columns:minmax(0,1fr)}.lp nav ul{display:none}.steps{grid-template-columns:minmax(0,1fr)}.cards5{grid-template-columns:repeat(3,minmax(0,1fr))}.gp{position:static}}
+@media(max-width:1100px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 28px}}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr) 150px;gap:20px}.sechead{grid-template-columns:minmax(0,1fr)}.docs{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.hero{grid-template-columns:minmax(0,1fr)}.shot{max-width:200px}.grid4{grid-template-columns:minmax(0,1fr)}.phone{margin:0 auto}table{font-size:13px}th,td{padding:6px 6px 6px 0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<svg class="sprite" aria-hidden="true" focusable="false"><symbol id="mk" viewBox="0 0 220 120"><line x1="141" y1="4" x2="123.5" y2="36" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" vector-effect="non-scaling-stroke"/><line x1="96.5" y1="84" x2="79" y2="116" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" vector-effect="non-scaling-stroke"/><text x="110" y="75" text-anchor="middle" fill="currentColor" font-family="'Playfair Display', Georgia, serif" font-weight="900" font-size="42">UPLIFT</text></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7 0 1 1 3.4 5.9L4.5 19l1.2-3.3A6.8 6.8 0 0 1 4.5 12z"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 5.5H7A1.5 1.5 0 0 0 5.5 7v8.5"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M15.5 5.5l3 3L9 18l-4 1 1-4z"/></symbol>
+<symbol id="i-sb" viewBox="0 0 44 11"><rect x="0" y="7" width="3" height="4" rx=".8" fill="currentColor"/><rect x="5" y="5" width="3" height="6" rx=".8" fill="currentColor"/><rect x="10" y="2.5" width="3" height="8.5" rx=".8" fill="currentColor"/><path d="M19 4.5a7 7 0 0 1 9 0M20.8 6.6a4.2 4.2 0 0 1 5.4 0" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/><circle cx="23.5" cy="9" r="1.2" fill="currentColor"/><rect x="31" y="1.5" width="11" height="8" rx="2.2" fill="none" stroke="currentColor" stroke-width="1"/><rect x="32.5" y="3" width="6" height="5" rx="1" fill="#34C759"/></symbol>
+</svg>
+
+<header class="band">
+  <div class="wrap hero">
+    <div>
+      <div class="brand"><svg viewBox="0 0 220 120" role="img" aria-label="UPLIFT"><use href="#mk"/></svg><span>Card screen, design plugin trial</span></div>
+      <h1>Your card screen, done sixteen ways</h1>
+      <p class="lead">Four results from each of the four design plugins you added, all made from your screenshot. Every mockup on this page is live HTML, not a picture.</p>
+      <ul class="marks">
+        <li><b>Your arrow</b><span>I read the circled $0.00 with the arrow as <mark>move the balance onto the card</mark>, so every redesign does some version of that.</span></li>
+        <li><b>EDIT</b><span>Highlighted, so I treated it as a button that needs a better home.</span></li>
+        <li><b>The caption</b><span>"UPLIFT / Activate to load $25.00" highlighted, so I rewrote or merged it in each version.</span></li>
+      </ul>
+      <nav class="jump" aria-label="Plugins on this page"><a href="#frontend">frontend-design</a><a href="#design">Design</a><a href="#website">Website Design</a><a href="#superdesign">Superdesign</a></nav>
+    </div>
+    <figure class="shot"><img src="screen.jpg" alt="Your UPLIFT card screen with hand markup: EDIT highlighted, the $0.00 balance circled with an arrow pointing down to the card, and the caption under the card highlighted."><figcaption>Your screen, with your marks</figcaption></figure>
+  </div>
+</header>
+
+<main>
+<!-- ======================= FRONTEND DESIGN ======================= -->
+<section class="band sec" id="frontend">
+  <div class="wrap">
+    <div class="sechead">
+      <h2>frontend-design</h2>
+      <p class="good"><b>Good at:</b> taking a strong visual point of view. It pushes four distinct looks drawn from your world: printed card stock, tattoo stencils, piercing titanium and a gallery wall.</p>
+    </div>
+    <div class="grid4">
+      <article class="ex">
+        <div class="phone fd1" role="img" aria-label="Letterpress mockup: the $0.00 balance is pressed into the bottom of the white UPLIFT card, with a Not active chip at the top. The Edit control is a pencil in the top pill.">
+          <div class="scr">
+            <div class="sb"><span>1:27</span><svg><use href="#i-sb"/></svg></div>
+            <div class="x"><svg><use href="#i-x"/></svg></div>
+            <div class="tp"><svg><use href="#i-chat"/></svg><svg class="hlr"><use href="#i-pen"/></svg><svg><use href="#i-more"/></svg></div>
+            <svg class="wm" style="top:calc(92*var(--u))"><use href="#mk"/></svg>
+            <div class="deck" style="top:calc(138*var(--u))">
+              <div class="cd l"><span>PIERCING</span></div>
+              <div class="cd c"><svg class="wm"><use href="#mk"/></svg>
+                <span class="chip press" style="top:calc(12*var(--u));right:calc(12*var(--u));font-size:calc(8*var(--u))">Not active</span>
+                <span class="lbl press" style="left:calc(14*var(--u));bottom:calc(38*var(--u))">Balance</span>
+                <span class="bal press hlr" style="left:calc(14*var(--u));bottom:calc(12*var(--u))">$0.00</span></div>
+              <div class="cd r"><span>TATTOO</span></div>
+            </div>
+            <div class="cap" style="top:calc(398*var(--u))"><span class="hlr">Activate to add $25.00</span><div class="dots"><i></i><i></i><i class="on"></i><i></i><i></i></div></div>
+            <div class="tb"><span class="ib"><svg><use href="#i-plus"/></svg></span><span class="ib"><svg><use href="#i-copy"/></svg></span><span class="ib"><span class="o"></span></span><span class="act">ACTIVATE $25</span></div>
+          </div>
+        </div>
+        <h3>Letterpress</h3>
+        <p>The card is thick printed stock and the balance is pressed into it, like a number stamped on a ticket.</p>
+        <ul class="chg"><li>Balance lives on the card face</li><li>Edit becomes a pencil in the top pill</li><li>Caption is one line, the card name is already on the card</li></ul>
+        <div class="sw" aria-hidden="true"><i style="background:#F7F7F5"></i><i style="background:#fff"></i><i style="background:#262626"></i><i style="background:#6B6B70"></i></div>
+      </article>
+
+      <article class="ex">
+        <div class="phone fd2" role="img" aria-label="Stencil mockup: white screen drawn in thermal stencil purple. The card has a dashed cut line and a large stencil-lettered $0.00. Side cards are hatched.">
+          <div class="scr">
+            <div class="sb"><span>1:27</span><svg><use href="#i-sb"/></svg></div>
+            <div class="x"><svg><use href="#i-x"/></svg></div>
+            <div class="tp"><svg><use href="#i-chat"/></svg><svg><use href="#i-more"/></svg></div>
+            <svg class="wm" style="top:calc(92*var(--u))"><use href="#mk"/></svg>
+            <div class="deck" style="top:calc(138*var(--u))">
+              <div class="cd l"><span>PIERCING</span></div>
+              <div class="cd c"><svg class="wm" style="top:calc(24*var(--u));color:#4F3CC9"><use href="#mk"/></svg>
+                <span class="stn hlr" style="bottom:calc(52*var(--u))">$0.00</span>
+                <span class="lbl" style="bottom:calc(32*var(--u));color:#4A4566">Balance, not active</span></div>
+              <div class="cd r"><span>TATTOO</span></div>
+            </div>
+            <div class="cap" style="top:calc(392*var(--u))"><b>UPLIFT</b><span class="hlr">Activating adds $25.00</span><div class="dots"><i></i><i></i><i class="on"></i><i></i><i></i></div></div>
+            <div class="tb"><span class="ib"><svg><use href="#i-plus"/></svg></span><span class="ib"><svg><use href="#i-copy"/></svg></span><span class="ib hlr" style="border-radius:50%"><svg><use href="#i-pen"/></svg></span><span class="act">ACTIVATE</span></div>
+          </div>
+        </div>
+        <h3>Stencil</h3>
+        <p>Drawn in the purple of a tattoo transfer stencil. The front card is a cut line waiting to be filled, which is what an inactive card is.</p>
+        <ul class="chg"><li>Balance in stencil lettering on the card</li><li>Edit takes the colour-dot slot in the toolbar</li><li>Caption says what activating does</li></ul>
+        <div class="sw" aria-hidden="true"><i style="background:#fff"></i><i style="background:#4F3CC9"></i><i style="background:#22194A"></i><i style="background:#4A4566"></i></div>
+      </article>
+
+      <article class="ex">
+        <div class="phone fd3" role="img" aria-label="Anodized mockup: dark graphite screen. The front card is brushed titanium with a rainbow anodized edge and the balance engraved. Side cards are anodized blue and bronze.">
+          <div class="scr">
+            <div class="sb"><span>1:27</span><svg><use href="#i-sb"/></svg></div>
+            <div class="x"><svg><use href="#i-x"/></svg></div>
+            <div class="tp"><svg><use href="#i-chat"/></svg><svg class="hlr" style="color:#111"><use href="#i-pen"/></svg><svg><use href="#i-more"/></svg></div>
+            <svg class="wm" style="top:calc(92*var(--u))"><use href="#mk"/></svg>
+            <div class="deck" style="top:calc(138*var(--u))">
+              <div class="cd l"><span>PIERCING</span></div>
+              <div class="cd c"><svg class="wm"><use href="#mk"/></svg>
+                <span class="eng hlr" style="bottom:calc(14*var(--u));font-size:calc(17*var(--u))">$0.00</span>
+                <span class="eng" style="top:calc(12*var(--u));font-size:calc(7*var(--u));letter-spacing:.1em">NOT ACTIVE</span></div>
+              <div class="cd r"><span>TATTOO</span></div>
+            </div>
+            <div class="cap" style="top:calc(392*var(--u))"><b>UPLIFT</b><span class="hlr" style="color:#111">Activate to add $25.00</span><div class="dots"><i></i><i></i><i class="on"></i><i></i><i></i></div></div>
+            <div class="tb"><span class="ib"><svg><use href="#i-plus"/></svg></span><span class="ib"><svg><use href="#i-copy"/></svg></span><span class="ib"><span class="o"></span></span><span class="act">ACTIVATE CARD</span></div>
+          </div>
+        </div>
+        <h3>Anodized</h3>
+        <p>Borrows from piercing jewellery: brushed titanium and the heat colours of anodizing. The balance is engraved, so it reads as part of the card.</p>
+        <ul class="chg"><li>Engraved balance at the card's foot</li><li>Status engraved at the top</li><li>Edit as a pencil in the top pill</li></ul>
+        <div class="sw" aria-hidden="true"><i style="background:#141518"></i><i style="background:#9AA0A6"></i><i style="background:#C8913A"></i><i style="background:#B0558A"></i><i style="background:#2F7FC0"></i></div>
+      </article>
+
+      <article class="ex">
+        <div class="phone fd4" role="img" aria-label="Gallery mockup: cards hang like framed prints on a grey wall. A white museum label under the card shows the name, Studio credit card, Not active, loads $25.00 and the $0.00 balance.">
+          <div class="scr">
+            <div class="sb"><span>1:27</span><svg><use href="#i-sb"/></svg></div>
+            <div class="x"><svg><use href="#i-x"/></svg></div>
+            <div class="tp"><svg><use href="#i-chat"/></svg><svg><use href="#i-more"/></svg></div>
+            <span class="pill hlr" style="top:calc(92*var(--u));right:calc(14*var(--u));font-size:calc(11*var(--u))">Rearrange</span>
+            <div class="deck" style="top:calc(120*var(--u))">
+              <div class="cd l"><span>PIERCING</span></div>
+              <div class="cd c"><svg class="wm"><use href="#mk"/></svg></div>
+              <div class="cd r"><span>TATTOO</span></div>
+            </div>
+            <div class="lab hlr" style="top:calc(366*var(--u));background:#fff!important"><b>UPLIFT</b><span>Studio credit card. Not active, loads $25.00 when you activate it.</span><div class="r2"><span>Balance</span><strong>$0.00</strong></div></div>
+            <div class="tb"><span class="ib"><svg><use href="#i-plus"/></svg></span><span class="ib"><svg><use href="#i-copy"/></svg></span><span class="ib"><span class="o"></span></span><span class="act">ACTIVATE CARD</span></div>
+          </div>
+        </div>
+        <h3>Gallery wall</h3>
+        <p>Cards hang like framed prints, and your highlighted caption becomes a museum label that carries the name, status and balance together.</p>
+        <ul class="chg"><li>Caption and balance merge into one label</li><li>Edit is renamed Rearrange, which is what it does</li><li>No 3D tilt, the frames do the work</li></ul>
+        <div class="sw" aria-hidden="true"><i style="background:#C9C5BF"></i><i style="background:#fff"></i><i style="background:#111"></i><i style="background:#55555A"></i></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= DESIGN ======================= -->
+<section class="band sec" id="design">
+  <div class="wrap">
+    <div class="sechead">
+      <h2>Design</h2>
+      <p class="good"><b>Good at:</b> the written work around a screen. It reviews, audits, words and specs a design, so it is the plugin to use before handing a screen to a developer.</p>
+    </div>
+    <div class="docs">
+      <article class="doc">
+        <p class="kind">design:design-critique</p>
+        <h3>Design critique</h3>
+        <p>The card deck is the strongest part, and the screen around it says the same thing three times. The biggest opportunity is the one you marked: put the balance on the card and let one line explain the state.</p>
+        <div class="scroll"><table>
+          <thead><tr><th>Finding</th><th>Severity</th><th>Recommendation</th></tr></thead>
+          <tbody>
+            <tr><td>"UPLIFT" appears three times: wordmark, card face, caption</td><td><span class="sev s2">Moderate</span></td><td>Drop it from the caption. The card already names itself.</td></tr>
+            <tr><td>$0.00 floats above the deck, so it is unclear whether it is this card's balance or the total</td><td><span class="sev s1">Critical</span></td><td>Show each card's balance on the card; if a total is needed, label it "Total".</td></tr>
+            <tr><td>EDIT is a pill the same size as the chat and more controls, and edits every card at once</td><td><span class="sev s2">Moderate</span></td><td>Move it into the toolbar or the more menu; rename to what it does, such as "Edit cards".</td></tr>
+            <tr><td>"Activate to load" reads as a loading state</td><td><span class="sev s3">Minor</span></td><td>Say "add": "Activating adds $25.00".</td></tr>
+          </tbody>
+        </table></div>
+        <h4>Visual hierarchy</h4>
+        <ul><li><b>Eye goes first to:</b> the white card. Correct.</li><li><b>Then:</b> the black ACTIVATE CARD button, then the floating $0.00. The balance should come second, on the card.</li><li><b>Wasted space:</b> about 130pt between dots and toolbar; the deck could sit lower and larger.</li></ul>
+        <h4>What works</h4>
+        <ul><li>The 3D deck with turned-in neighbours is tactile and clearly swipeable.</li><li>One black primary button, everything else quiet.</li></ul>
+        <h4>Priority</h4>
+        <ol><li>Balance onto the card.</li><li>One status line instead of the two-line caption.</li><li>Give Edit a clear home and name.</li></ol>
+      </article>
+
+      <article class="doc">
+        <p class="kind">design:accessibility-review</p>
+        <h3>Accessibility audit, WCAG 2.1 AA</h3>
+        <p><b>8 issues:</b> 1 critical, 4 major, 3 minor. Colours were read from your screenshot and from the UPLIFT Card Deck prototype's code, so ratios marked "about" are estimates from the image.</p>
+        <div class="scroll"><table>
+          <thead><tr><th>Element</th><th>Colours</th><th>Ratio</th><th>Needs</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>Caption "Activate to load…" as shown</td><td class="n">about #8A8A8A on #F7F7F5</td><td class="n">about 3.2:1</td><td class="n">4.5:1</td><td class="no">Fail</td></tr>
+            <tr><td>Caption in prototype code</td><td class="n">#6B6B70 on #F7F7F5</td><td class="n">4.9:1</td><td class="n">4.5:1</td><td class="ok">Pass</td></tr>
+            <tr><td>Inactive page dots</td><td class="n">18% ink on #F7F7F5</td><td class="n">1.4:1</td><td class="n">3:1</td><td class="no">Fail</td></tr>
+            <tr><td>Balance pill edge</td><td class="n">10% ink on #F7F7F5</td><td class="n">1.2:1</td><td class="n">3:1</td><td class="no">Fail</td></tr>
+            <tr><td>ACTIVATE CARD</td><td class="n">#FFF on #111</td><td class="n">18.9:1</td><td class="n">4.5:1</td><td class="ok">Pass</td></tr>
+          </tbody>
+        </table></div>
+        <div class="scroll"><table>
+          <thead><tr><th>#</th><th>Issue</th><th>WCAG</th><th>Severity</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Flipping the front card is a tap on the carousel region, with no button a screen reader can find</td><td class="n">4.1.2</td><td><span class="sev s1">Critical</span></td></tr>
+            <tr><td>2</td><td>Balance changes are not announced (the balance is set to aria-live off)</td><td class="n">4.1.3</td><td><span class="sev s2">Major</span></td></tr>
+            <tr><td>3</td><td>Grey caption under 4.5:1 in the shipped build</td><td class="n">1.4.3</td><td><span class="sev s2">Major</span></td></tr>
+            <tr><td>4</td><td>Delete in edit mode is a 32pt circle</td><td class="n">2.5.5</td><td><span class="sev s2">Major</span></td></tr>
+            <tr><td>5</td><td>Edit mode is shown only by wiggling cards</td><td class="n">1.4.1</td><td><span class="sev s2">Major</span></td></tr>
+            <tr><td>6</td><td>Page dots and pill edge below 3:1</td><td class="n">1.4.11</td><td><span class="sev s3">Minor</span></td></tr>
+            <tr><td>7</td><td>Card names are all caps with wide tracking, harder for some readers</td><td class="n">best practice</td><td><span class="sev s3">Minor</span></td></tr>
+            <tr><td>8</td><td>Swatch button names the finish only by colour</td><td class="n">1.1.1</td><td><span class="sev s3">Minor</span></td></tr>
+          </tbody>
+        </table></div>
+        <h4>Priority fixes</h4>
+        <ol><li>Add a "Flip card" button on the front card, announced with the card's name.</li><li>Announce "UPLIFT activated, $25.00 added" through the existing status toast and keep the balance live.</li><li>Darken the caption to #6B6B70 or darker and grow the delete target to 44pt.</li></ol>
+      </article>
+
+      <article class="doc">
+        <p class="kind">design:ux-copy</p>
+        <h3>UX copy for the card screen</h3>
+        <h4>Recommended</h4>
+        <ul>
+          <li><b>Status line under the card:</b> Not active. Activating adds $25.00.</li>
+          <li><b>Button:</b> Activate and add $25</li>
+          <li><b>Balance label on the card:</b> Balance</li>
+          <li><b>Edit:</b> Edit cards, and Done while editing</li>
+          <li><b>After activating:</b> UPLIFT is active. $25.00 added.</li>
+          <li><b>Activation failed:</b> Couldn't activate UPLIFT. Check your connection and try again.</li>
+          <li><b>Remove a card:</b> Remove the TATTOO card? Its $50.00 credit goes with it. Buttons: Remove card, Keep card</li>
+          <li><b>No cards:</b> No cards yet. Add a card to start collecting studio credit.</li>
+        </ul>
+        <div class="scroll"><table>
+          <thead><tr><th>Option</th><th>Status line</th><th>Best for</th></tr></thead>
+          <tbody>
+            <tr><td>A</td><td>Not active. Activating adds $25.00.</td><td>Default, says the state and the result</td></tr>
+            <tr><td>B</td><td>$25.00 waiting on this card</td><td>A warmer, more promotional tone</td></tr>
+            <tr><td>C</td><td>Activate to use your $25.00 credit</td><td>If the credit is already paid for, as with a gift</td></tr>
+          </tbody>
+        </table></div>
+        <h4>Why</h4>
+        <p>"Load" is banking language and reads as a progress state; "add" is what the person sees happen. The button says the result, so the toast can echo it word for word.</p>
+        <h4>Localization</h4>
+        <p>German and French run about 30% longer, so "Activate and add $25" needs room to wrap or a short form "Activate". Keep amounts as a variable, never baked into strings.</p>
+      </article>
+
+      <article class="doc">
+        <p class="kind">design:design-handoff</p>
+        <h3>Handoff spec: card wallet screen</h3>
+        <p>Values come from the UPLIFT Card Deck prototype's code, with the balance moved onto the card as you marked.</p>
+        <div class="scroll"><table>
+          <thead><tr><th>Token</th><th>Value</th><th>Use</th></tr></thead>
+          <tbody>
+            <tr><td><code>color-bg</code></td><td class="n">#F7F7F5</td><td>Screen</td></tr>
+            <tr><td><code>color-ink</code></td><td class="n">#111111</td><td>Text, primary button</td></tr>
+            <tr><td><code>color-muted</code></td><td class="n">#6B6B70</td><td>Status line, labels</td></tr>
+            <tr><td><code>color-active</code></td><td class="n">#1E9E55</td><td>Active chip, success</td></tr>
+            <tr><td><code>radius-card</code></td><td class="n">8.5% of card width</td><td>Cards</td></tr>
+            <tr><td><code>size-card</code></td><td class="n">54% of width, max 268, ratio 1:1.4</td><td>Front card</td></tr>
+            <tr><td><code>font-ui</code></td><td class="n">Jost 400/500/600</td><td>All text</td></tr>
+            <tr><td><code>font-mark</code></td><td class="n">Playfair Display 900</td><td>Wordmark only</td></tr>
+          </tbody>
+        </table></div>
+        <div class="scroll"><table>
+          <thead><tr><th>Element</th><th>State</th><th>Behaviour</th></tr></thead>
+          <tbody>
+            <tr><td>Card balance</td><td>Not active</td><td>Shows $0.00 in muted ink, chip "Not active"</td></tr>
+            <tr><td>Card balance</td><td>Activating</td><td>Counts up over 800ms, ease-out cubic; chip turns green</td></tr>
+            <tr><td>Primary button</td><td>Pressed</td><td>Scale 0.94 for 120ms</td></tr>
+            <tr><td>Primary button</td><td>Loading</td><td>Label kept, spinner left of it, disabled</td></tr>
+            <tr><td>Deck</td><td>Swipe</td><td>Snap per card; neighbours rotateY 32°, scale 0.78</td></tr>
+          </tbody>
+        </table></div>
+        <h4>Edge cases</h4>
+        <ul><li><b>Card name:</b> 12 characters max, shown in caps.</li><li><b>Balance over $9,999.99:</b> drop cents on the card, keep them on the back face.</li><li><b>One card:</b> no side cards, dots hidden.</li><li><b>Reduced motion:</b> no flip, spin or count-up; values change at once.</li></ul>
+        <h4>Accessibility</h4>
+        <ul><li>Focus order: Close, Chat, More, Edit cards, deck, Add, All cards, Customize, Activate.</li><li>Deck: left and right arrows move cards, Enter flips.</li></ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= WEBSITE DESIGN ======================= -->
+<section class="band sec" id="website">
+  <div class="wrap">
+    <div class="sechead">
+      <h2>Website Design</h2>
+      <p class="good"><b>Good at:</b> the web side of the brand. It writes a design system, reviews pages with a ranked fix list, and builds whole pages from it.</p>
+    </div>
+    <p class="note">UXKIN, the library of real sites this plugin can compare against, didn't connect here, so the direction below comes from your own prototype rather than from other sites. The plugin works without it.</p>
+    <div class="docs" style="margin-top:22px">
+      <article class="doc">
+        <p class="kind">website-design:web-design-system</p>
+        <h3>DESIGN.md for UPLIFT</h3>
+        <div class="tok" aria-label="Colour tokens"><span><i style="background:#F7F7F5"></i>bg</span><span><i style="background:#fff"></i>surface</span><span><i style="background:#111"></i>ink</span><span><i style="background:#6B6B70"></i>muted</span><span><i style="background:#1E9E55"></i>active</span><span><i style="background:#C42B2B"></i>danger</span></div>
+<pre># UPLIFT design system
+
+## Direction
+Quiet, exact, tactile. A wallet of printed cards
+on a white desk. Black and white do the work;
+colour appears only on card finishes and status.
+
+## Colour
+bg        #F7F7F5   screens, page ground
+surface   #FFFFFF   pills, toolbar, sheets
+ink       #111111   text, primary buttons
+muted     #6B6B70   labels, status (4.9:1 on bg)
+line      rgba(17,17,17,.10) borders
+active    #1E9E55   active chip, success only
+danger    #C42B2B   delete, errors
+Dark mode: bg #121212, surface #1C1C1C,
+ink #F2F2F0, muted #A3A3A8, same active.
+
+## Type
+Wordmark  Playfair Display 900, logo only
+UI        Jost 400 / 500 / 600
+Scale     13 / 15 / 16 / 20 / 28 / 40 / 56
+Card names in caps, tracking .08em.
+Everything else sentence case.
+
+## Space and shape
+Spacing   4-based: 4 8 12 16 24 32 48 64
+Radius    pill 999, card 8.5% of width,
+          sheet 24 top corners, input 12
+Shadow    card only: contact + long soft drop
+
+## Components
+Primary button  ink fill, white caps, 44 min
+Quiet button    surface, 1px line
+Pill            surface, 44 tall, 15/600
+Card            5:7, finish token, name or mark
+Chip            26 tall, status colour
+Toolbar         floating surface, 30 radius
+
+## Imagery
+No photos in UI. Card finishes are the
+imagery: white, black, copper, rose, slate.</pre>
+      </article>
+
+      <article class="doc">
+        <p class="kind">website-design:web-review</p>
+        <h3>Review of the card screen</h3>
+        <p>Seen in your screenshot at phone size, and the UPLIFT Card Deck prototype's code read alongside. Not checked at tablet or desktop width, or with a keyboard in a live browser.</p>
+        <h4>Must fix</h4>
+        <ol>
+          <li><b>Balance means two things.</b> Top of screen, above the deck. It could be the total or this card. Put each card's balance on the card, label any total as "Total".</li>
+          <li><b>Flip is hidden.</b> Front card. Nothing says a tap flips it, and a screen reader can't reach it. Add a flip button on the card.</li>
+          <li><b>Caption contrast.</b> "Activate to load $25.00" looks about 3.2:1 in the screenshot. Use the muted token, #6B6B70.</li>
+        </ol>
+        <h4>Should fix</h4>
+        <ol>
+          <li><b>Two button styles for one job.</b> EDIT is a white pill and the main action is a black pill; both are caps with tracking. Make Edit a quiet text button or a toolbar icon.</li>
+          <li><b>Caption repeats the card.</b> The caption repeats "UPLIFT". Keep one status line.</li>
+          <li><b>Empty band.</b> The space between the dots and the toolbar holds nothing. Lower and enlarge the deck.</li>
+          <li><b>Copy and copy icon.</b> The second toolbar icon looks like "copy" but opens all cards. Use a stacked-cards icon.</li>
+        </ol>
+        <h4>Nice to have</h4>
+        <ol>
+          <li>Count the balance up on the card itself when it activates.</li>
+          <li>Show a short "Swipe for more cards" hint the first time only.</li>
+        </ol>
+        <p>Tell me which of these to fix and the landing-page skill can apply them to the prototype.</p>
+      </article>
+    </div>
+
+    <div class="builds">
+      <article class="ex">
+        <h3>Page build 1: UPLIFT cards landing page</h3>
+        <p>website-design:landing-page, built on the DESIGN.md above. Contact details, the address and the studio name are placeholders; nothing here is invented as a fact.</p>
+        <div class="bw">
+          <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>uplift.example/cards</span></div>
+          <div class="lp">
+            <nav aria-label="Sample site"><svg viewBox="0 0 220 120" role="img" aria-label="UPLIFT"><use href="#mk"/></svg><ul><li>Cards</li><li>Gift a card</li><li>Questions</li></ul><a class="btn" href="#gift">GET A CARD</a></nav>
+            <div class="lhero">
+              <div>
+                <h5>Studio credit that lives in your phone</h5>
+                <p>Add an UPLIFT card, activate it, and the credit is on the card right away. Use it at the desk for piercing, tattoo work or a gift.</p>
+                <div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn" href="#gift">GET A CARD</a><a class="btn q" href="#gift">GIFT A CARD</a></div>
+              </div>
+              <div class="fan" aria-hidden="true"><div class="k a">PIERCING</div><div class="k b">TATTOO</div><div class="w"><svg viewBox="0 0 220 120"><use href="#mk"/></svg></div></div>
+            </div>
+            <div class="steps">
+              <div><em>1</em><b>Choose a card</b>UPLIFT, Piercing, Tattoo, Gift or Member.</div>
+              <div><em>2</em><b>Activate it</b>The card's credit is added to its balance at once.</div>
+              <div><em>3</em><b>Show it at the desk</b>Your balance is printed on the card on your screen.</div>
+            </div>
+            <div class="cards5" aria-label="Card finishes">
+              <div style="background:linear-gradient(165deg,#fff,#EDEDEB);color:#111;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)">UPLIFT</div>
+              <div style="background:linear-gradient(170deg,#1C1C1C,#0B0B0B)">PIERCING</div>
+              <div style="background:linear-gradient(170deg,#1C1C1C,#0B0B0B)">TATTOO</div>
+              <div style="background:radial-gradient(80% 60% at 72% 18%,#F2C8CB,transparent 62%),linear-gradient(170deg,#4B2434,#1E0E15)">GIFT</div>
+              <div style="background:radial-gradient(80% 60% at 24% 14%,#CAD4DD,transparent 62%),linear-gradient(170deg,#2A3640,#10161B)">MEMBER</div>
+            </div>
+            <div class="lfoot"><span>[Studio name], [street address]</span><span>[Opening hours] · [phone] · [email]</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="ex" id="gift">
+        <h3>Page build 2: Gift a card</h3>
+        <p>A working purchase page in the same system. Pick a finish and amount and the card updates; the amounts are the $25, $50 and $100 from your prototype. It is a mock-up, so nothing is charged or sent.</p>
+        <div class="bw">
+          <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>uplift.example/gift</span></div>
+          <div class="lp">
+            <div class="gift">
+              <form class="gform" id="gf" novalidate>
+                <div><h5>Gift an UPLIFT card</h5><p style="color:#55555A;margin:0">They get a card in their phone with the credit ready to activate.</p></div>
+                <fieldset><legend>Finish</legend><div class="opts" id="fins"></div></fieldset>
+                <fieldset><legend>Credit</legend><div class="opts" id="amts"></div></fieldset>
+                <div><label class="t" for="g-name">Name on the card</label><input type="text" id="g-name" maxlength="12" placeholder="GIFT" autocomplete="off"><p class="help">Up to 12 letters, shown in capitals.</p></div>
+                <div><label class="t" for="g-to">Their email</label><input type="email" id="g-to" placeholder="name@example.com" autocomplete="off"></div>
+                <div><label class="t" for="g-msg">Message (optional)</label><textarea id="g-msg" maxlength="80" placeholder="Happy birthday"></textarea></div>
+                <div id="g-out" role="status" aria-live="polite"></div>
+                <div><button class="btn" type="submit" id="g-btn">CONTINUE WITH $50</button></div>
+              </form>
+              <div class="gp" aria-hidden="true">
+                <div class="gcard" id="gc"><div class="gt"><b>UPLIFT</b><span class="sev" style="background:rgba(255,255,255,.18);color:inherit;border:1px solid currentColor">Gift</span></div><div class="gn" id="gc-n">GIFT</div><div><div class="gv"><span style="font-size:13px;opacity:.75">Loads</span><strong id="gc-v">$50.00</strong></div><div class="gm" id="gc-m"></div></div></div>
+                <span style="font-size:13px;color:#55555A">Live preview</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= SUPERDESIGN ======================= -->
+<section class="band sec" id="superdesign">
+  <div class="wrap">
+    <div class="sechead">
+      <h2>Superdesign</h2>
+      <p class="good"><b>Good at:</b> fast side-by-side variations that keep your existing look fixed and change only the structure, so you compare layouts, not styles.</p>
+    </div>
+    <p class="note">Superdesign makes its variants on its own online canvas, which needs a Superdesign account and sign-in. I didn't create one, so these four follow its method offline: same fonts, colours and controls as your screen, one structural idea per variant. With an account they'd also land on the Superdesign canvas, generated by models you pick.</p>
+    <div class="grid4" style="margin-top:22px">
+      <article class="ex">
+        <div class="phone sd1" role="img" aria-label="Variant 1: the balance pill is removed from the top and the balance is printed at the bottom of the white card. Edit is a plain text button. The button reads Activate and add $25.">
+          <div class="scr">
+            <div class="sb"><span>1:27</span><svg><use href="#i-sb"/></svg></div>
+            <div class="x"><svg><use href="#i-x"/></svg></div>
+            <div class="tp"><svg><use href="#i-chat"/></svg><svg><use href="#i-more"/></svg></div>
+            <svg class="wm" style="top:calc(92*var(--u))"><use href="#mk"/></svg>
+            <div class="deck" style="top:calc(146*var(--u))">
+              <div class="cd l"><span>PIERCING</span></div>
+              <div class="cd c"><svg class="wm"><use href="#mk"/></svg><span class="lbl" style="left:calc(14*var(--u));bottom:calc(36*var(--u))">Balance</span><span class="bal hlr" style="left:calc(14*var(--u));bottom:calc(12*var(--u));color:#9A9AA0">$0.00</span></div>
+              <div class="cd r"><span>TATTOO</span></div>
+            </div>
+            <div class="cap" style="top:calc(392*var(--u))"><span class="hlr" style="color:#111;font-weight:500">Not active</span><div class="dots"><i></i><i></i><i class="on"></i><i></i><i></i></div><span class="hlr" style="margin-top:calc(10*var(--u));font-weight:600;color:#111;font-size:calc(12*var(--u))">Edit cards</span></div>
+            <div class="tb"><span class="ib"><svg><use href="#i-plus"/></svg></span><span class="ib"><svg><use href="#i-copy"/></svg></span><span class="ib"><span class="o"></span></span><span class="act" style="font-size:calc(10*var(--u))">ACTIVATE AND ADD $25</span></div>
+          </div>
+        </div>
+        <h3>1. Printed on the card</h3>
+        <p>Your arrow, done literally. The balance sits at the card's foot, greyed until active. Edit drops to a text button under the dots.</p>
+      </article>
+
+      <article class="ex">
+        <div class="phone sd2" role="img" aria-label="Variant 2: the balance pill hangs from the top edge of the card like a tab. Edit is a pencil in the toolbar. The caption is reduced to one line under the dots.">
+          <div class="scr">
+            <div class="sb"><span>1:27</span><svg><use href="#i-sb"/></svg></div>
+            <div class="x"><svg><use href="#i-x"/></svg></div>
+            <div class="tp"><svg><use href="#i-chat"/></svg><svg><use href="#i-more"/></svg></div>
+            <svg class="wm" style="top:calc(92*var(--u))"><use href="#mk"/></svg>
+            <div class="deck" style="top:calc(158*var(--u))">
+              <div class="cd l"><span>PIERCING</span></div>
+              <div class="cd c" style="transform:translateX(-50%)"><svg class="wm"><use href="#mk"/></svg></div>
+              <div class="cd r"><span>TATTOO</span></div>
+              <span class="pill tab hlr" style="top:calc(-13*var(--u));background:#fff!important;box-shadow:0 0 0 3px #F6D44C">$0.00</span>
+            </div>
+            <div class="cap" style="top:calc(410*var(--u))"><div class="dots" style="margin:0 0 calc(8*var(--u))"><i></i><i></i><i class="on"></i><i></i><i></i></div><span class="hlr" style="color:#111">Activating adds $25.00</span></div>
+            <div class="tb"><span class="ib"><svg><use href="#i-plus"/></svg></span><span class="ib"><svg><use href="#i-copy"/></svg></span><span class="ib hlr" style="border-radius:50%"><svg><use href="#i-pen"/></svg></span><span class="act">ACTIVATE CARD</span></div>
+          </div>
+        </div>
+        <h3>2. Balance as a tab</h3>
+        <p>The pill you circled stays a pill but clips onto the card's top edge, so it moves with whichever card is in front. Edit takes the customize slot.</p>
+      </article>
+
+      <article class="ex">
+        <div class="phone sd3" role="img" aria-label="Variant 3: the front card shows its details face: UPLIFT, a Not active chip, the card name, loads $25.00 and the last four digits. There is no caption.">
+          <div class="scr">
+            <div class="sb"><span>1:27</span><svg><use href="#i-sb"/></svg></div>
+            <div class="x"><svg><use href="#i-x"/></svg></div>
+            <div class="tp"><svg><use href="#i-chat"/></svg><svg><use href="#i-more"/></svg></div>
+            <svg class="wm" style="top:calc(92*var(--u))"><use href="#mk"/></svg>
+            <div class="deck" style="top:calc(146*var(--u))">
+              <div class="cd l"><span>PIERCING</span></div>
+              <div class="cd c">
+                <span style="top:calc(14*var(--u));left:calc(14*var(--u));font:900 calc(12*var(--u)) 'Playfair Display',Georgia,serif">UPLIFT</span>
+                <span class="chip" style="top:calc(12*var(--u));right:calc(12*var(--u));color:#6B6B70">Not active</span>
+                <span class="hlr" style="left:calc(14*var(--u));bottom:calc(72*var(--u));font-weight:600;font-size:calc(17*var(--u));letter-spacing:.07em">UPLIFT</span>
+                <span style="left:calc(14*var(--u));right:calc(14*var(--u));bottom:calc(36*var(--u));border-top:1px solid rgba(0,0,0,.14);padding-top:calc(6*var(--u));display:flex;justify-content:space-between;align-items:baseline" class="row"><span class="lbl">Loads</span><span class="bal hlr" style="font-size:calc(16*var(--u))">$25.00</span></span>
+                <span style="left:calc(14*var(--u));bottom:calc(14*var(--u));font-size:calc(9*var(--u));color:#6B6B70;letter-spacing:.06em">•••• 0001</span>
+              </div>
+              <div class="cd r"><span>TATTOO</span></div>
+            </div>
+            <div class="cap" style="top:calc(392*var(--u))"><div class="dots"><i></i><i></i><i class="on"></i><i></i><i></i></div></div>
+            <span class="pill hlr" style="top:calc(92*var(--u));right:calc(14*var(--u));font-size:calc(11*var(--u))">Edit</span>
+            <div class="tb"><span class="ib"><svg><use href="#i-plus"/></svg></span><span class="ib"><svg><use href="#i-copy"/></svg></span><span class="ib"><span class="o"></span></span><span class="act">ACTIVATE CARD</span></div>
+          </div>
+        </div>
+        <h3>3. Details face first</h3>
+        <p>The front card shows the details face from your prototype, so name, status and amount are on the card and the caption goes away. Edit shrinks to a small pill.</p>
+      </article>
+
+      <article class="ex">
+        <div class="phone sd4" role="img" aria-label="Variant 4: a stacked wallet. The tops of the Piercing, Tattoo, Gift and Member cards stack at the top; the UPLIFT card is open below with its balance and status.">
+          <div class="scr">
+            <div class="sb"><span>1:27</span><svg><use href="#i-sb"/></svg></div>
+            <div class="x"><svg><use href="#i-x"/></svg></div>
+            <div class="tp"><svg><use href="#i-chat"/></svg><svg><use href="#i-more"/></svg></div>
+            <span style="top:calc(98*var(--u));left:calc(26*var(--u));font-weight:600;font-size:calc(20*var(--u))">Cards</span>
+            <span class="hlr" style="top:calc(102*var(--u));right:calc(26*var(--u));font-weight:600;font-size:calc(13*var(--u))">Edit</span>
+            <div class="stk" style="top:calc(140*var(--u))"><span>PIERCING</span><span>$0.00</span></div>
+            <div class="stk" style="top:calc(172*var(--u))"><span>TATTOO</span><span>$0.00</span></div>
+            <div class="stk" style="top:calc(204*var(--u));background:linear-gradient(170deg,#4B2434,#1E0E15)"><span>GIFT</span><span>$0.00</span></div>
+            <div class="stk" style="top:calc(236*var(--u));background:linear-gradient(170deg,#2A3640,#10161B)"><span>MEMBER</span><span>$0.00</span></div>
+            <div class="big" style="top:calc(268*var(--u))">
+              <svg class="wm" style="top:calc(26*var(--u));width:calc(96*var(--u));height:calc(52*var(--u))"><use href="#mk"/></svg>
+              <span class="chip" style="top:calc(12*var(--u));right:calc(12*var(--u));color:#6B6B70">Not active</span>
+              <span class="lbl" style="left:calc(16*var(--u));bottom:calc(58*var(--u))">Balance</span>
+              <span class="bal hlr" style="left:calc(16*var(--u));bottom:calc(32*var(--u))">$0.00</span>
+              <span class="hlr" style="left:calc(16*var(--u));bottom:calc(14*var(--u));font-size:calc(10*var(--u));color:#111">Activating adds $25.00</span>
+            </div>
+            <div class="tb"><span class="ib"><svg><use href="#i-plus"/></svg></span><span class="ib"><svg><use href="#i-copy"/></svg></span><span class="ib"><span class="o"></span></span><span class="act">ACTIVATE CARD</span></div>
+          </div>
+        </div>
+        <h3>4. Stacked wallet</h3>
+        <p>Swaps the carousel for a stack, so every card's balance is visible at once and the open card carries its status. Best if people hold several cards.</p>
+      </article>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="band"><div class="wrap">Made from your screenshot and your UPLIFT Card Deck prototype. Yellow marks show what changed against your notes. Mockup copy is sample text.</div></footer>
+
+<script>
+{
+const FINS=[['white','linear-gradient(165deg,#fff,#EDEDEB)','#111'],['black','linear-gradient(170deg,#1C1C1C,#0B0B0B)','#F6F4F1'],['copper','radial-gradient(85% 65% at 22% 16%,#E9B99F,rgba(233,185,159,0) 62%),linear-gradient(165deg,#5B2B1D,#25110B)','#FFF8F3'],['rose','radial-gradient(80% 60% at 72% 18%,#F2C8CB,rgba(242,200,203,0) 62%),linear-gradient(170deg,#4B2434,#1E0E15)','#fff'],['slate','radial-gradient(80% 60% at 24% 14%,#CAD4DD,rgba(202,212,221,0) 62%),linear-gradient(170deg,#2A3640,#10161B)','#fff']];
+const AMTS=[25,50,100];
+const $=id=>document.getElementById(id);
+const money=n=>'$'+n.toFixed(2);
+$('fins').innerHTML=FINS.map((f,i)=>'<label><input type="radio" name="fin" value="'+i+'"'+(i===3?' checked':'')+'><span class="fin" style="background:'+f[1]+'"></span><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">'+f[0]+'</span></label>').join('');
+$('amts').innerHTML=AMTS.map(a=>'<label><input type="radio" name="amt" value="'+a+'"'+(a===50?' checked':'')+'><span class="amt">$'+a+'</span></label>').join('');
+const f=$('gf');
+const sync=()=>{
+  const fin=FINS[+f.elements.fin.value||0],amt=+f.elements.amt.value||50;
+  const gc=$('gc');gc.style.background=fin[1];gc.style.color=fin[2];
+  $('gc-n').textContent=($('g-name').value.trim()||'GIFT').toUpperCase();
+  $('gc-v').textContent=money(amt);
+  $('gc-m').textContent=$('g-msg').value.trim();
+  $('g-btn').textContent='CONTINUE WITH $'+amt;
+};
+f.addEventListener('input',sync);
+f.addEventListener('submit',e=>{
+  e.preventDefault();
+  const to=$('g-to').value.trim(),out=$('g-out');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)){out.innerHTML='<div class="err">Add their email so the card has somewhere to go.</div>';$('g-to').focus();return;}
+  out.innerHTML='<div class="done">This is a mock-up, so nothing was charged or sent. On the real page this step would go to checkout.</div>';
+});
+sync();
+}
+</script>
+
+</body></html>

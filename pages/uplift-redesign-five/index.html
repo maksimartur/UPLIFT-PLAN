@@ -1,0 +1,201 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uplift Redesign Five</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400;600;700&family=Playfair+Display:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f6f5;--white:#ffffff;--ink:#111111;--grey:#6f6f6f;--soft:#e6e6e4;--line:#dcdcda;--font:"Le Havre","Josefin Sans",Futura,"Century Gothic",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 var(--font);letter-spacing:.02em;overflow-x:hidden}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+.concept{background:var(--ink);color:#bdbdbd;font-size:11px;letter-spacing:.18em;text-transform:uppercase;text-align:center;padding:8px 16px}
+.word{font:800 30px "Playfair Display",Didot,serif;letter-spacing:.02em;position:relative;display:inline-block}
+.word::before{content:"";position:absolute;left:50%;top:-40%;width:1.5px;height:180%;background:currentColor;transform:rotate(26deg)}
+.pill{display:inline-flex;align-items:center;gap:10px;background:var(--ink);color:#fff;border-radius:999px;padding:12px 24px;font-weight:600;font-size:13px;letter-spacing:.18em;text-transform:uppercase;box-shadow:0 14px 30px -12px rgba(0,0,0,.45);transition:transform .3s}
+.pill:hover{transform:translateY(-2px)}
+.pill.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink);box-shadow:none}
+@keyframes up{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@keyframes deal{from{opacity:0}}
+@keyframes float{0%,100%{translate:0 0}50%{translate:var(--dx,0) -18px}}
+@keyframes focus{0%,100%{scale:.84;opacity:.7}50%{scale:1;opacity:1}}
+.r{animation:up 1s cubic-bezier(.2,.7,.2,1) both}
+.d1{animation-delay:.12s}.d2{animation-delay:.24s}.d3{animation-delay:.4s}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="concept">Redesign concept five · photos from uplifttattoo.com · tap a card to open it</div>
+
+<main style="min-height:calc(100vh - 34px);display:flex;flex-direction:column;align-items:center;padding:44px 16px 40px;text-align:center">
+  <span class="word r" style="font-size:34px;margin-top:10px">UPLIFT</span>
+  <p class="r d1" style="font-size:12px;letter-spacing:.32em;text-transform:uppercase;color:var(--grey);margin:28px 0 0">Fine line tattoo &amp; piercing · SoHo, NYC</p>
+  <h1 class="r d1" style="font-weight:700;font-size:clamp(30px,4.4vw,56px);line-height:1.05;text-transform:uppercase;margin:14px 0 0;max-width:15em">Fine line tattoos that <b style="font-weight:700">age beautifully</b></h1>
+
+<style>
+.deck{position:relative;width:100%;max-width:1240px;height:clamp(440px,48vw,580px);margin:40px auto 24px}
+.c{position:absolute;top:50%;left:50%;width:clamp(160px,18.5vw,248px);aspect-ratio:5/7;margin:0;border-radius:22px;padding:26px 22px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;overflow:hidden;cursor:pointer;
+  transform:translate(-50%,-50%) translateX(var(--x)) translateY(var(--y)) rotate(var(--rot)) scale(var(--s));z-index:var(--z);
+  background:linear-gradient(160deg,#ffffff 0%,#fbfbfa 55%,#f1f1ef 100%);color:#111;border:1px solid #e4e4e1;
+  box-shadow:0 40px 60px -34px rgba(0,0,0,.20),0 14px 26px -18px rgba(0,0,0,.10);
+  transition:transform .6s cubic-bezier(.2,.7,.2,1),box-shadow .6s;
+  animation:deal 1s cubic-bezier(.2,.7,.2,1) both var(--dl),float var(--fd,6.5s) ease-in-out infinite var(--fo,0s)}
+.c:hover,.c:focus-visible{transform:translate(-50%,-50%) translateX(var(--x)) translateY(calc(var(--y) - 22px)) rotate(calc(var(--rot) * .3)) scale(calc(var(--s) + .05));z-index:9;box-shadow:0 56px 80px -36px rgba(0,0,0,.24),0 18px 30px -20px rgba(0,0,0,.12)}
+/* rim accent: a fine inner line, plus a graphite edge on the top and left */
+.c::before{content:"";position:absolute;inset:9px;border-radius:15px;border:1px solid rgba(17,17,17,.13);pointer-events:none}
+.c .rim{position:absolute;inset:0;border-radius:22px;pointer-events:none;box-shadow:inset 1.5px 1.5px 0 rgba(17,17,17,.55),inset -1px -1px 0 rgba(255,255,255,.9)}
+.c::after{content:"";position:absolute;inset:0;background:linear-gradient(118deg,transparent 35%,rgba(255,255,255,.7) 50%,transparent 64%);transform:translateX(-60%);transition:transform .9s;pointer-events:none}
+.c:hover::after{transform:translateX(60%)}
+.c.white .rim{box-shadow:inset 2px 2px 0 rgba(17,17,17,.75),inset -1px -1px 0 rgba(255,255,255,.9)}
+.c .t{font-weight:700;font-size:clamp(12px,1.3vw,16px);letter-spacing:.3em;text-transform:uppercase}
+.c .mid{align-self:center;font-size:clamp(28px,3.6vw,48px)}
+.c .mid::before{top:-45%;height:190%}
+.c .sm{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#777}
+.c .p{display:block;font-size:clamp(18px,1.9vw,26px);font-weight:700;letter-spacing:.02em}
+.c .open{display:inline-block;margin-top:10px;border:1px solid #111;border-radius:999px;padding:4px 12px;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+@media (max-width:760px){
+  /* phone: one big card in the middle, the next ones peeking at the edges, swipe sideways */
+  .deck{height:auto;display:flex;gap:22px;overflow-x:auto;scroll-snap-type:x mandatory;width:100vw;max-width:none;margin:30px -16px 6px;padding:44px 18vw 60px;scrollbar-width:none}
+  .deck::-webkit-scrollbar{display:none}
+  .c{position:relative;top:auto;left:auto;flex:none;width:66vw;max-width:300px;scroll-snap-align:center;transform:rotate(var(--mrot)) !important;animation:float var(--fd,6.5s) ease-in-out infinite var(--fo,0s)}
+  @supports (animation-timeline: view(inline)){.c{animation:focus linear both,float var(--fd,6.5s) ease-in-out infinite var(--fo,0s);animation-timeline:view(inline),auto}}
+  .c .mid{font-size:44px}
+  .c .t{font-size:15px}
+  .c .p{font-size:24px}
+}
+</style>
+  <nav class="deck" aria-label="Explore Uplift">
+    <a class="c" href="#piercing" style="--x:-205%;--y:40px;--rot:-15deg;--mrot:-6deg;--s:.84;--z:1;--dl:.55s;--fd:7.2s;--fo:-1.1s;--dx:-6px"><span class="rim"></span><span class="t">Piercing</span><span class="word mid" style="opacity:.1">U</span><span><span class="sm">Gold &amp; titanium</span><span class="p">From $50</span><span class="open">Open</span></span></a>
+    <a class="c" href="#flash" style="--x:-104%;--y:-14px;--rot:-7deg;--mrot:4deg;--s:.92;--z:2;--dl:.4s;--fd:6.1s;--fo:-3.4s;--dx:4px"><span class="rim"></span><span class="t">Flash</span><span class="word mid" style="opacity:.1">U</span><span><span class="sm">Same day</span><span class="p">From $199</span><span class="open">Open</span></span></a>
+    <a class="c white" href="#visit" style="--x:0%;--y:8px;--rot:-3deg;--mrot:-3deg;--s:1.04;--z:5;--dl:.25s;--fd:6.6s;--fo:-.4s;--dx:0px"><span class="rim"></span><span class="sm">Book · gift cards</span><span class="word mid">UPLIFT</span><span><span class="sm">SoHo · open daily</span><span class="p">11 AM – 7 PM</span><span class="open">Open</span></span></a>
+    <a class="c" href="#tattoo" style="--x:106%;--y:-20px;--rot:8deg;--mrot:5deg;--s:.92;--z:2;--dl:.4s;--fd:5.8s;--fo:-2.2s;--dx:-4px"><span class="rim"></span><span class="t">Tattoo</span><span class="word mid" style="opacity:.1">U</span><span><span class="sm">Fine line · custom</span><span class="p">From $299</span><span class="open">Open</span></span></a>
+    <a class="c" href="#matching" style="--x:207%;--y:34px;--rot:14deg;--mrot:-5deg;--s:.84;--z:1;--dl:.55s;--fd:7.6s;--fo:-4.7s;--dx:6px"><span class="rim"></span><span class="t">Matching</span><span class="word mid" style="opacity:.1">U</span><span><span class="sm">Groups 2–10</span><span class="p">Book together</span><span class="open">Open</span></span></a>
+  </nav>
+
+  <div class="r d3" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:8px"><a class="pill" href="#visit">Book a tattoo</a><a class="pill ghost" href="#artists">Meet the artists</a></div>
+  <p class="r d3" style="font-size:13px;color:var(--grey);margin:22px 0 0">4.8 ★ on Google · 1,500+ reviews · Walk-ins daily</p>
+</main>
+
+<style>
+/* card detail sheets: open when a card is tapped, close with ✕ */
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(17,17,17,.38);backdrop-filter:blur(6px);opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
+.sheet:target{opacity:1;visibility:visible}
+.panel{position:absolute;left:50%;bottom:0;width:min(1200px,100%);max-height:94vh;overflow-y:auto;background:var(--white);border-radius:28px 28px 0 0;padding:28px clamp(16px,4vw,56px) 48px;transform:translate(-50%,100%);transition:transform .6s cubic-bezier(.2,.75,.2,1)}
+.sheet:target .panel{transform:translate(-50%,0)}
+.close{position:sticky;top:0;float:right;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--white);display:grid;place-items:center;font-size:22px;line-height:1}
+.kicker{font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:var(--grey);margin:6px 0 10px}
+.panel h2{font-weight:700;font-size:clamp(34px,4.6vw,64px);line-height:1;text-transform:uppercase;margin:0 0 16px}
+.panel h2 b{font-weight:700}
+.panel .lead{color:var(--grey);max-width:36em;margin:0 0 24px}
+/* full-size photos: whole image, never cropped */
+.photos{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:28px 0;padding-bottom:6px}
+.photos img{flex:none;height:min(78vh,860px);width:auto;max-width:none;border-radius:14px;scroll-snap-align:start}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:0 0 28px}
+.facts div{background:var(--white);padding:20px 22px}
+.facts b{display:block;font-size:26px;font-weight:700}
+.row b{font-weight:700}
+.facts span{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--grey)}
+.row{display:flex;justify-content:space-between;gap:16px;padding:15px 0;border-bottom:1px solid var(--line)}
+.row span{color:var(--grey)}
+.team{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:28px 0}
+.team figure{margin:0}
+.team img{width:100%;height:auto;border-radius:14px;filter:grayscale(1);transition:filter .6s}
+.team figure:hover img{filter:none}
+.team figcaption{display:flex;justify-content:space-between;padding:10px 4px;font-size:12px;letter-spacing:.24em;text-transform:uppercase}
+.team figcaption span{color:var(--grey)}
+@media (max-width:760px){.team{grid-template-columns:1fr 1fr}.photos img{height:70vh}}
+</style>
+
+<section id="tattoo" class="sheet" aria-label="Tattoo">
+  <div class="panel">
+    <a class="close" href="#" aria-label="Close">✕</a>
+    <p class="kicker">Tattoo · fine line &amp; custom</p>
+    <h2>Lines that <b>stay crisp</b></h2>
+    <p class="lead">Single-needle detail, soft shading and clean negative space, sized so it heals clean and looks sharp for years. Bring a reference, a half-formed idea or nothing at all; your artist designs it with you.</p>
+    <div class="facts"><div><b>$299+</b><span>Custom fine line</span></div><div><b>$399+</b><span>Lettering</span></div><div><b>$499+</b><span>Fingers, ribs, neck</span></div><div><b>$50</b><span>Consult, credited</span></div></div>
+    <div class="photos"><img src="img/peony.jpg" alt="Peony, figure and butterflies fine line tattoo"><img src="img/statue.jpg" alt="Fine line statue and ivy tattoo"><img src="img/skyline.jpg" alt="Fine line skyline with flowers"></div>
+    <a class="pill" href="#visit">Start a custom request</a>
+  </div>
+</section>
+
+<section id="flash" class="sheet" aria-label="Flash">
+  <div class="panel">
+    <a class="close" href="#" aria-label="Close">✕</a>
+    <p class="kicker">Flash · same day</p>
+    <h2>Pick it today, <b>wear it today</b></h2>
+    <p class="lead">A rotating collection drawn by our artists, New York icons included. Book a slot online or walk in; last walk-in starts at 6:30 PM.</p>
+    <div class="facts"><div><b>$199+</b><span>Flash</span></div><div><b>$100</b><span>Deposit</span></div><div><b>Daily</b><span>Walk-ins</span></div></div>
+    <div class="photos"><img src="img/bridge.jpg" alt="Matching Brooklyn Bridge flash tattoos"><img src="img/skyline.jpg" alt="Skyline and florals flash"></div>
+    <a class="pill" href="#visit">Book flash</a>
+  </div>
+</section>
+
+<section id="matching" class="sheet" aria-label="Matching">
+  <div class="panel">
+    <a class="close" href="#" aria-label="Close">✕</a>
+    <p class="kicker">Matching · groups of 2 to 10</p>
+    <h2>For two of you, <b>or ten</b></h2>
+    <p class="lead">Best friends, siblings, bachelorettes, the whole team. We plan the designs ahead, line up artists side by side and keep the day moving.</p>
+    <div class="facts"><div><b>2–10</b><span>People</span></div><div><b>$225</b><span>Deposit per 5</span></div></div>
+    <div class="photos"><img src="img/crown.jpg" alt="Four friends with matching crown tattoos"><img src="img/bridge.jpg" alt="Matching Brooklyn Bridge tattoos"></div>
+    <a class="pill" href="#visit">Book a group</a>
+  </div>
+</section>
+
+<section id="piercing" class="sheet" aria-label="Piercing">
+  <div class="panel">
+    <a class="close" href="#" aria-label="Close">✕</a>
+    <p class="kicker">Piercing · ear, face &amp; body</p>
+    <h2>The same precision, <b>in metal</b></h2>
+    <p class="lead">Implant-grade titanium and 14k solid gold, placed around your anatomy, not a chart. Check-ups are free. Minors welcome with a parent present.</p>
+    <div class="facts"><div><b>$50+</b><span>Service</span></div><div><b>$50+</b><span>Titanium</span></div><div><b>$99+</b><span>14k gold</span></div><div><b>Free</b><span>Check-ups</span></div></div>
+    <div class="photos"><img src="img/paige.jpg" alt="Paige, resident piercer"></div>
+    <a class="pill" href="#visit">Book a piercing</a>
+  </div>
+</section>
+
+<section id="artists" class="sheet" aria-label="Artists">
+  <div class="panel">
+    <a class="close" href="#" aria-label="Close">✕</a>
+    <p class="kicker">The team</p>
+    <h2>Meet the <b>artists</b></h2>
+    <p class="lead">Fourteen tattoo artists and a dedicated piercer, each with a hand of their own. Book the one whose lines you love, or any artist for the soonest slot.</p>
+    <div class="team">
+      <figure><img src="img/helly.jpg" alt="Portrait of Helly"><figcaption>Helly<span>Tattoo</span></figcaption></figure>
+      <figure><img src="img/christopher.jpg" alt="Portrait of Christopher"><figcaption>Christopher<span>Tattoo</span></figcaption></figure>
+      <figure><img src="img/alina.jpg" alt="Portrait of Alina"><figcaption>Alina<span>Tattoo</span></figcaption></figure>
+      <figure><img src="img/paige.jpg" alt="Portrait of Paige"><figcaption>Paige<span>Piercing</span></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="visit" class="sheet" aria-label="Book and visit">
+  <div class="panel">
+    <a class="close" href="#" aria-label="Close">✕</a>
+    <p class="kicker">Book · gift cards · visit</p>
+    <h2>Three steps <b>to book</b></h2>
+    <div class="facts"><div><b>01 Choose</b><span>Flash, custom, group or piercing</span></div><div><b>02 Hold</b><span>$100 deposit, goes toward it</span></div><div><b>03 Show up</b><span>Photo ID, 18+ for tattoos</span></div></div>
+    <div class="row"><span>Need to move?</span><b>48 hours' notice</b></div>
+    <div class="row"><span>Returning clients</span><b>No booking fee</b></div>
+    <div class="row"><span>Touch-up</span><b>One free, within 6 months</b></div>
+    <div class="row"><span>Studio</span><b>[Studio address], SoHo</b></div>
+    <div class="row"><span>Hours</span><b>Daily, 11 AM – 7 PM</b></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:28px"><a class="pill" href="#">Book now</a><a class="pill ghost" href="#">Buy a gift card</a><a class="pill ghost" href="#">Text [phone]</a></div>
+  </div>
+</section>
+
+<footer style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:24px clamp(16px,4vw,56px);border-top:1px solid var(--line);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--grey)">
+  <span>Licensed artists · NYS &amp; NYC DOH standards</span><span>Concept five · Dec 2026</span>
+</footer>
+<script>
+(function(){try{var d=document.querySelector('.deck'),w=document.querySelector('.c.white');
+if(d&&w&&getComputedStyle(d).display==='flex'){d.scrollLeft=w.offsetLeft-(d.clientWidth-w.clientWidth)/2;}}catch(e){}})();
+</script>
+</body>
+</html>
+
+</body></html>

@@ -1,0 +1,351 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "App2-Acid.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "app",
+      "title": "2 · Acid",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "App2-Midnight.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "r1",
+      "title": "Round 1 · Midnight",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "App3-Flash.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "app",
+      "title": "3 · Flash",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "App3-Gallery.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "r1",
+      "title": "Round 1 · Gallery",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "App4-Chrome.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "app",
+      "title": "4 · Chrome",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "App4-Signal.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "r1",
+      "title": "Round 1 · Signal",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "App5-Concierge.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "r1",
+      "title": "Round 1 · Concierge",
+      "w": 390,
+      "x": 1880,
+      "y": 0
+    },
+    "App5-Kinetic.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "app",
+      "title": "5 · Kinetic",
+      "w": 390,
+      "x": 1880,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "app",
+      "title": "1 · Neon",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "R1-Day.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "r1",
+      "title": "Round 1 · Day",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Site1-Day.dc.html": {
+      "expand": "fill",
+      "h": 4560,
+      "is_interactive": true,
+      "page": "r1",
+      "title": "Round 1 · Day",
+      "w": 1440,
+      "x": 0,
+      "y": 1200
+    },
+    "Site1-Neon.dc.html": {
+      "expand": "fill",
+      "h": 4900,
+      "is_interactive": true,
+      "page": "site",
+      "title": "1 · Neon",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Site2-Acid.dc.html": {
+      "expand": "fill",
+      "h": 5100,
+      "is_interactive": true,
+      "page": "site",
+      "title": "2 · Acid",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Site2-Midnight.dc.html": {
+      "expand": "fill",
+      "h": 4900,
+      "is_interactive": true,
+      "page": "r1",
+      "title": "Round 1 · Midnight",
+      "w": 1440,
+      "x": 1520,
+      "y": 1200
+    },
+    "Site3-Flash.dc.html": {
+      "expand": "fill",
+      "h": 5000,
+      "is_interactive": true,
+      "page": "site",
+      "title": "3 · Flash",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "Site3-Gallery.dc.html": {
+      "expand": "fill",
+      "h": 4300,
+      "is_interactive": true,
+      "page": "r1",
+      "title": "Round 1 · Gallery",
+      "w": 1440,
+      "x": 3040,
+      "y": 1200
+    },
+    "Site4-Chrome.dc.html": {
+      "expand": "fill",
+      "h": 5200,
+      "is_interactive": true,
+      "page": "site",
+      "title": "4 · Chrome",
+      "w": 1440,
+      "x": 4560,
+      "y": 0
+    },
+    "Site4-Signal.dc.html": {
+      "expand": "fill",
+      "h": 4600,
+      "is_interactive": true,
+      "page": "r1",
+      "title": "Round 1 · Signal",
+      "w": 1440,
+      "x": 4560,
+      "y": 1200
+    },
+    "Site5-Concierge.dc.html": {
+      "expand": "fill",
+      "h": 4700,
+      "is_interactive": true,
+      "page": "r1",
+      "title": "Round 1 · Concierge",
+      "w": 1440,
+      "x": 6080,
+      "y": 1200
+    },
+    "Site5-Kinetic.dc.html": {
+      "expand": "fill",
+      "h": 5000,
+      "is_interactive": true,
+      "page": "site",
+      "title": "5 · Kinetic",
+      "w": 1440,
+      "x": 6080,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-28T23:40:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "page": "app",
+    "view": "canvas"
+  },
+  "notes": {
+    "a0": {
+      "fill": "pink",
+      "page": "app",
+      "text": "Black, hot pink and cyan glow. Home is today as a lit-up timeline.",
+      "w": 390,
+      "x": 0,
+      "y": 924
+    },
+    "a1": {
+      "fill": "pink",
+      "page": "app",
+      "text": "Lilac, lime and orange. One big task card at a time, dealt from a deck.",
+      "w": 390,
+      "x": 470,
+      "y": 924
+    },
+    "a2": {
+      "fill": "pink",
+      "page": "app",
+      "text": "A tattoo flash wall. Every client is a taped-up card you flip open.",
+      "w": 390,
+      "x": 940,
+      "y": 924
+    },
+    "a3": {
+      "fill": "pink",
+      "page": "app",
+      "text": "Black and liquid metal. Money is the hero, every tile opens in place.",
+      "w": 390,
+      "x": 1410,
+      "y": 924
+    },
+    "a4": {
+      "fill": "pink",
+      "page": "app",
+      "text": "Ultramarine and giant type. The concierge talks in headlines.",
+      "w": 390,
+      "x": 1880,
+      "y": 924
+    },
+    "s0": {
+      "fill": "pink",
+      "page": "site",
+      "text": "A neon sign that flickers on. Glowing flash, ticker, booking in one tap.",
+      "w": 600,
+      "x": 0,
+      "y": -170
+    },
+    "s1": {
+      "fill": "pink",
+      "page": "site",
+      "text": "Sticker-pop color blocks and a fanned deck of flash.",
+      "w": 600,
+      "x": 1520,
+      "y": -170
+    },
+    "s2": {
+      "fill": "pink",
+      "page": "site",
+      "text": "Walk-in parlor: a full flash wall with prices, stamps and tape.",
+      "w": 600,
+      "x": 3040,
+      "y": -170
+    },
+    "s3": {
+      "fill": "pink",
+      "page": "site",
+      "text": "Liquid chrome type and a spinning 14k gold hoop.",
+      "w": 600,
+      "x": 4560,
+      "y": -170
+    },
+    "s4": {
+      "fill": "pink",
+      "page": "site",
+      "text": "Type that moves. Tap what you want and it writes your text.",
+      "w": 600,
+      "x": 6080,
+      "y": -170
+    },
+    "tapp": {
+      "kind": "title1",
+      "maxW": 2270,
+      "page": "app",
+      "text": "UPLIFT Admin: 5 bold directions",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tr1": {
+      "kind": "title1",
+      "maxW": 7520,
+      "page": "r1",
+      "text": "Round 1: the quiet versions, kept for reference",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tsite": {
+      "kind": "title1",
+      "maxW": 7520,
+      "page": "site",
+      "text": "Landing page: the same 5 bold directions",
+      "w": 240,
+      "x": 0,
+      "y": -460
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "App2-Acid.dc.html",
+    "App3-Flash.dc.html",
+    "App4-Chrome.dc.html",
+    "App5-Kinetic.dc.html",
+    "Site1-Neon.dc.html",
+    "Site2-Acid.dc.html",
+    "Site3-Flash.dc.html",
+    "Site4-Chrome.dc.html",
+    "Site5-Kinetic.dc.html",
+    "R1-Day.dc.html",
+    "App2-Midnight.dc.html",
+    "App3-Gallery.dc.html",
+    "App4-Signal.dc.html",
+    "App5-Concierge.dc.html",
+    "Site1-Day.dc.html",
+    "Site2-Midnight.dc.html",
+    "Site3-Gallery.dc.html",
+    "Site4-Signal.dc.html",
+    "Site5-Concierge.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "app",
+      "name": "Admin app"
+    },
+    {
+      "id": "site",
+      "name": "Landing page"
+    },
+    {
+      "id": "r1",
+      "name": "Round 1"
+    }
+  ],
+  "title": "UPLIFT Redesign: 5 Versions"
+}

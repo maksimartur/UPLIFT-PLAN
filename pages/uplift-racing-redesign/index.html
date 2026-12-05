@@ -1,0 +1,310 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Uplift Racing Redesign</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion, quiet but alive: a race night in SoHo
+   IDEA the race director's timing screen: a track map with a timing tower beside it
+   PICTURE the circuit drawn large with three cars lapping live and the tower updating
+   COLOUR UPLIFT OS 10 dark: page #08090A, surface #0C0E0E, ink #F2F4F3, coral #FF6F59 for the leader and actions
+   TYPE Inter 400 titles, Inter 300 body, tabular figures for timing
+   LAYOUT title row over a full-width track panel with the tower docked right; phone puts the tower under the map */
+:root{color-scheme:dark;--bg:#08090A;--surface:#0C0E0E;--s2:#141717;--ink:#F2F4F3;--muted:#9aa19f;--line:#1f2424;--coral:#FF6F59;--r:22px}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:rgba(8,9,10,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:11}
+.bar{display:flex;align-items:center;gap:16px;height:64px}
+.mark{font-weight:400;letter-spacing:.14em;font-size:15px;text-decoration:none}
+.mark small{letter-spacing:0;color:var(--muted);font-weight:300;margin-left:8px;font-size:14px}
+nav.links{display:flex;gap:4px;margin-left:auto}
+nav.links a{text-decoration:none;font-size:15px;padding:10px 14px;border-radius:999px;transition:background .25s}
+nav.links a:hover{background:var(--s2)}
+.live{display:inline-flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--coral);flex:none;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 22px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:400 15px Inter,sans-serif;text-decoration:none;cursor:pointer;transition:background .25s,border-color .25s,transform .25s;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn:active{transform:scale(.98)}
+.btn.go{background:var(--coral);border-color:var(--coral);color:#141616}
+.btn.go:hover{background:#ff8571;border-color:#ff8571}
+:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+h1{font-weight:400;font-size:clamp(40px,5.6vw,68px);line-height:1.04;letter-spacing:-.025em;margin:0}
+h2{font-weight:400;font-size:clamp(30px,3.6vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px}
+h3{font-weight:400;font-size:21px;letter-spacing:-.01em;margin:0 0 6px}
+.muted{color:var(--muted)}
+.hero{padding-block:clamp(28px,5vw,60px) 24px}
+.head{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;align-items:end;margin-bottom:24px}
+.lede{font-size:18px;color:var(--muted);max-width:30em;margin:14px 0 0}
+.new{display:inline-flex;gap:10px;align-items:center;font-size:14px;background:var(--surface);border-radius:999px;padding:6px 14px 6px 6px;margin-bottom:18px}
+.new b{font-weight:400;background:var(--coral);color:#141616;border-radius:999px;padding:2px 10px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.track{background:var(--surface);border-radius:var(--r);display:grid;grid-template-columns:minmax(0,1fr) 300px;overflow:hidden}
+.map{position:relative;min-height:clamp(260px,34vw,440px)}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.map .tag{position:absolute;left:20px;top:18px;font-size:14px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.tower{border-left:1px solid var(--line);padding:20px;display:flex;flex-direction:column;gap:4px}
+.tower h3{font-size:16px;display:flex;justify-content:space-between}
+.row{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.row .p{color:var(--muted)}
+.row .n{display:flex;align-items:center;gap:10px}
+.row .sw{width:10px;height:10px;border-radius:50%;flex:none}
+.row .l{color:var(--muted);font-size:14px}
+.row.lead .p{color:var(--coral)}
+.tower .foot{margin-top:auto;padding-top:14px;font-size:14px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+section.band{padding-block:clamp(36px,5vw,72px)}
+.sec-head{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:24px;flex-wrap:wrap}
+.sec-head p{margin:0;color:var(--muted);max-width:30em}
+.card{background:var(--surface);border-radius:var(--r);padding:24px;display:flex;flex-direction:column;gap:6px}
+.card p{margin:0 0 14px;color:var(--muted)}
+.card .acts{margin-top:auto}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.stat b{display:block;font-weight:300;font-size:clamp(56px,8vw,104px);line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.stat b.c{color:var(--coral)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.reel{height:64px;border-radius:16px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:20px;margin:6px 0 16px;overflow:hidden;text-align:center;padding:0 12px}
+.news{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.news .card{min-height:180px}
+.board{display:grid;gap:6px;margin:4px 0 14px;font-variant-numeric:tabular-nums;font-size:15px}
+.board div{display:flex;justify-content:space-between;gap:12px;background:var(--bg);border-radius:12px;padding:8px 12px}
+.board div:first-child span:first-child{color:var(--coral)}
+.license{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.lcard{aspect-ratio:1.586;max-width:460px;width:100%;margin:auto;border-radius:22px;background:var(--s2);border:1px solid var(--line);padding:24px;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
+.lcard .t{display:flex;justify-content:space-between;font-size:14px;color:var(--muted)}
+.lcard .num{font-size:clamp(64px,9vw,96px);line-height:1;color:var(--coral);letter-spacing:-.04em;align-self:center;font-variant-numeric:tabular-nums}
+.lcard .who{display:flex;justify-content:space-between;align-items:end;gap:12px}
+.lcard .who b{font-weight:400;font-size:22px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+form{display:grid;gap:14px}
+.f2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+label{display:grid;gap:6px;font-size:14px;color:var(--muted)}
+input,select,textarea{font:300 16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:14px;min-height:48px;padding:10px 14px;width:100%;transition:border-color .25s}
+textarea{min-height:96px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:none}
+.tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.tier .price{font-size:48px;letter-spacing:-.03em;font-weight:300;line-height:1.1}
+.tier .price span{font-size:16px;color:var(--muted);margin-left:4px}
+.tier ul{list-style:none;padding:0;margin:12px 0 20px;display:grid;gap:8px}
+.tier li{display:flex;gap:10px}
+.tier li::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted);margin-top:.6em;flex:none}
+.tier.best{background:var(--s2);border:1px solid var(--coral)}
+.tier.best li::before{background:var(--coral)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.space b{display:block;font-weight:300;font-size:clamp(48px,6vw,80px);letter-spacing:-.04em;line-height:1}
+.list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 18px}
+.list span{background:var(--bg);border-radius:14px;padding:12px 14px;font-size:15px}
+.done{font-size:15px;color:var(--ink);min-height:1.5em;margin:0}
+footer{padding-block:40px 110px;border-top:1px solid var(--line);color:var(--muted);font-size:15px}
+.fcols{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:24px}
+.fcols h4{font-weight:400;color:var(--ink);margin:0 0 10px;font-size:15px}
+.fcols a{display:block;text-decoration:none;padding:4px 0}
+.fcols a:hover{color:var(--ink)}
+.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:12;display:flex;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.toast{position:fixed;left:50%;transform:translate(-50%,8px);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:13;max-width:calc(100vw - 32px);text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:960px){.track{grid-template-columns:minmax(0,1fr)}.tower{border-left:0;border-top:1px solid var(--line)}.news,.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.fcols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){nav.links{display:none}.bar .btn{margin-left:auto}.head,.license,.two{grid-template-columns:minmax(0,1fr)}.tiers{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.news,.grid3,.stats{grid-template-columns:minmax(0,1fr)}.stats{gap:10px}.stat{flex-direction:row;align-items:baseline;gap:16px}.stat b{font-size:64px}.f2{grid-template-columns:minmax(0,1fr)}.dock .btn{padding:0 14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+
+<header class="top">
+<div class="wrap bar">
+<a class="mark" href="#top">UPLIFT<small>Racing</small></a>
+<nav class="links" aria-label="Sections">
+<a href="#garage">Garage</a><a href="#play">Play</a><a href="#members">Members</a><a href="#new">What's new</a><a href="#live" class="live"><span class="dot"></span>Live</a>
+</nav>
+<a class="btn go" href="#book">Book the track</a>
+</div>
+</header>
+
+<main id="top">
+<div class="wrap hero">
+<div class="head">
+<div>
+<span class="new"><b>New</b>The 71-car garage is open</span>
+<h1>Race your dream car.</h1>
+<p class="lede">Indoor RC racing on Broome Street in SoHo. Pick a car, race your friends, or tune in to the live race from anywhere.</p>
+</div>
+<div class="acts" style="justify-content:flex-end"><a class="btn go" href="#book">Book the track</a><a class="btn" href="#book">Race with friends</a><a class="btn" href="#live" data-mock="Opens the live broadcast">Watch live</a></div>
+</div>
+
+<div class="track" id="live">
+<div class="map">
+<span class="tag"><span class="dot"></span>Heat 4 · live track map</span>
+<svg viewBox="0 0 1000 420" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Track map with three cars lapping">
+<path id="circuit" d="M150 340C80 340 52 280 86 236L220 96C252 60 304 56 336 88L420 172C452 204 500 204 532 172L640 66C672 38 724 38 756 66L904 204C946 244 934 306 884 326C846 342 800 340 760 340Z" fill="none" stroke="#1a1e1e" stroke-width="40" stroke-linejoin="round"/>
+<path id="centre" fill="none" stroke="#2c3232" stroke-width="1.2" stroke-dasharray="2 10"/>
+<g aria-hidden="true">
+<rect x="452" y="320" width="8" height="40" fill="#F2F4F3"/><rect x="460" y="320" width="8" height="40" fill="#08090A"/>
+<rect x="452" y="320" width="8" height="10" fill="#08090A"/><rect x="460" y="320" width="8" height="10" fill="#F2F4F3"/>
+<rect x="452" y="340" width="8" height="10" fill="#08090A"/><rect x="460" y="340" width="8" height="10" fill="#F2F4F3"/>
+</g>
+<g id="cars"></g>
+</svg>
+</div>
+<aside class="tower" aria-label="Timing tower">
+<h3><span>Timing</span><span class="muted" id="clock">Lap 12</span></h3>
+<div id="rows"></div>
+<div class="foot"><span>Fastest lap</span><span id="fast">8.94s</span></div>
+</aside>
+</div>
+</div>
+
+<section class="band" id="garage">
+<div class="wrap">
+<div class="sec-head"><h2>Pick your car.</h2><p>Kyosho Mini-Z at 1:27 scale, shot in our studio from every side. 527 photos, so you can walk around any car before you race it.</p></div>
+<div class="stats">
+<div class="card stat"><b class="c">71</b><span>race cars in the garage</span></div>
+<div class="card stat"><b>48</b><span>in the open lineup, free to pick</span></div>
+<div class="card stat"><b>16</b><span>makes, from Porsche to Toyota</span></div>
+</div>
+<div class="acts" style="margin-top:18px"><a class="btn" href="#garage" data-mock="Opens the garage">Open the garage</a><a class="btn" href="#garage" data-mock="Opens the spotter guide">Spotter guide</a></div>
+</div>
+</section>
+
+<section class="band" id="play" style="padding-top:0">
+<div class="wrap">
+<div class="sec-head"><h2>Play the garage.</h2><p>Three quick games with the real cars. Free, no sign-up.</p></div>
+<div class="grid3">
+<div class="card"><h3>Spin for a car</h3><p style="margin:0">Can't decide? Spin and race the car it lands on.</p><div class="reel" id="reel" aria-live="polite">Red Porsche</div><div class="acts"><button class="btn go" id="spin" type="button">Spin</button></div></div>
+<div class="card"><h3>Head to head</h3><p>Pick your rival. Two cars nose to nose, with the real cars' year, engine and power.</p><div class="acts"><button class="btn" type="button" data-mock="Starts Head to head">Play</button></div></div>
+<div class="card"><h3>Name that car</h3><p>Ten photos of fronts, rears and close-ups. Pick the right car from four.</p><div class="acts"><button class="btn" type="button" data-mock="Starts Name that car">Play</button></div></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="new" style="padding-top:0">
+<div class="wrap">
+<div class="sec-head"><h2>Race. Watch. Join.</h2><p>Everything around the track, in one place.</p></div>
+<div class="news">
+<div class="card"><h3>Race app</h3><p style="margin-bottom:10px">Lap times, live. Automatic lap timer, positions and a track map.</p><div class="board"><div><span>P1 Red Porsche</span><span>12</span></div><div><span>P2 Nissan GT-R</span><span>11</span></div><div><span>P3 Celica #2</span><span>11</span></div></div><div class="acts"><a class="btn" href="#new" data-mock="Opens the race app">Open the app</a></div></div>
+<div class="card"><h3>Live broadcast</h3><p>A multi-camera stream from the track, watchable from anywhere.</p><div class="acts"><a class="btn" href="#live" data-mock="Opens the live broadcast">Tune in</a></div></div>
+<div class="card"><h3>Fan zone</h3><p>Red vs Blue. Pick the winner, cheer your car and vote Driver of the Day. Points only, free to play.</p><div class="acts"><a class="btn" href="#new" data-mock="Opens the fan zone">Pick a side</a></div></div>
+<div class="card"><h3>Spotter</h3><p>Colours, numbers and decals for every car, so you can call the race.</p><div class="acts"><a class="btn" href="#new" data-mock="Opens the spotter guide">Learn the cars</a></div></div>
+<div class="card"><h3>Club shop</h3><p>Gift laps, race extras and merch. Send a request and pay at the studio.</p><div class="acts"><a class="btn" href="#new" data-mock="Opens the club shop">Browse</a></div></div>
+<div class="card"><h3>Roadmap</h3><p>Leagues, events and what's coming next for the track.</p><div class="acts"><a class="btn" href="#new" data-mock="Opens the roadmap">See what's next</a></div></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="license" style="padding-top:0">
+<div class="wrap license">
+<div class="card" style="justify-content:center">
+<div class="lcard" aria-label="Driver licence preview">
+<div class="t"><span>UPLIFT Racing</span><span>Driver licence</span></div>
+<div class="num" id="lnum">27</div>
+<div class="who"><div style="min-width:0"><span class="muted" style="font-size:13px">Driver</span><b id="lname">Your name</b></div><div style="text-align:right;min-width:0"><span class="muted" style="font-size:13px">Car</span><b id="lcar" style="font-size:16px">Red Porsche</b></div></div>
+</div>
+</div>
+<div class="card">
+<h2>Get your licence.</h2>
+<p>Your name, your number and your car on your own UPLIFT Racing card. Free.</p>
+<form id="lform">
+<div class="f2"><label for="ln">Name<input id="ln" autocomplete="name" placeholder="Alex Rivera"></label><label for="lc">Phone or email<input id="lc" placeholder="alex@example.com"></label></div>
+<div class="f2"><label for="lno">Driver number<input id="lno" inputmode="numeric" maxlength="3" value="27"></label><label for="lcarIn">Your car<select id="lcarIn"></select></label></div>
+<div class="acts"><button class="btn go" type="submit">Sign up for your licence</button></div>
+<p class="done" id="ldone" aria-live="polite"></p>
+</form>
+</div>
+</div>
+</section>
+
+<section class="band" id="members" style="padding-top:0">
+<div class="wrap">
+<div class="sec-head"><h2>Join the club.</h2><p>Every booking gets the open lineup. Members save up to 25% on track time and unlock the race-spec garage. Pay at the studio.</p></div>
+<div class="tiers">
+<div class="card tier"><h3>Solo</h3><div class="price">$100<span>a year</span></div><ul><li>10% off track time</li><li>1 driver</li><li>Members' garage unlocked</li><li>Badge on your driver card</li></ul><div class="acts"><a class="btn" href="#members" data-mock="Opens Solo membership">Join Solo</a></div></div>
+<div class="card tier"><h3>Buddies</h3><div class="price">$200<span>a year</span></div><ul><li>15% off track time</li><li>Up to 3 drivers</li><li>Members' garage for all 3</li><li>A driver card for each</li></ul><div class="acts"><a class="btn" href="#members" data-mock="Opens Buddies membership">Join Buddies</a></div></div>
+<div class="card tier best"><h3>Founders</h3><div class="price">$1,000<span>a year</span></div><ul><li>25% off track time</li><li>Every car, founders drops too</li><li>Founders badge</li><li>First look at new cars</li></ul><div class="acts"><a class="btn go" href="#members" data-mock="Opens Founders membership">Join Founders</a></div></div>
+</div>
+</div>
+</section>
+
+<section class="band" style="padding-top:0">
+<div class="wrap two">
+<div class="card space"><span class="muted">The only racetrack in SoHo</span><b>1,000 sq ft</b><p style="margin-top:14px">Bring friends, family or the whole team.</p><div class="list"><span>Birthday parties</span><span>Group events</span><span>Private track</span><span>Race broadcast</span></div><div class="acts"><a class="btn go" href="#book">Plan an event</a></div></div>
+<div class="card" id="crew"><span class="muted">Join the pit crew</span><h2 style="margin-top:6px">Mechanics wanted.</h2><p>Fix and tune the cars, set them up for every heat, and build new ones. Part time. Pay is discussed at the interview.</p><h3 style="margin-top:6px">Or become a racing driver</h3><p>Race our cars on the only track in SoHo.</p><div class="acts"><a class="btn" href="#book" data-topic="crew">Apply as mechanic</a><a class="btn" href="#book" data-topic="driver">Apply as driver</a></div></div>
+</div>
+</section>
+
+<section class="band" id="book" style="padding-top:0">
+<div class="wrap two">
+<div><h2>Book the track.</h2><p class="muted" style="max-width:26em">Tell us what you have in mind and we'll text you back. Or text the studio at (212) 555-0148.</p></div>
+<div class="card">
+<form id="bform">
+<label for="topic">What are you planning<select id="topic"><option value="track">Book the track</option><option value="friends">Race with friends</option><option value="party">A party</option><option value="group">A group event</option><option value="crew">Join the pit crew (mechanic)</option><option value="driver">Become a racing driver</option></select></label>
+<div class="f2"><label for="bn">Name<input id="bn" autocomplete="name"></label><label for="bc">Phone or email<input id="bc"></label></div>
+<div class="f2"><label for="bd">Date you have in mind<input id="bd" type="date"></label><label for="bp">How many people<input id="bp" type="number" min="1" value="4"></label></div>
+<label for="bx">Anything else<textarea id="bx"></textarea></label>
+<div class="acts"><button class="btn go" type="submit">Send</button></div>
+<p class="done" id="bdone" aria-live="polite"></p>
+</form>
+</div>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap fcols">
+<div><span class="mark" style="color:var(--ink)">UPLIFT<small>Racing</small></span><p>Race your dream car.<br>Broome Street, SoHo, New York.</p><p style="font-size:13px">Car brand marks belong to their owners. Design mockup: phone, links and forms are placeholders.</p></div>
+<div><h4>Race</h4><a href="#book">Book the track</a><a href="#garage">The garage</a><a href="#members">Members</a><a href="#license">Driver licence</a></div>
+<div><h4>Watch</h4><a href="#live">Live race</a><a href="#new">Race app</a><a href="#new">Spotter guide</a></div>
+<div><h4>UPLIFT</h4><a href="#new">Club shop</a><a href="#new">Fan zone</a><a href="#crew">Careers</a><a href="#new">Roadmap</a></div>
+</div>
+</footer>
+
+<nav class="dock" aria-label="Quick actions"><a class="btn go" href="#book">Book</a><a class="btn" href="#garage">Garage</a><a class="btn" href="#live"><span class="dot"></span>Live</a></nav>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const toast=$('#toast');let tt;
+const say=t=>{toast.textContent=t;toast.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove('on'),2400)};
+$$('[data-mock]').forEach(a=>a.addEventListener('click',()=>say(a.dataset.mock+' on the live site. Nothing happens in this mockup.')));
+
+const CARS=['Red Porsche','Nissan GT-R','Celica #2','Audi R8','Toyota Supra','Mazda RX-7','Honda NSX','Lamborghini Huracán','McLaren 720S','BMW M4','Ford GT','Subaru BRZ'];
+
+/* live track */
+const path=$('#circuit'),L=path.getTotalLength(),g=$('#cars'),rows=$('#rows');
+const racers=[{n:'Red Porsche',c:'#FF6F59',laps:12,d:.18,v:1/8.94,best:8.94},{n:'Nissan GT-R',c:'#F2F4F3',laps:11,d:.92,v:1/9.21,best:9.21},{n:'Celica #2',c:'#7d8583',laps:11,d:.80,v:1/9.40,best:9.40}];
+$('#centre').setAttribute('d',path.getAttribute('d'));
+let START=0,bestD=1e9;for(let i=0;i<500;i++){const p=path.getPointAtLength(i/500*L),dd=(p.x-460)**2+(p.y-340)**2;if(dd<bestD){bestD=dd;START=i/500}}
+racers.forEach(r=>{r.d=(START+r.d)%1});
+racers.forEach(r=>{const el=document.createElementNS('http://www.w3.org/2000/svg','circle');el.setAttribute('r','10');el.setAttribute('fill',r.c);el.setAttribute('stroke','#08090A');el.setAttribute('stroke-width','3');g.appendChild(el);r.el=el;r.last=r.best});
+const place=r=>{const p=path.getPointAtLength(((r.d)%1)*L);r.el.setAttribute('cx',p.x);r.el.setAttribute('cy',p.y)};
+const fmt=s=>s.toFixed(2)+'s';
+const paint=()=>{const order=[...racers].sort((a,b)=>(b.laps+((b.d-START+1)%1))-(a.laps+((a.d-START+1)%1)));
+rows.innerHTML=order.map((r,i)=>'<div class="row'+(i?'':' lead')+'"><span class="p">P'+(i+1)+'</span><span class="n"><span class="sw" style="background:'+r.c+'"></span>'+r.n+'</span><span class="l">'+r.laps+' laps · '+fmt(r.last)+'</span></div>').join('');
+$('#clock').textContent='Lap '+order[0].laps;$('#fast').textContent=fmt(Math.min(...racers.map(r=>r.best)))};
+racers.forEach(place);paint();
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+let prev=performance.now(),acc=0;
+const tick=now=>{const dt=Math.min((now-prev)/1000,.1);prev=now;acc+=dt;
+racers.forEach(r=>{const wob=1+Math.sin(now/700+r.laps)*.04;const before=(r.d-START+1)%1;r.d=(r.d+r.v*wob*dt)%1;const after=(r.d-START+1)%1;
+if(after<before){r.laps++;r.last=(1/r.v)*(0.98+Math.random()*.05);r.best=Math.min(r.best,r.last)}place(r)});
+if(acc>.3){acc=0;paint()}requestAnimationFrame(tick)};
+requestAnimationFrame(tick)}
+
+/* spinner */
+const reel=$('#reel');let spinning=false;
+$('#spin').addEventListener('click',()=>{if(spinning)return;spinning=true;let i=0,delay=50;const end=CARS[Math.floor(Math.random()*CARS.length)];
+const step=()=>{reel.textContent=CARS[i++%CARS.length];delay*=1.12;if(delay<420)setTimeout(step,delay);else{reel.textContent=end;spinning=false;say('Race the '+end+'? Book the track to drive it.')}};step()});
+
+/* licence */
+const sel=$('#lcarIn');sel.innerHTML=CARS.map(c=>'<option>'+c+'</option>').join('');
+const syncL=()=>{$('#lname').textContent=$('#ln').value.trim()||'Your name';$('#lnum').textContent=($('#lno').value.replace(/\D/g,'')||'00');$('#lcar').textContent=sel.value};
+['#ln','#lno'].forEach(s=>$(s).addEventListener('input',syncL));sel.addEventListener('change',syncL);syncL();
+$('#lform').addEventListener('submit',e=>{e.preventDefault();$('#ldone').textContent='This is a mockup, so nothing was sent. On the live site, '+($('#ln').value.trim()||'the driver')+' would get licence #'+$('#lnum').textContent+'.'});
+
+/* booking */
+$$('[data-topic]').forEach(a=>a.addEventListener('click',()=>{$('#topic').value=a.dataset.topic}));
+$('#bform').addEventListener('submit',e=>{e.preventDefault();$('#bdone').textContent='This is a mockup, so nothing was sent. The live form would text you back.'});
+}
+</script>
+
+</body></html>
