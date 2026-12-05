@@ -9,6 +9,7 @@ Reviewing or deploying this? Start with [HANDOFF.md](HANDOFF.md).
 | Folder | What it is | How to open |
 |---|---|---|
 | `uplift-os/` | UPLIFT OS: native SwiftUI app for iPhone, iPad, Mac (Catalyst) and Apple Watch, with home screen widgets, a Live Activity and Watch complications. Generated with XcodeGen. Not compiled yet, so expect a few fixes on the first build. `FABLE-PROMPT.md` is the prompt for a Claude Code run that builds and fixes it. | See `uplift-os/README.md`. Short version: fill in `Config/Signing.xcconfig`, `brew install xcodegen`, double-click `Open in Xcode.command`. |
+| `uplift-os-web/` | UPLIFT OS web app from the Fable run: the front desk (Today, Calendar, Inbox, Review, SYSTEM), UPLIFT AI, and the website, booking page with prepaid cards, and artist calendar on one demo studio. Under review. | Open `dist/uplift-os.html` in Chrome. `uplift-os-web/README.md` has the checks. |
 | `uplift-racing-cards/` | Animated UPLIFT Racing membership cards (Solo, Buddies, Founders) in Remotion. | `npm install`, then `npm run studio` to preview or `npm run render` for videos. `web/index.html` is a browser preview. |
 | `uplift-widget-lab/card-deck/` | UPLIFT card deck page: swipeable card stack, island, balance pill, ID scan. `index.html` is the latest; `v1.html` the first take. | Open `index.html` in a browser. |
 | `uplift-widget-lab/ui-builder/` | Simple UI builder: one phone, add heading, text, button, switch; pick switch, button and font styles; copy CSS. | Open `index.html` in a browser. |
@@ -35,6 +36,6 @@ Phone numbers in the design canvas files were replaced with placeholders.
 git clone https://github.com/maksimartur/UPLIFT-PLAN.git
 ```
 
-Node 18+ for the Remotion project; Xcode 15+ and XcodeGen for UPLIFT OS.
+Node 18+ for the Remotion project; Node 22.18+ for the UPLIFT OS web app; Xcode 15+ and XcodeGen for UPLIFT OS.
 
 All names, balances and member details in these projects are sample data.

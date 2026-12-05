@@ -1,0 +1,30 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createDemoWorld } from '../../src/sample/world.ts';
+import { createStore } from '../../src/core/store.ts';
+import { DEMO_OWNER, DEMO_STAFF, PHOTO_EVENT_ID } from '../../src/sample/data.ts';
+
+test('slice runs end to end against the sample ports', async () => {
+  const world = createDemoWorld({ scenario: 'default', aiDelayMs: 0 });
+  const store = createStore({ ports: world.ports, now: world.now, role: 'staff', viewers: { staff: DEMO_STAFF, owner: DEMO_OWNER }, mode: 'demo', proposals: world.proposals });
+  await store.init();
+  assert.equal(store.getState().visits.length, 4);
+  assert.equal(store.getState().events.length, 4);
+  assert.equal(store.getState().system, null);
+  world.deliverPhoto();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(store.getState().events[0]!.id, PHOTO_EVENT_ID);
+  await store.openItem(PHOTO_EVENT_ID);
+  await store.askForBrief();
+  const turn = store.getState().turns[0]!;
+  assert.equal(turn.status, 'answered');
+  assert.ok(turn.answer!.facts.every((f) => f.evidenceIds.length > 0));
+  assert.equal(turn.draftStatus, 'draft');
+  await store.queueDraft(turn.id);
+  const queued = store.getState().proposals[0]!;
+  assert.equal(queued.status, 'queued');
+  await store.decide(queued.id, 'approve');
+  assert.equal(store.getState().proposals[0]!.status, 'approved');
+  assert.equal(store.getState().outboundAttempts, 0);
+  console.log(JSON.stringify(turn.answer, null, 1).slice(0, 1800));
+});

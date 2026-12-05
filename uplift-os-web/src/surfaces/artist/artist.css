@@ -1,0 +1,936 @@
+/*
+ * The artist calendar: the desk's sheet for one artist's day.
+ *
+ * Composed after the desk's tokens.css and base.css, so .uos gives the font, reset and
+ * primitives (.say, .link, .btn, .mark, .state, .field, .vh, .arrive). The root is
+ * <div class="uos art"> inside the surface container .srf.
+ *
+ *   top row   UPLIFT Artist calendar | Mika  Jun | Demo data  Saturday 10:44 AM
+ *   lead      when  | the next client, in one sentence
+ *             state | service, arrivals, notes, rules        | note to the desk
+ *   the day   state | time  visit or free stretch             | DETAILS
+ *
+ * Layout answers to the size of the host box (container queries), never the window.
+ */
+
+.srf {
+  container-type: size;
+  container-name: srf;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #fff;
+  color: #000;
+}
+
+/* ---------- sizes: the desk's .shell tokens, set on .art ---------- */
+
+.art {
+  --t-display: clamp(56px, 6.1cqw, 88px);
+  --t-heading: clamp(34px, 3.05cqw, 44px);
+  --t-subhead: clamp(24px, 1.95cqw, 28px);
+  --t-notice: 20px;
+  --t-body: 17px;
+  --t-small: 14px;
+  --t-button: 15px;
+
+  --pad: clamp(32px, 4.45cqw, 64px);
+  --col-marks: clamp(150px, 13.9cqw, 200px);
+  --col-verbs: clamp(180px, 15cqw, 216px);
+  --gap-row: clamp(36px, 3.6cqw, 52px);
+  --bar: 64px;
+  --tap: 48px;
+
+  /* The time spine: room for "12:30" at the row size, plus the gutter before the sentence. */
+  --cal-gutter: 18px;
+  --cal-time: calc(var(--t-notice) * 3 + var(--cal-gutter));
+  --cal-row: 16px;
+}
+
+/*
+ * .art is itself the `uos` container, and an element cannot query its own box, so the token
+ * overrides for .art ask the surface container (`srf`), which is exactly the same size.
+ */
+
+/* A box narrower than a tablet: an iPhone held upright. One column. */
+@container srf (max-width: 699px) {
+  .art {
+    --t-display: clamp(36px, 11.2cqw, 46px);
+    --t-heading: clamp(26px, 7.6cqw, 31px);
+    --t-subhead: clamp(22px, 6.4cqw, 26px);
+    --t-notice: 17px;
+    --t-body: 16px;
+    --t-small: 14px;
+    --t-button: 15px;
+    --pad: 16px;
+    --gap-row: 30px;
+    --bar: 52px;
+    --tap: 48px;
+    --cal-gutter: 12px;
+    --cal-row: 14px;
+  }
+}
+
+/* A wide box with very little height: an iPhone on its side. */
+@container srf (min-width: 700px) and (max-height: 519px) {
+  .art {
+    --t-display: clamp(30px, 4.6cqw, 40px);
+    --t-heading: clamp(22px, 3cqw, 26px);
+    --t-subhead: clamp(20px, 2.6cqw, 22px);
+    --t-notice: 16px;
+    --t-body: 15px;
+    --t-small: 13px;
+    --t-button: 14px;
+    --pad: 24px;
+    --gap-row: 20px;
+    --bar: 48px;
+    --tap: 44px;
+    --cal-gutter: 12px;
+    --cal-row: 10px;
+  }
+}
+
+/* ---------- the frame: top row, then the sheet, which scrolls ---------- */
+
+.art {
+  display: grid;
+  /* The picker lines up with the sentences unless the name needs more room. */
+  grid-template-columns: minmax(calc(var(--pad) + var(--col-marks)), auto) minmax(0, 1fr) auto;
+  grid-template-rows: var(--bar) minmax(0, 1fr);
+  grid-template-areas:
+    'name pick right'
+    'view view view';
+}
+
+.art-bar__name {
+  grid-area: name;
+  align-self: center;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding-left: var(--pad);
+  padding-right: 20px;
+  white-space: nowrap;
+  font-size: var(--t-body);
+}
+
+.art-bar__mark {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.art-bar__place {
+  color: var(--graphite);
+  font-size: var(--t-small);
+}
+
+.art-bar__right {
+  grid-area: right;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding-right: var(--pad);
+  white-space: nowrap;
+  font-size: var(--t-small);
+}
+
+.art-bar__demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--graphite);
+}
+
+.art-bar__clock {
+  font-weight: 650;
+}
+
+/* The artist picker: text buttons, like the desk's navigation. */
+.art-pick {
+  grid-area: pick;
+  align-self: center;
+  display: flex;
+  align-items: stretch;
+  gap: clamp(18px, 2.2cqw, 30px);
+  min-width: 0;
+}
+
+.art-pick__item {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: calc(var(--t-body) + 1px);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--ink);
+  position: relative;
+}
+
+.art-pick__item[aria-pressed='true'] {
+  font-weight: 750;
+}
+
+.art-pick__item[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9px;
+  border-bottom: 3px solid var(--ink);
+}
+
+.art-pick__item:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.art-pick__item[aria-pressed='true']:hover {
+  text-decoration: none;
+}
+
+.art-pick__item:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.art-view {
+  grid-area: view;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: clamp(12px, 2.2cqh, 28px) var(--pad) 40px;
+}
+
+.art-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-row);
+  max-width: 1360px;
+}
+
+.art-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.art-quiet {
+  color: var(--graphite);
+}
+
+/* ---------- the lead statement ---------- */
+
+.art-lead {
+  display: grid;
+  grid-template-columns: var(--col-marks) minmax(0, 1fr) var(--col-verbs);
+  grid-template-areas:
+    'when say  say'
+    'body body note';
+  row-gap: 20px;
+  align-items: start;
+}
+
+.art-lead__when {
+  grid-area: when;
+  align-self: end;
+  padding-right: 20px;
+  padding-bottom: 1.1em;
+  font-size: var(--t-body);
+  line-height: 1.3;
+}
+
+.art-lead__say {
+  grid-area: say;
+  min-width: 0;
+  max-width: 16em;
+}
+
+/* Labels in the marks column, what they name in the sentence column. */
+.art-lead__body {
+  grid-area: body;
+  display: grid;
+  grid-template-columns: var(--col-marks) minmax(0, 1fr);
+  row-gap: 14px;
+  align-items: baseline;
+  min-width: 0;
+  padding-right: 40px;
+}
+
+.art-lead__state {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding-right: 20px;
+}
+
+.art-lead__what {
+  grid-column: 2;
+  max-width: 46em;
+}
+
+/* Only on a phone, where the marks column is gone. */
+.art-lead__due {
+  display: none;
+  font-size: var(--t-body);
+  line-height: 1.35;
+  color: var(--graphite);
+}
+
+.art-lead__note {
+  grid-area: note;
+  min-width: 0;
+}
+
+.art-label {
+  grid-column: 1;
+  align-self: start;
+  padding-right: 20px;
+  font-size: var(--t-body);
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--graphite);
+}
+
+.art-list {
+  grid-column: -2 / -1;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  max-width: 58em;
+  font-size: var(--t-body);
+  line-height: 1.45;
+}
+
+.art-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.art-item--photo {
+  grid-template-columns: clamp(120px, 10cqw, 148px) minmax(0, 1fr);
+  column-gap: 18px;
+  align-items: start;
+}
+
+.art-item__photo {
+  min-width: 0;
+}
+
+/* The demo photo (the desk keeps these in sheet.css, which this surface does not load). */
+.demo-photo {
+  display: block;
+  margin: 0;
+}
+
+.demo-photo__frame {
+  border: 2px solid var(--ink);
+  background: var(--wash);
+  line-height: 0;
+  overflow: hidden;
+}
+
+.demo-photo__art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 320 / 220;
+}
+
+.demo-photo__mark {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  font-size: var(--t-small);
+  color: var(--graphite);
+  line-height: 1.2;
+}
+
+.art-item__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.art-item__head {
+  font-weight: 650;
+}
+
+.art-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+/* Studio rules: quiet lines, the mark says whether the record shows it done. */
+.art-rules {
+  gap: 8px;
+}
+
+.art-rule {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  column-gap: 10px;
+}
+
+.art-rule .mark {
+  margin-top: calc((var(--t-body) * 1.45 - 12px) / 2);
+}
+
+.art-rule__rule {
+  color: var(--graphite);
+}
+
+/* ---------- note to the desk ---------- */
+
+.art-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.art-compose__label {
+  font-size: var(--t-body);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.art-compose__field {
+  min-height: calc(var(--t-body) * 1.45 * 3 + 24px);
+  /* 16px or more, so a phone does not zoom into the field when it takes focus. */
+  font-size: max(16px, var(--t-body));
+}
+
+.art-compose__msg {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  column-gap: 9px;
+  font-size: var(--t-small);
+  line-height: 1.45;
+}
+
+.art-compose__msg .mark {
+  margin-top: calc((var(--t-small) * 1.45 - 12px) / 2);
+}
+
+.art-compose__msg b {
+  font-weight: 700;
+}
+
+/* ---------- the day ---------- */
+
+.art-day {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.art-day__head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: var(--col-marks);
+  margin-bottom: 18px;
+}
+
+.art-now {
+  display: grid;
+  grid-template-columns: var(--col-marks) var(--cal-time) minmax(0, 1fr);
+  align-items: center;
+  margin: 4px 0;
+  line-height: 1.3;
+}
+
+.art-now__word {
+  font-size: var(--t-body);
+  font-weight: 700;
+}
+
+.art-now__time {
+  padding-right: var(--cal-gutter);
+  font-size: var(--t-notice);
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.art-now__rule {
+  border-top: var(--rule);
+}
+
+.art-spine {
+  display: flex;
+  flex-direction: column;
+}
+
+.art-visit,
+.art-free {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--col-marks) var(--cal-time) minmax(0, 1fr) var(--col-verbs);
+  min-width: 0;
+}
+
+/* The hair rule between items runs from the spine to the right edge, never through the marks. */
+.art-visit::before,
+.art-free::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--col-marks);
+  right: 0;
+  border-top: var(--rule-hair);
+}
+
+.art-spine > :first-child::before {
+  border-top-color: transparent;
+}
+
+.art-visit {
+  grid-template-areas:
+    'state when body verb'
+    'panel panel panel note';
+  align-items: baseline;
+  padding: var(--cal-row) 0;
+}
+
+.art-free {
+  padding: calc(var(--cal-row) * 0.75) 0;
+}
+
+.art-free__say {
+  grid-column: 3;
+  font-size: var(--t-body);
+  line-height: 1.4;
+  color: var(--graphite);
+}
+
+.art-visit__state {
+  grid-area: state;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding-right: 20px;
+}
+
+.art-state {
+  display: inline-grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 9px;
+  align-items: baseline;
+  font-size: var(--t-body);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.art-state .mark {
+  align-self: start;
+  margin-top: calc((var(--t-body) * 1.3 - 12px) / 2);
+}
+
+.art-state--quiet {
+  font-weight: 400;
+  color: var(--graphite);
+}
+
+.art-state__sub {
+  padding-left: 21px;
+  font-size: var(--t-body);
+  line-height: 1.35;
+  color: var(--graphite);
+}
+
+.art-visit__when {
+  grid-area: when;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  padding-right: var(--cal-gutter);
+  white-space: nowrap;
+}
+
+.art-visit__time {
+  font-size: var(--t-notice);
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.art-visit__length {
+  font-size: var(--t-small);
+  line-height: 1.3;
+  color: var(--graphite);
+}
+
+.art-visit__state,
+.art-visit__when,
+.art-visit__body {
+  cursor: pointer;
+}
+
+.art-visit__body {
+  grid-area: body;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 40px;
+}
+
+.art-visit__say {
+  font-size: var(--t-notice);
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+.art-visit--next .art-visit__say {
+  font-weight: 650;
+}
+
+.art-visit--done .art-visit__time,
+.art-visit--done .art-visit__say {
+  color: var(--graphite);
+  font-weight: 400;
+}
+
+.art-visit__count {
+  font-size: var(--t-body);
+  line-height: 1.45;
+  color: var(--graphite);
+}
+
+.art-visit__count .art-new {
+  color: var(--ink);
+}
+
+.art-visit__verb {
+  grid-area: verb;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+}
+
+.art-toggle {
+  width: 100%;
+}
+
+.art-toggle .chevron {
+  transform: rotate(90deg);
+}
+
+.art-toggle .chevron--open {
+  transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .art-toggle .chevron {
+    transition: transform 160ms var(--ease);
+  }
+}
+
+/* An opened visit: labels in the marks column, what they name under the sentence. */
+.art-visit__panel {
+  grid-area: panel;
+  display: grid;
+  grid-template-columns: var(--col-marks) var(--cal-time) minmax(0, 1fr);
+  row-gap: 12px;
+  align-items: baseline;
+  min-width: 0;
+  padding: 20px 40px 4px 0;
+}
+
+.art-visit__note {
+  grid-area: note;
+  align-self: start;
+  min-width: 0;
+  padding-top: 20px;
+}
+
+/* ---------- foot ---------- */
+
+.art-foot {
+  padding-left: var(--col-marks);
+}
+
+/* ---------- narrow or short: the lead and the day stack their columns ---------- */
+
+@container uos (max-width: 699px) or (max-height: 519px) {
+  /* The sentence, its state, the service, then the note to the desk; what arrived follows. */
+  .art-lead {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'say'
+      'state'
+      'what'
+      'note';
+    row-gap: 8px;
+  }
+
+  .art-lead__body {
+    display: contents;
+  }
+
+  .art-lead__say {
+    max-width: none;
+  }
+
+  .art-lead__state {
+    grid-area: state;
+    padding-right: 0;
+  }
+
+  /* The due time moves onto the state line ("Not checked in  in 16 min"). */
+  .art-lead__when {
+    display: none;
+  }
+
+  .art-lead__due {
+    display: inline;
+  }
+
+  .art-lead__what {
+    grid-area: what;
+  }
+
+  .art-lead .art-label,
+  .art-lead .art-list {
+    grid-column: 1;
+  }
+
+  .art-lead .art-label,
+  .art-visit__panel .art-label {
+    margin-top: 10px;
+    padding-right: 0;
+  }
+
+  .art-lead__note {
+    margin-top: 14px;
+  }
+
+  .art-item--photo {
+    grid-template-columns: 112px minmax(0, 1fr);
+    column-gap: 14px;
+  }
+
+  .art-day__head {
+    padding-left: 0;
+    margin-bottom: 12px;
+  }
+
+  /* "Now 10:44" reads as one phrase ahead of the rule. */
+  .art-now {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    column-gap: 8px;
+  }
+
+  .art-now__time {
+    padding-right: 4px;
+    text-align: left;
+  }
+
+  /* The spine keeps times and lengths; state, sentence and verb share the right column. */
+  .art-visit,
+  .art-free {
+    grid-template-columns: var(--cal-time) minmax(0, 1fr);
+  }
+
+  .art-visit::before,
+  .art-free::before {
+    left: 0;
+  }
+
+  .art-visit {
+    grid-template-areas:
+      'when  state'
+      'when  body'
+      '.     verb'
+      'panel panel'
+      'note  note';
+  }
+
+  .art-free__say {
+    grid-column: 2;
+  }
+
+  .art-visit__state {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 10px;
+    padding-right: 0;
+    padding-bottom: 4px;
+  }
+
+  .art-state__sub {
+    padding-left: 0;
+  }
+
+  .art-lead__state {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 10px;
+  }
+
+  .art-visit__body {
+    padding-right: 0;
+  }
+
+  .art-visit__verb {
+    align-items: flex-start;
+    margin-top: 10px;
+  }
+
+  .art-toggle {
+    width: auto;
+  }
+
+  .art-visit__panel {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
+    padding: 12px 0 0;
+  }
+
+  .art-visit__panel .art-list {
+    grid-column: 1;
+  }
+
+  .art-visit__note {
+    padding-top: 16px;
+  }
+
+  .art-foot {
+    padding-left: 0;
+  }
+}
+
+/* ---------- narrow: an iPhone held upright ---------- */
+
+@container srf (max-width: 699px) {
+  /* The picker moves to the bottom row, in reach of a thumb, and stays put. */
+  .art {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: var(--bar) minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name right'
+      'view view'
+      'pick pick';
+  }
+}
+
+@container uos (max-width: 699px) {
+  .art-pick {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0 8px;
+    border-top: var(--rule);
+  }
+
+  .art-pick__item {
+    justify-content: center;
+    min-height: 52px;
+    font-size: 16px;
+  }
+
+  .art-pick__item[aria-pressed='true']::after {
+    left: 50%;
+    right: auto;
+    width: 3.2em;
+    transform: translateX(-50%);
+    bottom: 10px;
+  }
+
+  .art-bar__right {
+    gap: 12px;
+  }
+
+  /* The weekday gives way so the surface keeps its name; the time stays. */
+  .art-bar__day {
+    display: none;
+  }
+
+  .art-view {
+    padding-top: 6px;
+    padding-bottom: 28px;
+  }
+}
+
+/* ---------- short: an iPhone on its side. The lead at left, the day at right ---------- */
+
+@container srf (min-width: 700px) and (max-height: 519px) {
+  .art {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
+
+@container uos (min-width: 700px) and (max-height: 519px) {
+  .art-bar__name {
+    padding-right: 26px;
+  }
+
+  .art-bar__right {
+    gap: 16px;
+  }
+
+  .art-pick {
+    gap: 22px;
+  }
+
+  .art-pick__item[aria-pressed='true']::after {
+    bottom: 7px;
+  }
+
+  .art-view {
+    padding-top: 6px;
+    padding-bottom: 16px;
+  }
+
+  .art-sheet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    column-gap: 32px;
+    row-gap: 16px;
+    align-items: start;
+    max-width: none;
+  }
+
+  .art-foot {
+    grid-column: 1 / -1;
+  }
+
+  .art-item--photo {
+    grid-template-columns: 104px minmax(0, 1fr);
+  }
+
+  .art-lead__note {
+    margin-top: 10px;
+  }
+
+  .art-compose__field {
+    min-height: calc(var(--t-body) * 1.45 * 2 + 24px);
+  }
+}

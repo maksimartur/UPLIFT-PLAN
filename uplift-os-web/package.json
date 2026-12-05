@@ -1,0 +1,18 @@
+{
+  "name": "uplift-os",
+  "version": "0.1.0",
+  "private": true,
+  "description": "UPLIFT OS — local studio workspace preview (demo data only, no outbound calls)",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "node scripts/build.mjs",
+    "test:unit": "node --test \"tests/unit/**/*.test.ts\"",
+    "test:e2e": "playwright test --trace off",
+    "test": "node scripts/run-tests.mjs",
+    "handoff": "node scripts/run-tests.mjs --embed"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0",
+    "typescript": "^6.0.2"
+  }
+}

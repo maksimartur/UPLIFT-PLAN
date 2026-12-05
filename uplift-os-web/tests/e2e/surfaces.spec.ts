@@ -1,0 +1,608 @@
+/**
+ * The rest of the studio: the website, the booking page (with the customer's prepaid cards)
+ * and the artist calendar, each alone and all together on one demo studio.
+ *   - a visit requested on the booking page arrives in the desk's Today, as the newest arrival
+ *     even when it comes in the same demo minute as the photo
+ *   - a check-in at the desk shows on the artist's calendar
+ *   - a note an artist saves appears on the visit at the desk
+ *   - cards change on the page only; nothing is charged and nothing goes out
+ */
+import { test, expect, tid, openSurface, openDesk, deliverPhoto, goTo, ARTIFACT, PHOTO_EVENT_ID } from './fixtures.ts';
+import type { Locator, Page } from 'playwright/test';
+
+/** Every visit request the standalone page's demo studio holds, in the order they were first sent. */
+async function bookingEvents(page: Page): Promise<Array<{ id: string; from: string; summary: string }>> {
+  return page.evaluate(async () => {
+    const { events } = await window.__surface!.world.ports.motherboard.listEvents({ role: 'staff' });
+    return events
+      .filter((e) => e.id.startsWith('evt_bkp_'))
+      .map((e) => ({ id: e.id, from: e.from.displayName, summary: e.summary }))
+      .sort((a, b) => Number(a.id.slice(8)) - Number(b.id.slice(8)));
+  });
+}
+
+/** One line of the confirmation, by its label ("When", "Who"). */
+async function sentLine(sent: Locator, label: string): Promise<string> {
+  return (await sent.locator('.bk-asked__row', { has: sent.page().locator('dt', { hasText: label }) }).locator('dd').innerText()).trim();
+}
+
+/** What the customer was told and what the desk got name the same time and the same artist. */
+async function expectAgreement(sent: Locator, summary: string): Promise<void> {
+  const when = await sentLine(sent, 'When');
+  const who = await sentLine(sent, 'Who');
+  if (/^Any time/.test(when)) {
+    expect(summary).toContain('any time that suits the studio');
+  } else {
+    const clock = when.match(/\d{1,2}:\d{2} [AP]M/)?.[0];
+    expect(clock, `a time in "${when}"`).toBeTruthy();
+    expect(summary).toContain(`at ${clock}`);
+  }
+  const artist = who.match(/that time is with (\w+)/)?.[1] ?? (/^Any artist$/.test(who) ? null : who);
+  if (artist) expect(summary).toContain(`with ${artist}.`);
+  else expect(summary).not.toMatch(/, with \w+\./);
+}
+
+/** Click where a control is, twice, 120 ms apart, as a person double-clicking would. */
+async function doubleClickAt(page: Page, target: Locator): Promise<void> {
+  await target.scrollIntoViewIfNeeded();
+  const box = (await target.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(120);
+  await page.mouse.click(x, y);
+}
+
+async function requestVisit(scope: Locator, name: string): Promise<void> {
+  await tid(scope, 'new-booking').first().click();
+  const form = tid(scope, 'booking-form');
+  await expect(form).toBeVisible();
+  await tid(form, 'service-option').first().click();
+  await tid(form, 'slot-option').first().click();
+  await tid(form, 'booking-name').fill(name);
+  await tid(form, 'booking-contact').fill('(555) 0100');
+  await tid(form, 'booking-note').fill('First piercing, left lobe.');
+  await tid(form, 'request-booking').click();
+}
+
+test.describe('Website', () => {
+  test('says what the studio does, who does it, when it is open and how to heal, with BOOK A VISIT', async ({ page }) => {
+    const root = await openSurface(page, 'website');
+    await expect(root).toHaveAttribute('data-surface', 'website');
+    await expect(tid(page, 'surface-demo').first()).toBeVisible();
+    expect(await tid(page, 'site-service').count()).toBeGreaterThanOrEqual(3);
+    expect(await tid(page, 'site-artist').count()).toBeGreaterThanOrEqual(2);
+    await expect(tid(page, 'site-hours').first()).toContainText(/11/);
+    await expect(tid(page, 'site-aftercare').first()).toBeAttached();
+    await expect(tid(page, 'book-visit').first()).toHaveText(/BOOK A VISIT/i);
+  });
+
+  test('BOOK beside a service opens the visit request with that service chosen', async ({ page }) => {
+    await openSurface(page, 'website');
+    await page.locator('[data-testid="site-service"][data-service-id="svc_piercing"] [data-testid="book-visit"]').click();
+    await expect(tid(page, 'surface')).toHaveAttribute('data-surface', 'booking');
+    await expect(tid(page, 'booking-form')).toBeVisible();
+    await expect(page.locator('[data-testid="service-option"][data-service-id="svc_piercing"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(tid(page, 'slot-option').first()).toBeVisible();
+  });
+
+  test('BOOK A VISIT opens the booking page, in this file', async ({ page }) => {
+    await openSurface(page, 'website');
+    await tid(page, 'book-visit').first().click();
+    await expect(tid(page, 'surface')).toHaveAttribute('data-surface', 'booking');
+    expect(page.url().startsWith('file:')).toBe(true);
+  });
+
+  test('alone in its own window, the top bar’s and the opening’s BOOK A VISIT open the visit request with no service chosen', async ({ page }) => {
+    // The top bar's BOOK A VISIT comes first in the page, the opening's second; the services' BOOK follow.
+    for (const [which, index] of [
+      ['top bar', 0],
+      ['opening', 1],
+    ] as const) {
+      await openSurface(page, 'website');
+      await tid(page, 'book-visit').nth(index).click();
+      const root = tid(page, 'surface');
+      await expect(root, which).toHaveAttribute('data-surface', 'booking');
+      await expect(root, which).toHaveAttribute('data-ready', 'true');
+      await expect(tid(page, 'booking-form'), `${which}: the request is open`).toBeVisible();
+      await expect(root, which).toHaveAttribute('data-sheet', 'request');
+      await expect(page.locator('[data-testid="service-option"][aria-pressed="true"]'), `${which}: no service is chosen for the customer`).toHaveCount(0);
+      expect(new URL(page.url()).searchParams.get('open'), which).toBe('request');
+      expect(new URL(page.url()).searchParams.has('service'), which).toBe(false);
+    }
+  });
+
+  test('alone in its own window, See your cards opens the booking page on the cards, with no request open', async ({ page }) => {
+    await openSurface(page, 'website');
+    const cards = page.getByRole('link', { name: 'See your cards on the booking page' });
+    await expect(cards).not.toHaveAttribute('data-testid', 'book-visit');
+    await cards.click();
+    const root = tid(page, 'surface');
+    await expect(root).toHaveAttribute('data-surface', 'booking');
+    await expect(root).toHaveAttribute('data-ready', 'true');
+    await expect(tid(page, 'card-summary')).toBeVisible();
+    await expect(tid(page, 'card')).toHaveCount(5);
+    await expect(root).toHaveAttribute('data-sheet', '');
+    await expect(tid(page, 'booking-form')).toHaveCount(0);
+    const url = new URL(page.url());
+    expect(url.searchParams.has('open')).toBe(false);
+    expect(url.searchParams.has('service')).toBe(false);
+  });
+});
+
+test.describe('Booking page: prepaid cards', () => {
+  test('opens on the cards: none active, nothing to spend', async ({ page }) => {
+    await openSurface(page, 'booking');
+    const summary = tid(page, 'card-summary');
+    await expect(summary).toHaveAttribute('data-active', '0');
+    await expect(summary).toHaveAttribute('data-total', '5');
+    await expect(summary).toContainText(/0 of 5 cards active/i);
+    await expect(summary).toContainText('$0.00');
+    await expect(tid(page, 'spendable').first()).toContainText('$0.00');
+    await expect(tid(page, 'card')).toHaveCount(5);
+    await expect(tid(page, 'card-dot')).toHaveCount(5);
+    await expect(tid(page, 'surface-demo').first()).toBeVisible();
+  });
+
+  test('moving between cards changes the current one', async ({ page }) => {
+    await openSurface(page, 'booking');
+    const current = () => page.locator('[data-testid="card"][data-current="true"]').getAttribute('data-card-id');
+    const first = await current();
+    await tid(page, 'card-next').first().click();
+    await expect.poll(current).not.toBe(first);
+    await tid(page, 'card-prev').first().click();
+    await expect.poll(current).toBe(first);
+  });
+
+  test('activating a card changes this page only: nothing is charged', async ({ page }) => {
+    await openSurface(page, 'booking');
+    const current = page.locator('[data-testid="card"][data-current="true"]');
+    await expect(current).toHaveAttribute('data-state', 'locked');
+    await tid(page, 'activate-card').first().click();
+    await expect(current).toHaveAttribute('data-state', 'active');
+    await expect(tid(page, 'card-notice').first()).toContainText(/charge|money|payment/i);
+    await expect(tid(page, 'card-summary')).toHaveAttribute('data-active', '1');
+    const outbound = await page.evaluate(() => window.__surface!.world.ports.outbound?.log?.().length ?? 0);
+    expect(outbound).toBe(0);
+  });
+});
+
+test.describe('Booking page: requesting a visit', () => {
+  test('a request is confirmed as a request, not a booking', async ({ page }) => {
+    await openSurface(page, 'booking');
+    await requestVisit(tid(page, 'surface'), 'Lee Demo');
+    const sent = tid(page, 'booking-sent');
+    await expect(sent).toBeVisible();
+    await expect(sent).toHaveAttribute('data-duplicate', 'false');
+    await expect(sent).toContainText(/confirm/i);
+  });
+
+  test('a request without a way to reply is refused in plain words', async ({ page }) => {
+    await openSurface(page, 'booking');
+    await tid(page, 'new-booking').first().click();
+    const form = tid(page, 'booking-form');
+    await tid(form, 'service-option').first().click();
+    await tid(form, 'slot-option').first().click();
+    await tid(form, 'booking-name').fill('Lee Demo');
+    await tid(form, 'request-booking').click();
+    await expect(tid(page, 'booking-error').first()).toBeVisible();
+    await expect(tid(page, 'booking-sent')).toHaveCount(0);
+  });
+
+  test('sending another request: the time already asked for is cleared, and each confirmation matches what the desk got', async ({ page }) => {
+    await openSurface(page, 'booking');
+    await tid(page, 'new-booking').first().click();
+    const form = tid(page, 'booking-form');
+    await page.locator('[data-testid="service-option"][data-service-id="svc_piercing"]').click();
+    const slot = tid(form, 'slot-option').first();
+    const slotId = await slot.getAttribute('data-slot-id');
+    await slot.click();
+    await tid(form, 'booking-name').fill('Lee Demo');
+    await tid(form, 'booking-contact').fill('(555) 0100');
+    await tid(form, 'booking-note').fill('Left lobe');
+    await tid(form, 'request-booking').click();
+    const sent = tid(page, 'booking-sent');
+    await expect(sent).toHaveAttribute('data-duplicate', 'false');
+    await expect.poll(async () => (await bookingEvents(page)).length).toBe(1);
+    await expectAgreement(sent, (await bookingEvents(page))[0]!.summary);
+
+    await expect(sent).not.toHaveAttribute('data-settling', 'true');
+    await page.getByRole('button', { name: 'Send another request' }).click();
+    await expect(form).toBeVisible();
+    // The time went with the first request: it is no longer offered or chosen, and the page says why.
+    await expect(page.locator(`[data-testid="slot-option"][data-slot-id="${slotId}"]`)).toHaveCount(0);
+    await expect(page.locator('[data-testid="slot-option"][aria-pressed="true"]')).toHaveCount(0);
+    await expect(form).toContainText('That time went with your last request. Choose another or leave it open.');
+    await expect(tid(form, 'booking-note')).toHaveValue('Left lobe');
+    await tid(form, 'booking-note').fill('Left lobe, and a second hole');
+    await tid(form, 'request-booking').click();
+    await expect(sent).toHaveAttribute('data-duplicate', 'false');
+    await expect.poll(async () => (await bookingEvents(page)).length).toBe(2);
+    expect(await sentLine(sent, 'When')).toBe('Any time that suits the studio');
+    await expectAgreement(sent, (await bookingEvents(page))[1]!.summary);
+  });
+
+  test('a time another request took while it was chosen is refused in plain words, and the open times reload', async ({ page }) => {
+    await openSurface(page, 'booking');
+    await tid(page, 'new-booking').first().click();
+    const form = tid(page, 'booking-form');
+    await page.locator('[data-testid="service-option"][data-service-id="svc_piercing"]').click();
+    const slot = tid(form, 'slot-option').first();
+    const slotId = await slot.getAttribute('data-slot-id');
+    await slot.click();
+    await tid(form, 'booking-name').fill('Lee Demo');
+    await tid(form, 'booking-contact').fill('(555) 0100');
+    // Someone else asks for the same time first.
+    const other = await page.evaluate(
+      (id) => window.__surface!.world.booking.requestBooking({ serviceId: 'svc_piercing', artistId: null, slotId: id, name: 'Rae Okafor', contact: '(555) 0142', note: '' }).then((r) => r.ok),
+      slotId,
+    );
+    expect(other).toBe(true);
+    await tid(form, 'request-booking').click();
+    await expect(tid(page, 'booking-error')).toHaveText(/That time was just requested\. Choose another\./);
+    await expect(tid(page, 'booking-sent')).toHaveCount(0);
+    await expect(page.locator(`[data-testid="slot-option"][data-slot-id="${slotId}"]`)).toHaveCount(0);
+    await expect(page.locator('[data-testid="slot-option"][aria-pressed="true"]')).toHaveCount(0);
+    expect((await bookingEvents(page)).map((e) => e.from)).toEqual(['Rae Okafor']);
+  });
+
+  test('a double click on REQUEST VISIT sends once and leaves the confirmation on screen', async ({ page }) => {
+    await openSurface(page, 'booking');
+    await tid(page, 'new-booking').first().click();
+    const form = tid(page, 'booking-form');
+    await tid(form, 'service-option').first().click();
+    await tid(form, 'slot-option').first().click();
+    await tid(form, 'booking-name').fill('Lee Demo');
+    await tid(form, 'booking-contact').fill('(555) 0100');
+    await doubleClickAt(page, tid(form, 'request-booking'));
+    const sent = tid(page, 'booking-sent');
+    await expect(sent).toBeVisible();
+    await expect(form).toHaveCount(0);
+    await expect(sent).not.toHaveAttribute('data-settling', 'true');
+    await expect(sent).toBeVisible();
+    expect(await bookingEvents(page)).toHaveLength(1);
+    // Once settled, the buttons answer as usual.
+    await page.getByRole('button', { name: 'Send another request' }).click();
+    await expect(form).toBeVisible();
+  });
+
+  test('a double click on SEND MESSAGE leaves the confirmation on screen; WRITE ANOTHER MESSAGE then works', async ({ page }) => {
+    await openSurface(page, 'booking');
+    await tid(page, 'message-studio').first().click();
+    await tid(page, 'message-text').fill('Do you pierce on Sundays?');
+    await tid(page, 'booking-name').first().fill('Lee Demo');
+    await tid(page, 'booking-contact').first().fill('(555) 0100');
+    await doubleClickAt(page, tid(page, 'send-message'));
+    const sent = tid(page, 'booking-sent');
+    await expect(sent).toBeVisible();
+    await expect(tid(page, 'message-text')).toHaveCount(0);
+    await expect(sent).not.toHaveAttribute('data-settling', 'true');
+    await expect(sent).toBeVisible();
+    await page.getByRole('button', { name: 'Write another message' }).click();
+    await expect(tid(page, 'message-text')).toBeVisible();
+  });
+
+  test('a confirmation opens at its top: the mark and the title show, even when the form was scrolled down to its button', async ({ page }) => {
+    /** Where the confirmation's mark sits in the sheet, once settled. */
+    async function sentPlace(): Promise<{ scrollTop: number; markTop: number; markBottom: number; bodyHeight: number }> {
+      const sent = tid(page, 'booking-sent');
+      await expect(sent).not.toHaveAttribute('data-settling', 'true');
+      return sent.evaluate((el) => {
+        const body = el.closest('.bk-sheet__body')!;
+        const b = body.getBoundingClientRect();
+        const m = el.querySelector('.bk-sent__mark')!.getBoundingClientRect();
+        return { scrollTop: body.scrollTop, markTop: m.top - b.top, markBottom: m.bottom - b.top, bodyHeight: b.height };
+      });
+    }
+    async function scrollFormToBottom(): Promise<void> {
+      await page.locator('.bk-sheet__body').last().evaluate((body) => body.scrollTo({ top: body.scrollHeight }));
+    }
+
+    await openSurface(page, 'booking');
+    await tid(page, 'new-booking').first().click();
+    const form = tid(page, 'booking-form');
+    await tid(form, 'service-option').first().click();
+    await tid(form, 'slot-option').first().click();
+    await tid(form, 'booking-name').fill('Lee Demo');
+    await tid(form, 'booking-contact').fill('(555) 0100');
+    await tid(form, 'booking-note').fill('First piercing, left lobe.');
+    await scrollFormToBottom();
+    await tid(form, 'request-booking').click();
+    const request = await sentPlace();
+    expect(request.scrollTop, 'request: the sheet starts at its top').toBe(0);
+    expect(request.markTop, 'request: the mark is not above the sheet').toBeGreaterThanOrEqual(0);
+    expect(request.markBottom, 'request: the mark is inside the sheet').toBeLessThanOrEqual(request.bodyHeight);
+    await expect(tid(page, 'booking-sent').locator('[data-focus="sent-title"]')).toBeFocused();
+
+    await page.getByRole('button', { name: 'Done' }).click();
+    await tid(page, 'message-studio').first().click();
+    await tid(page, 'message-text').fill('Do you pierce on Sundays?');
+    await scrollFormToBottom();
+    await tid(page, 'send-message').click();
+    const message = await sentPlace();
+    expect(message.scrollTop, 'message: the sheet starts at its top').toBe(0);
+    expect(message.markTop, 'message: the mark is not above the sheet').toBeGreaterThanOrEqual(0);
+    expect(message.markBottom, 'message: the mark is inside the sheet').toBeLessThanOrEqual(message.bodyHeight);
+    await expect(tid(page, 'booking-sent').locator('[data-focus="sent-title"]')).toBeFocused();
+  });
+
+  test('alone in its own window, the confirmation says the request and the message are kept on this page only, until it reloads or closes', async ({ page }) => {
+    await openSurface(page, 'booking');
+    await requestVisit(tid(page, 'surface'), 'Lee Demo');
+    const sent = tid(page, 'booking-sent');
+    await expect(sent).toContainText(
+      'Demo: this request is kept on this page only, until the page is reloaded or closed. On the handoff page, where every surface shares one studio, it arrives at the desk.',
+    );
+    await expect(sent).not.toContainText('went to the demo front desk');
+    await expect(sent).not.toContainText('stays in this window');
+    await expect(sent).toHaveAttribute('data-shared', 'false');
+    await expect(sent).not.toHaveAttribute('data-settling', 'true');
+    await page.getByRole('button', { name: 'Done' }).click();
+    await tid(page, 'message-studio').first().click();
+    await tid(page, 'message-text').fill('Do you pierce on Sundays?');
+    await tid(page, 'send-message').click();
+    await expect(sent).toContainText(
+      'Demo: this message is kept on this page only, until the page is reloaded or closed. On the handoff page, where every surface shares one studio, it arrives at the desk.',
+    );
+  });
+
+  test('the same message again with the name in other letters is already sent, and the confirmation shows the name the desk has', async ({ page }) => {
+    await openSurface(page, 'booking');
+    await tid(page, 'message-studio').first().click();
+    await tid(page, 'message-text').fill('Can I bring a friend?');
+    await tid(page, 'booking-name').first().fill('Desk Match');
+    await tid(page, 'booking-contact').first().fill('desk@example.com');
+    await tid(page, 'send-message').click();
+    const sent = tid(page, 'booking-sent');
+    await expect(sent).toHaveAttribute('data-duplicate', 'false');
+    await expect(sent).not.toHaveAttribute('data-settling', 'true');
+    await page.getByRole('button', { name: 'Write another message' }).click();
+    await tid(page, 'message-text').fill('Can I bring a friend?');
+    await tid(page, 'booking-name').first().fill('DESK MATCH');
+    await tid(page, 'send-message').click();
+    await expect(sent).toHaveAttribute('data-duplicate', 'true');
+    await expect(sent).toContainText('Already sent');
+    expect(await sentLine(sent, 'Name')).toBe('Desk Match');
+    const kept = await page.evaluate(async () => {
+      const { events } = await window.__surface!.world.ports.motherboard.listEvents({ role: 'staff' });
+      return events.filter((e) => e.id.startsWith('evt_bkm_')).map((e) => e.from.displayName);
+    });
+    expect(kept).toEqual(['Desk Match']);
+  });
+
+  test('a message to the studio can be written and sent', async ({ page }) => {
+    await openSurface(page, 'booking');
+    await tid(page, 'message-studio').first().click();
+    await tid(page, 'message-text').fill('Do you pierce on Sundays?');
+    const name = tid(page, 'booking-name');
+    if (await name.count()) await name.first().fill('Lee Demo');
+    const contact = tid(page, 'booking-contact');
+    if (await contact.count()) await contact.first().fill('(555) 0100');
+    await tid(page, 'send-message').click();
+    await expect.poll(() => page.evaluate(async () => (await window.__surface!.world.ports.motherboard.listEvents({ role: 'staff' })).events.some((e) => e.id.startsWith('evt_bkm_')))).toBe(true);
+  });
+});
+
+test.describe('Artist calendar', () => {
+  test('one artist’s day: the next client, the visits, a now line', async ({ page }) => {
+    await openSurface(page, 'artist', 'artist=Mika');
+    await expect(page.locator('[data-testid="artist-picker"][aria-pressed="true"]')).toContainText('Mika');
+    await expect(tid(page, 'artist-next')).toBeVisible();
+    expect(await tid(page, 'artist-visit').count()).toBeGreaterThanOrEqual(1);
+    await expect(tid(page, 'now-line').first()).toBeAttached();
+    await expect(tid(page, 'surface-demo').first()).toBeVisible();
+  });
+
+  test('alone in its own window, a saved note says it is kept on this page only, until it reloads or closes, not that the desk sees it', async ({ page }) => {
+    await openSurface(page, 'artist', 'artist=Mika');
+    await tid(page, 'artist-note-field').first().fill('Stencil ready.');
+    await tid(page, 'artist-note-save').first().click();
+    const saved = tid(page, 'artist-note-saved');
+    await expect(saved).toBeVisible();
+    await expect(saved).toHaveAttribute('data-shared', 'false');
+    const kept = 'Demo: this note is kept on this page only, until the page is reloaded or closed. On the handoff page, where every surface shares one studio, it arrives at the desk.';
+    await expect(saved).toContainText(kept);
+    await expect(saved).toContainText('Nothing is sent to the client.');
+    await expect(saved).not.toContainText('stays in this window');
+    const said = page.locator('[role="status"]').filter({ hasText: 'Note saved' });
+    await expect(said).toHaveText(`Note saved. ${kept} Nothing is sent to the client.`);
+  });
+
+  test('switching artist shows that artist’s day', async ({ page }) => {
+    await openSurface(page, 'artist', 'artist=Mika');
+    const mika = await tid(page, 'artist-visit').evaluateAll((els) => els.map((e) => e.getAttribute('data-visit-id')));
+    await page.locator('[data-testid="artist-picker"]', { hasText: 'Jun' }).click();
+    await expect(page.locator('[data-testid="artist-picker"][aria-pressed="true"]')).toContainText('Jun');
+    await expect.poll(() => tid(page, 'artist-visit').evaluateAll((els) => els.map((e) => e.getAttribute('data-visit-id')))).not.toEqual(mika);
+  });
+});
+
+test.describe('One studio, every surface', () => {
+  async function openHandoff(page: Page): Promise<void> {
+    await page.goto(ARTIFACT);
+    await expect(tid(page, 'frame')).toHaveCount(5);
+    await page.waitForFunction(() => !!window.__preview?.desk && Object.keys(window.__preview.surfaces).length === 5);
+  }
+  const frame = (page: Page, id: string) => page.locator(`[data-testid="frame-host"][data-frame="${id}"]`);
+
+  test('a visit requested through the booking page after the photo is Today’s newest arrival and first in Inbox', async ({ page }) => {
+    await openDesk(page);
+    await deliverPhoto(page);
+    await expect(tid(page, 'newest-intake')).toHaveAttribute('data-event-id', PHOTO_EVENT_ID);
+    // Sent through this studio's own booking page port, in the same demo minute as the photo.
+    const id = await page.evaluate(() =>
+      window.__uplift!
+        .world()
+        .booking.requestBooking({ serviceId: 'svc_piercing', artistId: null, slotId: null, name: 'Lee Demo', contact: '(555) 0100', note: '' })
+        .then((r) => (r.ok ? r.event.id : null)),
+    );
+    expect(id).toBeTruthy();
+    await expect(tid(page, 'newest-intake')).toHaveAttribute('data-event-id', id!);
+    await expect(tid(page, 'newest-intake')).toContainText('A booking event came in from Lee Demo');
+    await goTo(page, 'inbox');
+    const rows = tid(page, 'intake-row');
+    await expect(rows.first()).toHaveAttribute('data-event-id', id!);
+    await expect(rows.nth(1)).toHaveAttribute('data-event-id', PHOTO_EVENT_ID);
+  });
+
+  test('a visit requested on the booking page after the photo arrives is the newest arrival on the desk', async ({ page }) => {
+    await openHandoff(page);
+    const desk = frame(page, 'desk-desktop');
+    // The photo arrives on its own 2.6 s after the page opens. The demo clock stands still, so the
+    // request below is seen in the same minute: it must still come first, because it came later.
+    await expect(tid(desk, 'newest-intake')).toHaveAttribute('data-event-id', PHOTO_EVENT_ID, { timeout: 10_000 });
+    await requestVisit(frame(page, 'booking'), 'Lee Demo');
+    await expect(tid(frame(page, 'booking'), 'booking-sent')).toBeVisible();
+    const id = await page.evaluate(async () => {
+      const { events } = await window.__preview!.world.ports.motherboard.listEvents({ role: 'staff' });
+      return events.find((e) => e.id.startsWith('evt_bkp_'))?.id ?? null;
+    });
+    expect(id).toBeTruthy();
+    await expect(tid(desk, 'newest-intake')).toHaveAttribute('data-event-id', id!);
+    await expect(tid(desk, 'newest-intake')).toContainText('A booking event came in from Lee Demo');
+    await expect(tid(frame(page, 'desk-phone'), 'newest-intake')).toHaveAttribute('data-event-id', id!);
+    await tid(desk, 'nav-inbox').first().click();
+    const rows = tid(desk, 'intake-row');
+    await expect(rows.first()).toHaveAttribute('data-event-id', id!);
+    await expect(rows.nth(1)).toHaveAttribute('data-event-id', PHOTO_EVENT_ID);
+  });
+
+  test('BOOK on the website frame opens the request on the booking frame', async ({ page }) => {
+    await openHandoff(page);
+    await frame(page, 'website').locator('[data-testid="site-service"][data-service-id="svc_tattoo_consult"] [data-testid="book-visit"]').click();
+    const booking = frame(page, 'booking');
+    await expect(tid(booking, 'booking-form')).toBeVisible();
+    await expect(booking.locator('[data-testid="service-option"][data-service-id="svc_tattoo_consult"]')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('BOOK A VISIT on the website frame opens the request on the booking frame with no service chosen', async ({ page }) => {
+    await openHandoff(page);
+    await tid(frame(page, 'website'), 'book-visit').nth(1).click();
+    const booking = frame(page, 'booking');
+    await expect(tid(booking, 'booking-form')).toBeVisible();
+    await expect(booking.locator('[data-testid="service-option"][aria-pressed="true"]')).toHaveCount(0);
+  });
+
+  test('See your cards on the website frame shows the booking frame’s cards: it opens no request and closes a sheet that is open', async ({ page }) => {
+    await openHandoff(page);
+    const website = frame(page, 'website');
+    const booking = frame(page, 'booking');
+    const root = tid(booking, 'surface');
+    const cards = website.getByRole('link', { name: 'See your cards on the booking page' });
+
+    // Nothing open: the link brings the booking frame into view and leaves the cards showing.
+    await cards.click();
+    await expect(booking).toBeInViewport();
+    await page.waitForTimeout(300);
+    await expect(tid(booking, 'booking-form')).toHaveCount(0);
+    await expect(root).toHaveAttribute('data-sheet', '');
+    await expect(tid(booking, 'card-summary')).toBeVisible();
+
+    // A request open on the booking page: the link closes it, and focus stays with the link.
+    await tid(booking, 'new-booking').first().click();
+    await expect(tid(booking, 'booking-form')).toBeVisible();
+    await cards.click();
+    await expect(tid(booking, 'booking-form')).toHaveCount(0);
+    await expect(root).toHaveAttribute('data-sheet', '');
+    await expect(cards).toBeFocused();
+
+    // A message open: closed the same way.
+    await tid(booking, 'message-studio').first().click();
+    await expect(tid(booking, 'message-text')).toBeVisible();
+    await cards.click();
+    await expect(tid(booking, 'message-text')).toHaveCount(0);
+    await expect(root).toHaveAttribute('data-sheet', '');
+    await expect(tid(booking, 'card')).toHaveCount(5);
+  });
+
+  test('here every surface shares one studio, so the confirmation says the request reached the desk', async ({ page }) => {
+    await openHandoff(page);
+    const booking = frame(page, 'booking');
+    await requestVisit(booking, 'Lee Demo');
+    const sent = tid(booking, 'booking-sent');
+    await expect(sent).toHaveAttribute('data-shared', 'true');
+    await expect(sent).toContainText('Demo: it went to the demo front desk in this preview and nowhere else.');
+    await expect(sent).not.toContainText('stays in this window');
+    await expect(sent).not.toContainText('kept on this page only');
+  });
+
+  test('BOOK on the website after a request was sent starts a new request with that service', async ({ page }) => {
+    await openHandoff(page);
+    const booking = frame(page, 'booking');
+    await requestVisit(booking, 'Lee Demo');
+    await expect(tid(booking, 'booking-sent')).toBeVisible();
+    await frame(page, 'website').locator('[data-testid="site-service"][data-service-id="svc_piercing"] [data-testid="book-visit"]').click();
+    await expect(tid(booking, 'booking-form')).toBeVisible();
+    await expect(tid(booking, 'booking-sent')).toHaveCount(0);
+    await expect(booking.locator('[data-testid="service-option"][data-service-id="svc_piercing"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(tid(booking, 'booking-note')).toHaveValue('');
+    await expect(tid(booking, 'booking-name')).toHaveValue('Lee Demo');
+  });
+
+  test('BOOK on the website while a message confirmation is open starts the request; the next message starts with a new form', async ({ page }) => {
+    await openHandoff(page);
+    const booking = frame(page, 'booking');
+    await tid(booking, 'message-studio').first().click();
+    await tid(booking, 'message-text').fill('Do you do septum?');
+    await tid(booking, 'booking-name').first().fill('Lee Demo');
+    await tid(booking, 'booking-contact').first().fill('(555) 0100');
+    await tid(booking, 'send-message').click();
+    const sent = tid(booking, 'booking-sent');
+    await expect(sent).toContainText('Message sent');
+    await frame(page, 'website').locator('[data-testid="site-service"][data-service-id="svc_piercing"] [data-testid="book-visit"]').click();
+    await expect(tid(booking, 'booking-form')).toBeVisible();
+    await expect(sent).toHaveCount(0);
+    await tid(booking, 'close-sheet').click();
+    await expect(tid(booking, 'booking-form')).toHaveCount(0);
+    await tid(booking, 'message-studio').first().click();
+    // A new message form, not the old confirmation; the name and contact are kept.
+    await expect(tid(booking, 'message-text')).toBeVisible();
+    await expect(tid(booking, 'message-text')).toHaveValue('');
+    await expect(sent).toHaveCount(0);
+    await expect(tid(booking, 'booking-name').first()).toHaveValue('Lee Demo');
+    await expect(tid(booking, 'booking-contact').first()).toHaveValue('(555) 0100');
+  });
+
+  test('a check-in at the desk shows on the artist’s calendar', async ({ page }) => {
+    await openHandoff(page);
+    const visit = frame(page, 'artist').locator('[data-testid="artist-visit"][data-status="expected"]').first();
+    const id = await visit.getAttribute('data-visit-id');
+    expect(id).toBeTruthy();
+    await page.evaluate((v) => window.__preview!.desk!.store().checkIn(v!), id);
+    await expect(frame(page, 'artist').locator(`[data-testid="artist-visit"][data-visit-id="${id}"]`)).toHaveAttribute('data-status', 'arrived');
+  });
+
+  test('NOT HERE YET at the desk puts the visit back on the artist’s calendar, and the calendar says so', async ({ page }) => {
+    await openHandoff(page);
+    const artist = frame(page, 'artist');
+    const visit = artist.locator('[data-testid="artist-visit"][data-status="expected"]').first();
+    const id = await visit.getAttribute('data-visit-id');
+    expect(id).toBeTruthy();
+    const row = artist.locator(`[data-testid="artist-visit"][data-visit-id="${id}"]`);
+    await page.evaluate((v) => window.__preview!.desk!.store().checkIn(v!), id);
+    await expect(row).toHaveAttribute('data-status', 'arrived');
+    await page.waitForTimeout(900); // a new press, not the second half of a double-click
+    await page.evaluate((v) => window.__preview!.desk!.store().undoCheckIn(v!), id);
+    await expect(row).toHaveAttribute('data-status', 'expected');
+    await expect(artist.locator('[role="status"]').filter({ hasText: 'not checked in any more' })).toContainText('The desk took the check-in back.');
+  });
+
+  test('a note an artist saves appears on the visit at the desk', async ({ page }) => {
+    await openHandoff(page);
+    const artist = frame(page, 'artist');
+    const field = tid(artist, 'artist-note-field').first();
+    await field.fill('Stencil ready. Needs 15 more minutes for placement.');
+    await tid(artist, 'artist-note-save').first().click();
+    const saved = tid(artist, 'artist-note-saved');
+    await expect(saved).toHaveAttribute('data-shared', 'true');
+    await expect(saved).toContainText('The front desk sees it on the visit.');
+    await expect(saved).not.toContainText('stays in this window');
+    await expect(saved).not.toContainText('kept on this page only');
+    await expect.poll(() =>
+      page.evaluate(async () => {
+        const r = await window.__preview!.world.ports.brain.query({ role: 'staff', purpose: 'workspace' });
+        return r.records.some((rec) => rec.body.includes('Stencil ready'));
+      }),
+    ).toBe(true);
+  });
+});

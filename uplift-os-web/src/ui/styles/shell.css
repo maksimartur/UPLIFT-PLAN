@@ -1,0 +1,506 @@
+/* The frame around every view: name, everyday navigation, cloud, the view, and the bottom dock.
+ *
+ * The parts are direct children of .shell so one navigation element can sit in the top row on
+ * a desk screen and under the dock on an upright iPhone without being rendered twice.
+ */
+
+.shell {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: calc(var(--pad) + var(--col-marks)) minmax(0, 1fr) auto;
+  grid-template-rows: var(--bar) minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name nav right'
+    'view view view'
+    'dock dock dock';
+  background: var(--paper);
+}
+
+/* ---------- top row ---------- */
+
+.bar__name {
+  grid-area: name;
+  align-self: center;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-left: var(--pad);
+  white-space: nowrap;
+  font-size: var(--t-body);
+}
+
+.bar__mark {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.bar__place {
+  color: var(--graphite);
+  font-size: var(--t-small);
+}
+
+.bar__right {
+  grid-area: right;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding-right: var(--pad);
+  white-space: nowrap;
+  font-size: var(--t-small);
+}
+
+.bar__clock {
+  font-weight: 650;
+}
+
+.bar__demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--graphite);
+}
+
+.bar__who {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+/* ---------- everyday navigation ---------- */
+
+.nav {
+  grid-area: nav;
+  align-self: center;
+  display: flex;
+  align-items: stretch;
+  gap: clamp(18px, 2.2cqw, 30px);
+  min-width: 0;
+}
+
+.nav__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: calc(var(--t-body) + 1px);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--ink);
+  position: relative;
+}
+
+.nav__item[aria-current='page'] {
+  font-weight: 750;
+}
+
+.nav__item[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9px;
+  border-bottom: 3px solid var(--ink);
+}
+
+.nav__item:hover .nav__label {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.nav__item:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.nav__count {
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the cloud ---------- */
+
+.cloud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  margin-right: -9px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.cloud-btn:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 0;
+}
+
+.cloud {
+  overflow: visible;
+}
+
+.cloud__body {
+  animation: uos-drift 5.5s ease-in-out infinite alternate;
+}
+
+.cloud-btn:hover .cloud__body {
+  fill: var(--ink);
+}
+
+.cloud__drop {
+  opacity: 0;
+}
+
+.cloud--thinking .cloud__drop {
+  animation: uos-drop 1.25s ease-in-out infinite;
+}
+
+.cloud--thinking .cloud__drop--2 {
+  animation-delay: 0.18s;
+}
+
+.cloud--thinking .cloud__drop--3 {
+  animation-delay: 0.36s;
+}
+
+.cloud--thinking .cloud__body {
+  animation: none;
+}
+
+/* Busy: drops held still. Unavailable: dashed outline. Readable with motion off. */
+.cloud--busy .cloud__drop {
+  opacity: 1;
+}
+
+.cloud--busy .cloud__body,
+.cloud--unavailable .cloud__body {
+  animation: none;
+}
+
+.cloud--unavailable .cloud__body {
+  stroke-dasharray: 2.6 2.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud--thinking .cloud__drop {
+    opacity: 1;
+  }
+  .cloud--thinking .cloud__drop--2 {
+    opacity: 0.55;
+  }
+  .cloud--thinking .cloud__drop--3 {
+    opacity: 0.25;
+  }
+}
+
+/* ---------- the view ---------- */
+
+.view {
+  grid-area: view;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: clamp(12px, 2.2cqh, 28px) var(--pad) 40px;
+  scroll-padding-bottom: 24px;
+}
+
+/* Room kept below the last line after a tap made the view shorter, so the page does not move under
+   the finger (mount.ts, keepPlace). Zero unless set. */
+.view::after {
+  content: '';
+  display: block;
+  height: var(--room-below, 0px);
+}
+
+.view:focus {
+  outline: none;
+}
+
+/* ---------- bottom dock: the composer ---------- */
+
+.dock {
+  grid-area: dock;
+  display: grid;
+  grid-template-columns: var(--col-marks) minmax(0, 1fr) var(--col-verbs);
+  column-gap: 0;
+  align-items: center;
+  margin: 0;
+  padding: 10px var(--pad);
+  border-top: var(--rule);
+  background: var(--paper);
+}
+
+.dock__about {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding-right: 16px;
+  font-size: var(--t-small);
+  line-height: 1.25;
+}
+
+/* Wraps to a second line rather than being cut off where the margin is narrow. */
+.dock__about-text {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.dock__about-text b {
+  font-weight: 750;
+}
+
+.dock__field {
+  min-height: var(--tap);
+}
+
+.dock__send {
+  margin-left: 32px;
+}
+
+.dock__state {
+  grid-column: 2 / -1;
+  margin-top: 6px;
+  font-size: var(--t-small);
+  color: var(--graphite);
+}
+
+/* Why the last question was held: it explains a press that did nothing, so it is in black. */
+.dock__state--notice {
+  color: var(--ink);
+}
+
+/* ---------- live region ---------- */
+
+.live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- narrow: an iPhone held upright ---------- */
+
+@container uos (max-width: 699px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: var(--bar) minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'name right'
+      'view view'
+      'dock dock'
+      'nav nav';
+  }
+
+  /* Navigation moves under the dock, in reach of a thumb. Flat and full width. */
+  .nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    padding: 0 8px;
+    border-top: var(--rule-hair);
+  }
+
+  .nav__item {
+    justify-content: center;
+    min-height: 52px;
+    font-size: 15px;
+  }
+
+  .nav__item[aria-current='page']::after {
+    left: 14px;
+    right: 14px;
+    bottom: 10px;
+  }
+
+  .bar__right {
+    gap: 10px;
+  }
+
+  .bar__place,
+  .bar__who-name,
+  .bar__clock-day {
+    display: none;
+  }
+
+  .dock {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 8px var(--pad);
+  }
+
+  .dock__about {
+    padding-right: 10px;
+  }
+
+  .dock__about-text {
+    display: none;
+  }
+
+  .dock__send {
+    margin-left: 8px;
+    padding: 0 14px;
+  }
+
+  .dock__state {
+    grid-column: 1 / -1;
+  }
+
+  .view {
+    padding-top: 6px;
+    padding-bottom: 28px;
+  }
+}
+
+/* ---------- the narrowest phones (320 px): the top row keeps every part, a little closer ---------- */
+
+/* The right side is wider than the room beside UPLIFT below 360 px with the owner's System link,
+   and below 320 px without it. Where it fits, it stays as it is. */
+@container uos (max-width: 359px) {
+  .shell[data-role='owner'] .bar__right {
+    gap: 6px;
+  }
+
+  .shell[data-role='owner'] .bar__demo {
+    gap: 5px;
+  }
+
+  /* "Demo" beside the hatched mark; a screen reader still hears "Demo data". */
+  .shell[data-role='owner'] .bar__demo-more {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+@container uos (max-width: 319px) {
+  .bar__right {
+    gap: 6px;
+  }
+
+  .bar__demo {
+    gap: 5px;
+  }
+
+  .bar__demo-more {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+/* ---------- tablet width at desk height: the navigation gets its own row ---------- */
+
+@container uos (min-width: 700px) and (max-width: 1179px) and (min-height: 520px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: var(--bar) auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name right'
+      'nav nav'
+      'view view'
+      'dock dock';
+  }
+
+  .nav {
+    padding: 0 var(--pad);
+    gap: 28px;
+  }
+
+  .bar__right {
+    gap: 18px;
+  }
+}
+
+@container uos (min-width: 700px) and (max-width: 899px) and (min-height: 520px) {
+  .bar__clock-day {
+    display: none;
+  }
+}
+
+/* The marks column is at its narrowest here: "UPLIFT AI about this booking event" takes three
+   lines rather than being cut. */
+@container uos (min-width: 700px) and (max-width: 1179px) and (min-height: 520px) {
+  .dock__about-text {
+    -webkit-line-clamp: 3;
+  }
+}
+
+/* ---------- short: an iPhone on its side ---------- */
+
+@container uos (min-width: 700px) and (max-height: 519px) {
+  .shell {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .bar__name {
+    padding-right: 22px;
+  }
+
+  .bar__place,
+  .bar__who-name {
+    display: none;
+  }
+
+  .bar__right {
+    gap: 14px;
+  }
+
+  .nav {
+    gap: 20px;
+  }
+
+  .bar__clock-day {
+    display: none;
+  }
+
+  .nav__item[aria-current='page']::after {
+    bottom: 5px;
+  }
+
+  .dock {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 6px var(--pad);
+  }
+
+  .dock__about {
+    padding-right: 14px;
+  }
+
+  .dock__send {
+    margin-left: 12px;
+  }
+
+  .view {
+    padding-top: 2px;
+    padding-bottom: 12px;
+  }
+}

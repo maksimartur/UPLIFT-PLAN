@@ -1,0 +1,454 @@
+/*
+ * The sheet: statements stacked in rank order. Every statement is a row with the same three
+ * alignments — marks at the left, the sentence in the middle, its one verb at the right.
+ *
+ *   when   | say .......................
+ *   state  | detail              | verb
+ */
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-row);
+  max-width: 1360px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--col-marks) minmax(0, 1fr) var(--col-verbs);
+  grid-template-areas:
+    'when say say'
+    'state detail verb';
+  column-gap: 0;
+  row-gap: 14px;
+  align-items: start;
+}
+
+.row__when {
+  grid-area: when;
+  align-self: end;
+  padding-right: 20px;
+  padding-bottom: 0.5em;
+}
+
+.row--1 .row__when {
+  padding-bottom: 1.1em;
+}
+
+.row__say {
+  grid-area: say;
+  min-width: 0;
+}
+
+.row__state {
+  grid-area: state;
+  padding-right: 20px;
+  min-width: 0;
+}
+
+.row__detail {
+  grid-area: detail;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 40px;
+  max-width: 880px;
+}
+
+.row__lists {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* Its own width decides where NOT HERE YET goes, whatever the screen around it. */
+  container: lists / inline-size;
+}
+
+.row__verb {
+  grid-area: verb;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Who is here: each line ends in its own NOT HERE YET. */
+.times--here {
+  grid-template-columns: max-content max-content minmax(0, 1fr) auto;
+  row-gap: 6px;
+}
+
+/* A held press is said under its sentence, across the sentence and verb columns. */
+.times--here .held-press {
+  grid-column: 3 / -1;
+  margin: 0 0 6px;
+}
+
+/* The button is taller than a line of text, so it is centred on the sentence's first line. */
+.times__verb {
+  align-self: start;
+  margin-top: calc((1.5em - 36px) / 2);
+  padding-left: 8px;
+}
+
+/* Too narrow for the sentence and the button side by side: the button goes under its sentence. */
+@container lists (max-width: 499px) {
+  .times--here {
+    grid-template-columns: max-content max-content minmax(0, 1fr);
+    row-gap: 2px;
+  }
+
+  .times--here .times__verb {
+    grid-column: 3;
+    justify-self: start;
+    margin-top: 0;
+    padding: 2px 0 8px;
+  }
+}
+
+/* Notices are one line: mark | what it means for the desk. */
+.notices {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.row--4 {
+  grid-template-areas:
+    'when say say'
+    '. detail detail';
+  row-gap: 4px;
+  align-items: baseline;
+}
+
+.row--4 .row__when {
+  align-self: baseline;
+  padding-bottom: 0;
+}
+
+.row--4 .row__say {
+  max-width: 880px;
+}
+
+.sheet__foot {
+  padding-left: var(--col-marks);
+}
+
+/* The photo thumbnail is a way in, so it is a button. */
+.thumb {
+  display: block;
+  width: 100%;
+  max-width: 132px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.thumb:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* ---------- demo photo ---------- */
+
+.demo-photo {
+  display: block;
+  margin: 0;
+}
+
+.demo-photo__frame {
+  border: 2px solid var(--ink);
+  background: var(--wash);
+  line-height: 0;
+  overflow: hidden;
+}
+
+.demo-photo__art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 320 / 220;
+}
+
+.demo-photo__mark {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  font-size: var(--t-small);
+  color: var(--graphite);
+  line-height: 1.2;
+}
+
+.demo-photo--large .demo-photo__mark {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+/* ---------- answers asked with nothing open ---------- */
+
+.desk-answers {
+  margin-top: var(--gap-row);
+  padding-top: 24px;
+  padding-left: var(--col-marks);
+  border-top: var(--rule-dash);
+  max-width: 1360px;
+}
+
+/* ---------- narrow: one column, verb full width under its statement ---------- */
+
+@container uos (max-width: 699px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'say'
+      'when'
+      'state'
+      'detail'
+      'verb';
+    row-gap: 8px;
+  }
+
+  .row__when,
+  .row--1 .row__when {
+    align-self: start;
+    padding: 0;
+    color: var(--graphite);
+  }
+
+  /* State and time share one line under the sentence. */
+  .row--1 {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'say say'
+      'state when'
+      'detail detail'
+      'verb verb';
+    column-gap: 12px;
+  }
+
+  .row--1 .row__when {
+    align-self: baseline;
+  }
+
+  .row__state {
+    padding: 0;
+  }
+
+  .row__detail {
+    padding-right: 0;
+  }
+
+  .row__verb {
+    margin-top: 6px;
+  }
+
+  .row--1 .btn--tall {
+    min-height: 54px;
+  }
+
+  /* The newest arrival keeps its picture beside the sentence. */
+  .row--2 {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'when when'
+      'say state'
+      'detail detail'
+      'verb verb';
+    column-gap: 12px;
+  }
+
+  .row--2 .thumb {
+    width: 84px;
+  }
+
+  .row--2 .demo-photo--thumb .demo-photo__mark span {
+    font-size: 12px;
+  }
+
+  /* The review statement keeps its verb beside it. */
+  .row--3 {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'say verb'
+      'when verb'
+      'detail detail';
+    column-gap: 12px;
+    align-items: center;
+  }
+
+  .row--3 .row__state {
+    display: none;
+  }
+
+  .row--3 .row__verb {
+    margin-top: 0;
+  }
+
+  .row--3 .btn--block {
+    width: auto;
+  }
+
+  /* Notice sentences share one left edge whatever the state word (Stale, Offline, Unknown), and
+     an owner's System link sits under its own sentence. */
+  .notices {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 16px;
+  }
+
+  .row--4 {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'when say'
+      '.    detail';
+    column-gap: 12px;
+  }
+
+  .notices .row--4 {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .row--4 .row__when {
+    color: var(--ink);
+  }
+
+  .sheet__foot,
+  .desk-answers {
+    padding-left: 0;
+  }
+
+  .times {
+    column-gap: 9px;
+  }
+
+  .times__row--roomy {
+    display: none;
+  }
+
+  .times__row--compact {
+    display: grid;
+  }
+
+  /* On a phone NOT HERE YET is a size a thumb can hit. */
+  .times--here .btn--small {
+    min-height: 40px;
+  }
+
+  .row--2 .row__when {
+    color: var(--ink);
+  }
+
+  /* The count, the sentence and the verb are enough on a phone; the list is one tap away. */
+  .row--3 .times {
+    display: none;
+  }
+}
+
+/* ---------- short: three statements side by side, verbs on one line ---------- */
+
+@container uos (min-width: 700px) and (max-height: 519px) {
+  .sheet--today {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.05fr) minmax(0, 0.8fr);
+    column-gap: 26px;
+    row-gap: 8px;
+    align-items: stretch;
+    max-width: none;
+  }
+
+  .sheet--today .row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .sheet--today .row__when,
+  .sheet--today .row--1 .row__when {
+    order: 2;
+    align-self: start;
+    padding: 0;
+    color: var(--graphite);
+  }
+
+  .sheet--today .row__say {
+    order: 1;
+  }
+
+  .sheet--today .row__state {
+    order: 3;
+    padding: 0;
+  }
+
+  /* With so little height the verb sits right under its sentence, above the detail. */
+  .sheet--today .row__verb {
+    order: 4;
+    padding: 4px 0 6px;
+  }
+
+  .sheet--today .row__detail {
+    order: 5;
+    padding-right: 0;
+  }
+
+  .sheet--today .times__row--roomy {
+    display: none;
+  }
+
+  .sheet--today .times__row--compact {
+    display: grid;
+  }
+
+  .sheet--today .row--2 .row__when {
+    color: var(--ink);
+  }
+
+  .sheet--today .row--1 .btn--tall {
+    min-height: var(--tap);
+  }
+
+  .sheet--today .row--2 .row__state {
+    display: none;
+  }
+
+  .sheet--today .notices,
+  .sheet--today .sheet__foot {
+    grid-column: 1 / -1;
+  }
+
+  .sheet--today .notices {
+    gap: 4px;
+  }
+
+  .sheet--today .row--4 {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: 'when say' '. detail';
+    column-gap: 12px;
+    row-gap: 0;
+  }
+
+  .sheet--today .row--4 .row__when {
+    order: 0;
+    color: var(--ink);
+    align-self: baseline;
+  }
+
+  .sheet--today .row--4 .row__say {
+    max-width: none;
+  }
+
+  .sheet__foot,
+  .desk-answers {
+    padding-left: 0;
+  }
+
+  .times {
+    column-gap: 8px;
+    line-height: 1.4;
+  }
+}

@@ -1,0 +1,262 @@
+/*
+ * Inbox: what came in today, newest first, one row per source ID.
+ *
+ * The list keeps the sheet's three alignments. The time leads the sentence column, the way
+ * "Then 12:30" does on Today:
+ *
+ *   mark  | time  Photo from Tomás Vidal: “reference for today”   | verb
+ *   thumb |       Text message, studio line, for the 12:30 visit.  |
+ */
+
+/* The heading and any connection problem read as one block: the problem changes how to read
+   the list, so it sits right under the heading, before the list. */
+.inbox__top {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.inbox__head .row__detail {
+  gap: 6px;
+}
+
+.inbox__head .t-body {
+  text-wrap: pretty;
+}
+
+/* The heading has no verb, so its sentences may run on into the verb column. */
+@container uos (min-width: 700px) {
+  .inbox__head {
+    grid-template-areas:
+      'when say say'
+      'state detail detail';
+  }
+}
+
+/* ---------- the list ---------- */
+
+.intake {
+  display: grid;
+  grid-template-columns: var(--col-marks) max-content minmax(0, 1fr) var(--col-verbs);
+  row-gap: 26px;
+  font-size: var(--t-body);
+  line-height: 1.5;
+}
+
+.intake__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  grid-template-areas:
+    'thumb time what verb'
+    'thumb .    what verb';
+  row-gap: 10px;
+  align-items: baseline;
+}
+
+.intake__row--new {
+  grid-template-areas:
+    'state time what verb'
+    'thumb .    what verb';
+}
+
+.intake__state {
+  grid-area: state;
+  padding-right: 20px;
+  line-height: 1.5;
+}
+
+.intake__time {
+  grid-area: time;
+  padding-right: 14px;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.intake__what {
+  grid-area: what;
+  min-width: 0;
+  max-width: 880px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 40px;
+}
+
+.intake__line {
+  overflow-wrap: anywhere;
+}
+
+.intake__meta {
+  overflow-wrap: anywhere;
+}
+
+.intake__thumb {
+  grid-area: thumb;
+  align-self: start;
+  max-width: 132px;
+}
+
+.intake__verb {
+  grid-area: verb;
+  align-self: start;
+}
+
+/* Only the next useful action has a verb. Every other row has an empty verb column, so its
+   sentence may run on into it, as the heading does, instead of wrapping in a narrow column. */
+@container uos (min-width: 700px) {
+  .intake__row:not(.intake__row--next) {
+    grid-template-areas:
+      'thumb time what what'
+      'thumb .    what what';
+  }
+
+  .intake__row--new:not(.intake__row--next) {
+    grid-template-areas:
+      'state time what what'
+      'thumb .    what what';
+  }
+}
+
+/* The next useful action: the newest arrival nobody has opened. One step up in size. */
+.intake__row--next .intake__time,
+.intake__row--next .intake__line {
+  font-size: var(--t-notice);
+  line-height: 1.4;
+}
+
+.intake__row--next .intake__line {
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+/* ---------- narrow: an iPhone held upright ---------- */
+
+@container uos (max-width: 699px) {
+  .inbox__top {
+    gap: 18px;
+  }
+
+  /* Notices line up through the shared rule in sheet.css. */
+
+  .intake {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  /* The time column is wide enough for a clock; an older row's date ("Nov 30") may widen it. */
+  .intake__row {
+    grid-column: auto;
+    grid-template-columns: minmax(3.3em, max-content) minmax(0, 1fr);
+    grid-template-areas:
+      'time what'
+      'verb verb';
+    column-gap: 10px;
+    row-gap: 4px;
+  }
+
+  .intake__row--new {
+    grid-template-areas:
+      'state state'
+      'time  what'
+      'verb  verb';
+  }
+
+  /* A photo keeps its picture beside the sentence, as the newest arrival does on Today. */
+  .intake__row--photo {
+    grid-template-columns: minmax(3.3em, max-content) minmax(0, 1fr) 100px;
+    grid-template-areas:
+      'time what thumb'
+      'verb verb verb';
+  }
+
+  .intake__row--new.intake__row--photo {
+    grid-template-areas:
+      'state state thumb'
+      'time  what  thumb'
+      'verb  verb  verb';
+  }
+
+  .intake__state {
+    padding-right: 0;
+  }
+
+  .intake__time {
+    padding-right: 0;
+  }
+
+  .intake__what {
+    max-width: none;
+    padding-right: 0;
+  }
+
+  .intake__thumb {
+    width: 100px;
+  }
+
+  .intake__verb {
+    margin-top: 10px;
+  }
+}
+
+/* ---------- the smallest phones ---------- */
+
+/* Beside a 100px picture the sentence would be a column of two or three words a line (under
+   about 170px up to a 375px phone), so the picture goes under the sentence and the sentence keeps
+   the width. */
+@container uos (max-width: 374px) {
+  .intake__row--photo {
+    grid-template-columns: minmax(3.3em, max-content) minmax(0, 1fr);
+    grid-template-areas:
+      'time what'
+      '.    thumb'
+      'verb verb';
+  }
+
+  .intake__row--new.intake__row--photo {
+    grid-template-areas:
+      'state state'
+      'time  what'
+      '.     thumb'
+      'verb  verb';
+  }
+
+  .intake__row--photo .intake__thumb {
+    margin-top: 6px;
+  }
+}
+
+/* ---------- short: an iPhone on its side ---------- */
+
+@container uos (min-width: 700px) and (max-height: 519px) {
+  .inbox__top {
+    gap: 12px;
+  }
+
+  .inbox__head {
+    row-gap: 8px;
+  }
+
+  .intake {
+    row-gap: 16px;
+  }
+
+  .intake__row {
+    row-gap: 6px;
+  }
+
+  .intake__what {
+    padding-right: 24px;
+  }
+
+  .intake__thumb {
+    max-width: 96px;
+  }
+
+  .sheet--inbox .sheet__foot {
+    padding-left: var(--col-marks);
+  }
+}

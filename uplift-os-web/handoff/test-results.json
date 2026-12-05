@@ -1,0 +1,64 @@
+{
+ "ranAt": "2026-12-05T08:01:15.046Z",
+ "durationMs": 2469,
+ "environment": {
+  "node": "v22.23.5",
+  "typescript": "6.0.2",
+  "playwright": "1.63.0",
+  "browser": "Chromium (headless), bundled with Playwright",
+  "platform": "linux x64"
+ },
+ "typecheck": {
+  "ok": true,
+  "errors": 0,
+  "firstErrors": [],
+  "durationMs": 860
+ },
+ "build": {
+  "ok": true,
+  "error": null
+ },
+ "unit": {
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "flaky": 0,
+  "exitCode": 0,
+  "durationMs": 156,
+  "files": 1,
+  "tests": [
+   {
+    "file": "tests/unit/smoke.test.ts",
+    "name": "slice runs end to end against the sample ports",
+    "status": "passed",
+    "durationMs": 10.74,
+    "error": null
+   }
+  ]
+ },
+ "e2e": {
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "flaky": 0,
+  "exitCode": 0,
+  "durationMs": 1027,
+  "projects": [
+   ""
+  ],
+  "tests": [
+   {
+    "file": "smoke.spec.ts",
+    "name": "artifact opens from disk",
+    "project": "",
+    "status": "passed",
+    "durationMs": 123,
+    "error": null
+   }
+  ],
+  "note": null
+ },
+ "ok": true
+}

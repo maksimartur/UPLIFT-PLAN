@@ -1,0 +1,362 @@
+/**
+ * Mount one UPLIFT OS workspace inside any element.
+ *
+ * The workspace lives in a shadow root and sizes itself to its host (container queries, no
+ * viewport units, nothing fixed to the window), so the same code runs full-screen and inside
+ * the desktop and iPhone frames of the handoff page.
+ */
+import { render } from './core/vdom.ts';
+import type { Role } from './core/types.ts';
+import type { AppState, FocusTarget } from './core/workspace.ts';
+import type { Store } from './core/store.ts';
+import { PRESS_GAP_MS, createStore } from './core/store.ts';
+import type { ProviderStatus } from './seams/ai.ts';
+import type { DemoWorld, Scenario } from './sample/world.ts';
+import { DEMO_OWNER, DEMO_STAFF, createDemoWorld } from './sample/world.ts';
+import { App } from './ui/app.tsx';
+import { STYLES } from './ui/styles/index.ts';
+
+export interface MountOptions {
+  scenario?: Scenario;
+  role?: Role;
+  aiStatus?: ProviderStatus;
+  /** Milliseconds the demo provider takes to answer. */
+  aiDelayMs?: number;
+  /** `auto` delivers the demo photo shortly after load; `manual` waits for `deliverPhoto()`. */
+  arrival?: 'auto' | 'manual';
+  arrivalDelayMs?: number;
+  /**
+   * Mount on a studio that other surfaces already share (the handoff page does this). The
+   * caller owns it: arrival is then manual, and loading a scenario starts a private studio.
+   */
+  world?: DemoWorld;
+}
+
+/** Preview controls. A live build would not have these. */
+export interface Controller {
+  readonly root: ShadowRoot;
+  getState(): AppState;
+  store(): Store;
+  scenario(): Scenario;
+  setRole(role: Role): Promise<void>;
+  loadScenario(scenario: Scenario): Promise<void>;
+  setAiStatus(status: ProviderStatus): Promise<void>;
+  getAiStatus(): ProviderStatus;
+  /** Deliver the demo photo now. Calling it again delivers the same source ID again. */
+  deliverPhoto(): void;
+  /** The demo studio behind this desk, so a test can send through its booking page. */
+  world(): DemoWorld;
+  /** Resolves after pending renders have been applied. */
+  settled(): Promise<void>;
+  destroy(): void;
+}
+
+let sharedSheet: CSSStyleSheet | null = null;
+
+function adoptStyles(root: ShadowRoot): void {
+  try {
+    if (!sharedSheet) {
+      sharedSheet = new CSSStyleSheet();
+      sharedSheet.replaceSync(STYLES);
+    }
+    root.adoptedStyleSheets = [sharedSheet];
+  } catch {
+    const style = document.createElement('style');
+    style.textContent = STYLES;
+    root.appendChild(style);
+  }
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+export function mountUpliftOS(host: HTMLElement, options: MountOptions = {}): Controller {
+  const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
+  adoptStyles(root);
+  const container = document.createElement('div');
+  container.className = 'uos';
+  root.appendChild(container);
+
+  // Nouns are links (`<a href="#">`) so they wrap like text. They open things inside the
+  // workspace; they never navigate the page that hosts it.
+  container.addEventListener('click', (event) => {
+    for (const node of event.composedPath()) {
+      if (node === container) break;
+      if (node instanceof HTMLAnchorElement && node.getAttribute('href') === '#') {
+        event.preventDefault();
+        break;
+      }
+    }
+  });
+
+  let world: DemoWorld;
+  let store: Store;
+  let role: Role = options.role ?? 'staff';
+  let destroyed = false;
+  let scheduled = false;
+  let pendingFocus: FocusTarget | null = null;
+  /** How the press that asked for the pending focus move was made. */
+  let pendingBy: 'pointer' | 'keyboard' | null = null;
+  let arrivalTimer: ReturnType<typeof setTimeout> | null = null;
+  let settleWaiters: Array<() => void> = [];
+
+  const CHECK_IN = '[data-testid="check-in"]';
+  const NOT_HERE = '[data-testid="not-here-yet"]';
+  /** Where the focused CHECK IN sat among the others at the last render; -1 when focus was elsewhere. */
+  let focusedCheckIn = -1;
+  /** The visit whose NOT HERE YET had focus at the last render; null when focus was elsewhere. */
+  let focusedNotHere: string | null = null;
+  /** When a CHECK IN or NOT HERE YET was last clicked or tapped (performance.now), or -Infinity. */
+  let visitPressedAt = -Infinity;
+  /** Room kept below the view's last line, in px. */
+  let roomBelow = 0;
+  /** The view and open item drawn at the last render. */
+  let renderedKey = '';
+
+  // One press, one action, for every control. After a CHECK IN or NOT HERE YET the view redraws,
+  // and the second click of a double-click lands on whatever took that spot: OPEN CALENDAR in place
+  // of Today's last CHECK IN, a name, a link. A click on another control that lands on the spot of
+  // the last CHECK IN or NOT HERE YET inside the gap is that second click, and is ignored. CHECK IN
+  // and NOT HERE YET themselves go to the store, which holds the press and says so where it may
+  // have been meant (store.ts, relation).
+  container.addEventListener(
+    'click',
+    (event) => {
+      if (!(event instanceof MouseEvent) || event.detail === 0) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const control = target?.closest('button, a[href], input, select, textarea, summary, [role="button"]') ?? null;
+      if (!control) return;
+      if (control.matches(`${CHECK_IN}, ${NOT_HERE}`)) {
+        visitPressedAt = performance.now();
+        return;
+      }
+      if (!store.landsOnLastPress({ x: event.clientX, y: event.clientY })) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    true,
+  );
+
+  // A tapped CHECK IN or NOT HERE YET can make the view shorter: a row leaves the Here list. When
+  // the view is scrolled to its end, the browser would pull everything down to fill the gap, and
+  // the next tap would land on whatever moved under the finger. Instead the view keeps its place,
+  // with that much room left below the last line; the room goes as the person scrolls back up, and
+  // when the view or the open item changes.
+
+  function setRoom(px: number): void {
+    roomBelow = Math.max(0, Math.ceil(px));
+    if (roomBelow > 0) container.style.setProperty('--room-below', `${roomBelow}px`);
+    else container.style.removeProperty('--room-below');
+  }
+
+  function viewElement(): HTMLElement | null {
+    return container.querySelector<HTMLElement>('main.view');
+  }
+
+  /** The view and the open item: the view keeps its place only while these stay the same. */
+  function placeKey(): string {
+    const s = store.getState();
+    return `${s.view}|${s.itemId ?? ''}`;
+  }
+
+  function keepPlace(before: { top: number; key: string } | null): void {
+    const view = viewElement();
+    if (!view || !before) return;
+    if (before.key !== renderedKey) {
+      setRoom(0);
+      return;
+    }
+    if (performance.now() - visitPressedAt >= PRESS_GAP_MS) return;
+    // Only when the old place is out of reach: the view got shorter under a view scrolled to its end.
+    const reach = view.scrollHeight - view.clientHeight;
+    if (before.top <= reach + 0.5) return;
+    setRoom(roomBelow + (before.top - reach));
+    view.scrollTop = before.top;
+  }
+
+  container.addEventListener(
+    'scroll',
+    (event) => {
+      if (roomBelow === 0) return;
+      const view = event.target instanceof HTMLElement && event.target.matches('main.view') ? event.target : null;
+      if (!view) return;
+      const needed = view.scrollTop + view.clientHeight - (view.scrollHeight - roomBelow);
+      if (needed < roomBelow - 0.5) setRoom(needed);
+    },
+    true,
+  );
+
+  function noteFocusedCheckIn(): void {
+    const active = root.activeElement;
+    if (!(active instanceof HTMLElement) || !active.isConnected) return; // focus already lost: keep the last place
+    focusedCheckIn = active.matches(CHECK_IN) ? Array.from(container.querySelectorAll<HTMLElement>(CHECK_IN)).indexOf(active) : -1;
+    focusedNotHere = active.matches(NOT_HERE) ? active.getAttribute('data-visit-id') : null;
+  }
+
+  function headingFocus(): HTMLElement | null {
+    return container.querySelector<HTMLElement>('[data-focus="item-heading"]') ?? container.querySelector<HTMLElement>('[data-focus="view-heading"]');
+  }
+
+  function applyFocus(target: FocusTarget, by: 'pointer' | 'keyboard' | null): void {
+    // After a click or a tap the page must not move: a second tap would land on whatever scrolled
+    // under the finger. Keyboard focus still goes to the next control, and scrolls it into view.
+    const preventScroll = by === 'pointer';
+    if (target === 'after-check-in') {
+      // Only step in when the pressed button is gone and keyboard focus went with it.
+      const active = root.activeElement;
+      const pressed = focusedCheckIn;
+      focusedCheckIn = -1;
+      if ((active instanceof HTMLElement && active.isConnected) || pressed === -1) return;
+      const left = Array.from(container.querySelectorAll<HTMLElement>(CHECK_IN));
+      const next = left[Math.min(pressed, left.length - 1)] ?? null;
+      (next ?? headingFocus())?.focus({ preventScroll });
+      return;
+    }
+    if (target === 'after-not-here') {
+      // The pressed NOT HERE YET is gone. The visit's own CHECK IN is where it was, when the view
+      // shows one; a second press of Enter there is held back by the store's double-press guard.
+      const active = root.activeElement;
+      const visitId = focusedNotHere;
+      focusedNotHere = null;
+      if ((active instanceof HTMLElement && active.isConnected) || visitId === null) return;
+      const own = Array.from(container.querySelectorAll<HTMLElement>(CHECK_IN)).find((el) => el.getAttribute('data-visit-id') === visitId) ?? null;
+      (own ?? headingFocus())?.focus({ preventScroll });
+      return;
+    }
+    const all = container.querySelectorAll<HTMLElement>(`[data-focus="${target}"]`);
+    const el = all.length > 0 ? all[all.length - 1]! : null;
+    if (!el) return;
+    if (target === 'answer') {
+      // Reveal the newest answer without taking focus away from the composer.
+      el.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      return;
+    }
+    el.focus({ preventScroll: false });
+  }
+
+  function flush(): void {
+    scheduled = false;
+    if (destroyed) return;
+    noteFocusedCheckIn();
+    const view = viewElement();
+    const before = view ? { top: view.scrollTop, key: renderedKey } : null;
+    render(App({ state: store.getState(), store }), container);
+    renderedKey = placeKey();
+    keepPlace(before);
+    if (pendingFocus) {
+      const target = pendingFocus;
+      const by = pendingBy;
+      pendingFocus = null;
+      pendingBy = null;
+      applyFocus(target, by);
+    }
+    const waiters = settleWaiters;
+    settleWaiters = [];
+    for (const done of waiters) done();
+  }
+
+  function schedule(): void {
+    if (scheduled || destroyed) return;
+    scheduled = true;
+    queueMicrotask(flush);
+  }
+
+  function clearArrival(): void {
+    if (arrivalTimer !== null) clearTimeout(arrivalTimer);
+    arrivalTimer = null;
+  }
+
+  let shared: DemoWorld | null = options.world ?? null;
+
+  async function start(scenario: Scenario, aiStatus: ProviderStatus): Promise<void> {
+    clearArrival();
+    if (store) store.dispose();
+    setRoom(0);
+    world = shared ?? createDemoWorld({ scenario, aiStatus, aiDelayMs: options.aiDelayMs });
+    const current = world;
+    store = createStore({
+      ports: world.ports,
+      now: world.now,
+      role,
+      viewers: { staff: DEMO_STAFF, owner: DEMO_OWNER },
+      mode: 'demo',
+      review: world.review,
+      changes: (listener) => current.onChange(listener),
+    });
+    store.subscribe(schedule);
+    store.onFocus((target, by) => {
+      pendingFocus = target;
+      pendingBy = by;
+      schedule();
+    });
+    schedule();
+    await store.init();
+    if (destroyed) return;
+    if (!shared && (options.arrival ?? 'auto') === 'auto') {
+      arrivalTimer = setTimeout(() => {
+        arrivalTimer = null;
+        if (!destroyed && world === current) current.deliverPhoto();
+      }, options.arrivalDelayMs ?? 2600);
+    }
+  }
+
+  // Escape closes the open item, unless the person is in the middle of typing something.
+  function onKeyDown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const active = root.activeElement as HTMLElement | null;
+    const typing = active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement;
+    if (typing) {
+      active.blur();
+      const back = container.querySelector<HTMLElement>('[data-testid="cloud"]');
+      if (active.getAttribute('data-focus') === 'composer' && back) back.focus();
+      return;
+    }
+    if (store.getState().itemId) store.closeItem();
+  }
+  container.addEventListener('keydown', onKeyDown);
+
+  void start(options.world?.scenario ?? options.scenario ?? 'default', options.aiStatus ?? 'ready');
+
+  return {
+    root,
+    getState: () => store.getState(),
+    store: () => store,
+    scenario: () => world.scenario,
+    async setRole(next) {
+      role = next;
+      await store.setRole(next);
+    },
+    async loadScenario(scenario) {
+      shared = null;
+      await start(scenario, world.getAiStatus());
+    },
+    async setAiStatus(status) {
+      world.setAiStatus(status);
+      await store.refreshProvider();
+    },
+    getAiStatus: () => world.getAiStatus(),
+    deliverPhoto() {
+      clearArrival();
+      world.deliverPhoto();
+    },
+    world: () => world,
+    settled() {
+      return new Promise<void>((resolve) => {
+        // Two macrotask turns let async store actions and their renders finish.
+        setTimeout(() => {
+          if (!scheduled) resolve();
+          else settleWaiters.push(resolve);
+        }, 0);
+      });
+    },
+    destroy() {
+      destroyed = true;
+      clearArrival();
+      store.dispose();
+      container.removeEventListener('keydown', onKeyDown);
+      render(null, container);
+      container.remove();
+    },
+  };
+}

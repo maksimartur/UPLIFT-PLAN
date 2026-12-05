@@ -1,0 +1,176 @@
+/* An item in context: the item at the left, UPLIFT AI beside it behind a dashed rule. */
+
+.context-page {
+  max-width: 1360px;
+}
+
+.context__back {
+  margin-bottom: 10px;
+}
+
+.context__back .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+.context__title {
+  margin-bottom: clamp(16px, 2.4cqh, 28px);
+  max-width: 22em;
+}
+
+.context {
+  display: grid;
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.context__item {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-right: clamp(28px, 4cqw, 56px);
+  min-width: 0;
+}
+
+/*
+ * Each side answers to its own width, whatever the window: a line of text and its verb sit side
+ * by side while the side is wide enough, and the verb goes under its text when it is not.
+ * Inside a side, cqw and cqi are the side's width, not the desk's.
+ */
+.context__item,
+.context__ai {
+  container: side / inline-size;
+}
+
+.context__item .demo-photo--large {
+  max-width: clamp(260px, 44cqh, 420px);
+}
+
+.context__block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.context__label {
+  font-size: var(--t-body);
+  font-weight: 400;
+  color: var(--graphite);
+}
+
+/* Text first, its verb after it: the text takes the room that is left, the verb its full label. */
+.linked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 20px;
+  row-gap: 10px;
+}
+
+/* Too narrow for the text and the verb side by side: the verb goes under its text. */
+@container side (max-width: 439px) {
+  .linked {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .linked > .btn {
+    justify-self: start;
+  }
+}
+
+.quote {
+  /* The subhead size, measured against the side it sits in (the type tokens measure the desk). */
+  font-size: clamp(24px, 5.4cqi, 28px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  padding: 18px 20px;
+  background: var(--wash);
+  border-left: 2px solid var(--ink);
+  text-wrap: pretty;
+}
+
+.duplicate {
+  padding: 12px 14px;
+  border: var(--rule-dash);
+}
+
+/* The dashed rule: everything to its right is provisional until a person acts on it. */
+.context__ai {
+  min-width: 0;
+  padding-left: clamp(20px, 2.2cqw, 32px);
+  border-left: var(--rule-dash);
+  align-self: stretch;
+}
+
+.context__ask {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  max-width: 34em;
+}
+
+@container uos (max-width: 699px) {
+  .context {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 22px;
+  }
+
+  .context__item {
+    padding-right: 0;
+    gap: 14px;
+  }
+
+  .context__ai {
+    padding-left: 0;
+    padding-top: 18px;
+    border-left: 0;
+    border-top: var(--rule-dash);
+  }
+
+  .linked {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .linked .btn {
+    width: 100%;
+  }
+
+  .quote {
+    font-size: clamp(22px, 7cqi, 26px);
+  }
+
+  .facts {
+    column-gap: 14px;
+  }
+}
+
+@container uos (min-width: 700px) and (max-height: 519px) {
+  .context__back {
+    margin-bottom: 2px;
+  }
+
+  .context__title {
+    margin-bottom: 10px;
+  }
+
+  .context {
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr);
+  }
+
+  .context__item {
+    gap: 10px;
+    padding-right: 24px;
+  }
+
+  .context__item .demo-photo--large {
+    max-width: 210px;
+  }
+
+  .quote {
+    padding: 10px 12px;
+    font-size: clamp(20px, 7.2cqi, 22px);
+  }
+}

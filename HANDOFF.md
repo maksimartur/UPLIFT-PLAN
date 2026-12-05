@@ -14,8 +14,18 @@ Everything in this repo is sample data: names, balances, member details, habits 
 | `uplift-widget-lab/ui-builder/` | Simple UI builder: one phone; add heading, text, button and switch; pick styles; copy CSS. | Single HTML file. Never opened in a real browser. |
 | `pages/` | Copies of 21 pages published in Claude: the uplifttattoo.com redesign rounds, the UPLIFT OS 10.0 mockup, logo intros, card options, the life spreadsheet and the habit board. The README lists each one. | Static. Fine to open as files. |
 | `docs/` | `UPLIFT OS 10 builder notes.md` (the spec the native app was built from) and `UPLIFT Fable prompt library.md`. | Reference only. |
+| `uplift-os-web/` | The Fable run's web app: the UPLIFT OS front desk (Today, Calendar, Inbox, Review, and SYSTEM for the owner), UPLIFT AI, and the website, booking page (with the prepaid cards) and artist calendar, all on one demo studio. Zero-dependency TypeScript, built into one HTML file, `dist/uplift-os.html`. | Under review. See below. |
 
-Not in this repo yet: the Fable run's web app (staff desk, website, booking page, artist calendar). It was built in a separate Claude Code session and its 5 commits were never pushed. Its last run reported 715 of 715 unit tests and 194 browser tests passing, but that hasn't been checked from here. It will be added once Maksim pushes it.
+`uplift-os-web/` comes from a separate Claude Code session, where it lives in the private repo `maksimartur/ARTHUR-AI` on branch `claude/new-session-fuaqq8`. That session's checks on this code reported:
+- type check clean;
+- 837 of 837 unit tests;
+- 453 browser tests passed, 0 skipped, 0 failed, on desktop 1440×900, iPhone 390×844 and iPhone 844×390.
+
+Those results haven't been re-run from here. Adversarial review rounds are still going, and this folder is updated after each round.
+
+Known open issue in this version: a double tap on CHECK IN whose two taps land more than 24 px apart can act twice. The fix is in progress.
+
+`dist/uplift-os.html` was rebuilt from this code, so the test results embedded in it are from an earlier version. The page says so. The final run will embed fresh results.
 
 ## Build and run
 
@@ -51,12 +61,32 @@ Open any `index.html` in a browser, or serve the folder with any static server (
 
 Two exceptions: `pages/uplift-redesign-5-versions/` and `pages/uplift-winter-holidays-campaign/` hold Claude design canvas sources (`project/*.dc.html` and `canvas.json`). They need Claude's design canvas runtime and won't render as plain HTML. Treat them as source, not as pages to deploy.
 
+### `uplift-os-web/` (one HTML file)
+
+To look at it, open `dist/uplift-os.html` in Chrome straight from disk. It makes no network requests, and the font is embedded.
+- The file alone is the handoff page.
+- `?view=app` shows the front desk alone.
+- `?view=app&surface=website`, `booking` or `artist` shows one surface alone.
+
+Checks need Node 22.18 or newer, TypeScript and Playwright with its Chromium. There is no `npm install` step and no runtime dependency.
+
+```
+cd uplift-os-web
+npm run typecheck   # tsc, no emit
+npm run build       # writes dist/uplift-os.html
+npm run test:unit   # node --test
+npm run test:e2e    # Playwright: desktop 1440×900, iPhone 390×844 and 844×390
+npm run handoff     # all of the above, then rebuilds the file with the results inside
+```
+
+`uplift-os-web/README.md` covers the layout, the ports and the stand-in font. The brief asks for Inter Tight. Inter Display (SIL OFL) is embedded in its place, because Inter Tight couldn't be downloaded where the build was made.
+
 ## Finished vs placeholder vs untested
 
 - **Finished as designs:** the 21 published pages and the two widget lab pages. They are complete as mockups but use sample data throughout.
 - **Placeholder:** all member data on the racing cards; the studio phone numbers in `pages/uplift-redesign-5-versions/` were replaced with `000-000-0000` style placeholders; the life spreadsheet CSVs and habit board are sample templates.
 - **Untested:** the Xcode project (never compiled or run), the Remotion videos (never rendered), and the widget lab pages (never opened in a real browser).
-- **Missing:** the Fable web app, as noted above.
+- **Under review:** `uplift-os-web/`, the Fable web app. Every integration in it is labelled DEMO or BLOCKED; nothing claims CONNECTED. The live website, booking page and artist.uplifttattoo.app are not read, changed or connected. Payments and every outbound action (send, charge, reschedule, restart, reconnect) are not built.
 
 ## Open questions from the builder notes
 
@@ -78,6 +108,7 @@ Two exceptions: `pages/uplift-redesign-5-versions/` and `pages/uplift-winter-hol
 - [ ] `uplift-os`: check touch targets are 44 pt or more and that Reduce Motion stops the animations.
 - [ ] `uplift-racing-cards`: `npm install`, `npm run typecheck` and `npm run render`; watch each MP4 and check the tall videos keep content between y 220 and y 1690.
 - [ ] Widget lab and pages: open them in Safari and Chrome, on desktop and at phone width; note anything broken.
+- [ ] `uplift-os-web`: `npm run handoff`; open `dist/uplift-os.html` in Chrome at desktop and phone width, and walk the first slice: a photo arrives, open it, brief, labelled draft, edit and queue, Review, then the source in SYSTEM as owner.
 - [ ] Confirm or flag each of the eight settled questions above.
 - [ ] Scan the repo for secrets and personal data before anything new is committed. It is public.
 - [ ] Confirm all sample data is replaced before any real use.

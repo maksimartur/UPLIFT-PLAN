@@ -1,0 +1,210 @@
+/* UPLIFT AI answers: on record (solid marks), missing (dashed marks), next step (a draft). */
+
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scroll-margin: 16px;
+}
+
+.turn + .turn {
+  padding-top: 24px;
+  border-top: var(--rule-hair);
+}
+
+.turn__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+}
+
+.turn__head .cloud {
+  margin-top: 1px;
+}
+
+.turn__title {
+  font-size: var(--t-body);
+  line-height: 1.4;
+}
+
+.turn__title b {
+  font-weight: 750;
+}
+
+.turn__held {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.turn__provider {
+  max-width: 46em;
+}
+
+.brief {
+  display: grid;
+  grid-template-columns: minmax(84px, max-content) minmax(0, 1fr);
+  column-gap: 20px;
+  row-gap: 16px;
+  margin: 0;
+  font-size: var(--t-body);
+  line-height: 1.5;
+}
+
+.brief__label {
+  color: var(--graphite);
+}
+
+.brief__lines {
+  min-width: 0;
+}
+
+.brief__lines > ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.brief__line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: start;
+}
+
+.brief__line > .mark {
+  margin-top: 0.42em;
+}
+
+p.brief__line {
+  display: block;
+}
+
+.brief__text {
+  min-width: 0;
+}
+
+.brief__source .link {
+  color: var(--graphite);
+}
+
+.evidence {
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  background: var(--wash);
+  font-size: var(--t-small);
+  line-height: 1.5;
+}
+
+.facts--fine {
+  font-size: var(--t-small);
+  row-gap: 1px;
+}
+
+/* ---------- the draft ---------- */
+
+.draft {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* Its own width decides whether QUEUE FOR REVIEW sits beside its line or under it. */
+  container: draft / inline-size;
+}
+
+.draft__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 4px;
+}
+
+.draft__field {
+  min-height: 104px;
+}
+
+.draft__text {
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  white-space: pre-wrap;
+}
+
+/* What queuing does, then the verb: the text takes the room that is left, the verb its full label. */
+.draft__go {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 20px;
+  row-gap: 10px;
+  align-items: center;
+}
+
+/* Too narrow for both side by side: the verb goes under its text. */
+@container draft (max-width: 439px) {
+  .draft__go {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .draft__go > .btn {
+    justify-self: start;
+  }
+}
+
+/* The AI side of an item too narrow for a label column (a tablet held upright): labels go above. */
+@container side (max-width: 439px) {
+  .brief {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 4px;
+  }
+
+  .brief__label {
+    margin-top: 10px;
+    font-size: var(--t-small);
+  }
+}
+
+@container uos (max-width: 699px) {
+  .brief {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 4px;
+  }
+
+  .brief__label {
+    margin-top: 10px;
+    font-size: var(--t-small);
+  }
+
+  .draft__go {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .draft__go .btn {
+    width: 100%;
+  }
+}
+
+@container uos (min-width: 700px) and (max-height: 519px) {
+  .answers {
+    gap: 16px;
+  }
+
+  .turn {
+    gap: 8px;
+  }
+
+  .brief {
+    row-gap: 8px;
+    column-gap: 14px;
+  }
+
+  .draft__field {
+    min-height: 76px;
+  }
+}

@@ -1,0 +1,425 @@
+/*
+ * Calendar: today's visits on a time spine. The same three alignments as the sheet —
+ * marks | sentences | verbs — with the start times set as a right-aligned spine at the head of
+ * the sentence column.
+ *
+ *   state          | 11:00  Rae Okafor, helix piercing, with Jun.   | verb
+ *   due in 16 min  | 45 min Text at 10:38: “…”                      |
+ *
+ * A 2px rule marks now. 1px hair rules separate visits from the spine to the right edge.
+ */
+
+.cal {
+  /* The spine: room for "12:30" at the row size, plus the gutter before the sentence. */
+  --cal-gutter: 18px;
+  --cal-time: calc(var(--t-notice) * 3 + var(--cal-gutter));
+  --cal-row: 18px;
+  /* Space between the statement and the day. */
+  --cal-lead: clamp(26px, 4.4cqh, 44px);
+  display: flex;
+  flex-direction: column;
+  max-width: 1360px;
+}
+
+/* ---------- the statement ---------- */
+
+.cal-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: var(--col-marks);
+}
+
+.cal-head .say {
+  max-width: 24em;
+}
+
+.cal-head .t-body {
+  max-width: 46em;
+}
+
+/* What check-in does, said once for every CHECK IN on the page (each button points to it). */
+.cal-head__note {
+  max-width: 46em;
+}
+
+/* ---------- a booking connection in doubt: mark | what it means for this list ---------- */
+
+.cal-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: var(--cal-lead);
+}
+
+.cal-notice {
+  display: grid;
+  grid-template-columns: var(--col-marks) minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.cal-notice__state {
+  padding-right: 20px;
+}
+
+.cal-notice__say {
+  max-width: 880px;
+}
+
+/* ---------- now ---------- */
+
+.cal-now {
+  display: grid;
+  grid-template-columns: var(--col-marks) var(--cal-time) minmax(0, 1fr);
+  align-items: center;
+  margin-top: var(--cal-lead);
+  line-height: 1.3;
+}
+
+/* After visits that have started, the rule follows them closely: the row already has its space. */
+.cal-day + .cal-now {
+  margin-top: calc(var(--cal-row) / 2);
+}
+
+.cal-now__word {
+  font-size: var(--t-body);
+  font-weight: 700;
+}
+
+.cal-now__time {
+  padding-right: var(--cal-gutter);
+  font-size: var(--t-notice);
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-now__rule {
+  border-top: var(--rule);
+}
+
+/* ---------- visits ---------- */
+
+.cal-day {
+  display: flex;
+  flex-direction: column;
+}
+
+.cal-head + .cal-day,
+.cal-notices + .cal-day {
+  margin-top: calc(var(--cal-lead) - var(--cal-row));
+}
+
+.cal-visit {
+  display: grid;
+  grid-template-columns: var(--col-marks) var(--cal-time) minmax(0, 1fr) var(--col-verbs);
+  grid-template-areas:
+    '.     rule rule rule'
+    'state when body verb';
+  align-items: baseline;
+  padding-bottom: var(--cal-row);
+}
+
+/* The hair rule between visits runs from the spine to the right edge, never through the marks. */
+.cal-visit::before {
+  content: '';
+  grid-area: rule;
+  align-self: start;
+  border-top: var(--rule-hair);
+  margin-bottom: var(--cal-row);
+}
+
+/* Right under the now rule (or the statement) the first visit needs no second line. */
+.cal-day > .cal-visit:first-child::before {
+  border-top-color: transparent;
+}
+
+/*
+ * The state, and the room for the state a check-in (or a take-back) would bring, laid over each
+ * other in one cell: the cell is as tall as the taller of the two, so pressing CHECK IN or NOT HERE
+ * YET never changes the row's height and never moves the rows under it.
+ */
+.cal-visit__state {
+  grid-area: state;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  padding-right: 20px;
+  min-width: 0;
+}
+
+.cal-visit__words,
+.cal-visit__room {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Drawn from data-word and data-sub, as the state would be: never seen, never read. */
+.cal-visit__room {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.cal-visit__room::before {
+  content: attr(data-word);
+  padding-left: 21px;
+  font-size: var(--t-body);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.cal-visit__room::after {
+  content: attr(data-sub);
+  padding-left: 21px;
+  font-size: var(--t-body);
+  line-height: 1.35;
+}
+
+.cal-visit__room--one::after {
+  content: none;
+}
+
+.cal-state {
+  display: inline-grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 9px;
+  align-items: baseline;
+  font-size: var(--t-body);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.cal-state .mark {
+  align-self: start;
+  margin-top: calc((var(--t-body) * 1.3 - 12px) / 2);
+}
+
+.cal-state--quiet {
+  font-weight: 400;
+  color: var(--graphite);
+}
+
+.cal-visit__sub {
+  padding-left: 21px;
+  font-size: var(--t-body);
+  line-height: 1.35;
+  color: var(--graphite);
+}
+
+.cal-visit__sub--urgent {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+/* The spine: start time over length, right-aligned so the colons line up. */
+.cal-visit__when {
+  grid-area: when;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  min-width: 0;
+  padding-right: var(--cal-gutter);
+}
+
+.cal-visit__time {
+  font-size: var(--t-notice);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A long visit ("1 hr 30 min") breaks onto two lines inside the spine instead of spilling out. */
+.cal-visit__length {
+  max-width: 100%;
+  font-size: var(--t-small);
+  line-height: 1.3;
+  text-align: right;
+  color: var(--graphite);
+}
+
+.cal-visit__body {
+  grid-area: body;
+  min-width: 0;
+  max-width: 920px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 40px;
+}
+
+.cal-visit__say {
+  font-size: var(--t-notice);
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+/* As tall as CHECK IN whether it holds CHECK IN or the smaller NOT HERE YET. */
+.cal-visit__verb {
+  grid-area: verb;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-height: var(--tap);
+}
+
+.cal-visit__verb:empty {
+  display: none;
+}
+
+/* The next visit: one step up in weight, because it is the next thing the desk does. */
+.cal-visit--next .cal-visit__say {
+  font-weight: 650;
+}
+
+/* A finished visit steps back. */
+.cal-visit--done .cal-visit__time,
+.cal-visit--done .cal-visit__say {
+  color: var(--graphite);
+  font-weight: 400;
+}
+
+/* ---------- what arrived for a visit ---------- */
+
+.cal-arrivals {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--t-body);
+  line-height: 1.45;
+}
+
+.cal-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+}
+
+/* ---------- foot ---------- */
+
+.cal-foot {
+  margin-top: clamp(20px, 3cqh, 32px);
+  padding-left: var(--col-marks);
+}
+
+/* ---------- narrow: an iPhone held upright ---------- */
+
+@container uos (max-width: 699px) {
+  .cal {
+    --cal-gutter: 12px;
+    --cal-row: 16px;
+    --cal-lead: 22px;
+  }
+
+  .cal-head {
+    padding-left: 0;
+    gap: 8px;
+  }
+
+  /* "Now 10:44" reads as one phrase ahead of the rule. */
+  .cal-now {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    column-gap: 8px;
+  }
+
+  .cal-now__time {
+    padding-right: 4px;
+    text-align: left;
+  }
+
+  /* The spine keeps only times and lengths; state, sentence and verb share the right column. */
+  .cal-visit {
+    grid-template-columns: var(--cal-time) minmax(0, 1fr);
+    grid-template-areas:
+      'rule rule'
+      '.    state'
+      'when body'
+      '.    verb';
+  }
+
+  /* State and timing share a line; when "by Dana, front desk" wraps it still starts under the
+     state word, not under the mark. */
+  .cal-visit__state {
+    padding-right: 0;
+    padding-bottom: 6px;
+  }
+
+  .cal-visit__words,
+  .cal-visit__room {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0;
+  }
+
+  .cal-notice {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+  }
+
+  .cal-notice__state {
+    padding-right: 0;
+  }
+
+  .cal-visit__body {
+    padding-right: 0;
+  }
+
+  /* The next visit's verb fills the column; the others keep their own width. */
+  .cal-visit__verb {
+    margin-top: 12px;
+    align-items: flex-start;
+  }
+
+  .cal-visit--next .cal-visit__verb {
+    align-items: stretch;
+  }
+
+  /* NOT HERE YET stays the quieter verb, at a size a thumb can hit. */
+  .cal-visit__verb .btn--small {
+    min-height: 40px;
+  }
+
+  .cal-foot {
+    padding-left: 0;
+  }
+}
+
+/* ---------- short: an iPhone on its side ---------- */
+
+@container uos (min-width: 700px) and (max-height: 519px) {
+  .cal {
+    --cal-gutter: 14px;
+    --cal-row: 12px;
+    --cal-lead: 14px;
+  }
+
+  .cal-head {
+    gap: 2px;
+  }
+
+  .cal-visit__state {
+    padding-right: 12px;
+  }
+
+  .cal-visit__sub,
+  .cal-visit__room::after {
+    font-size: var(--t-small);
+  }
+
+  .cal-visit__body {
+    padding-right: 24px;
+  }
+
+  .cal-foot {
+    margin-top: 14px;
+  }
+}

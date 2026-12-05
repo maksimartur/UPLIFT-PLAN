@@ -1,0 +1,61 @@
+{
+  "family": "Inter Display Embedded",
+  "label": "Inter Display 4.000, embedded as a stand-in for Inter Tight",
+  "standInFor": "Inter Tight",
+  "copyright": "Copyright 2016 The Inter Project Authors",
+  "license": "SIL Open Font License 1.1",
+  "licenseFile": "LICENSE-Inter.txt",
+  "source": "/usr/share/fonts/opentype/inter (Debian package fonts-inter), converted to WOFF 2.0 by scripts/fonts.mjs",
+  "faces": [
+    {
+      "family": "Inter Display Embedded",
+      "weight": 400,
+      "style": "normal",
+      "file": "InterDisplay-Regular.woff2",
+      "mime": "font/woff2",
+      "format": "woff2",
+      "source": "InterDisplay-Regular.otf",
+      "bytes": 165076
+    },
+    {
+      "family": "Inter Display Embedded",
+      "weight": 500,
+      "style": "normal",
+      "file": "InterDisplay-Medium.woff2",
+      "mime": "font/woff2",
+      "format": "woff2",
+      "source": "InterDisplay-Medium.otf",
+      "bytes": 183972
+    },
+    {
+      "family": "Inter Display Embedded",
+      "weight": 600,
+      "style": "normal",
+      "file": "InterDisplay-SemiBold.woff2",
+      "mime": "font/woff2",
+      "format": "woff2",
+      "source": "InterDisplay-SemiBold.otf",
+      "bytes": 186168
+    },
+    {
+      "family": "Inter Display Embedded",
+      "weight": 700,
+      "style": "normal",
+      "file": "InterDisplay-Bold.woff2",
+      "mime": "font/woff2",
+      "format": "woff2",
+      "source": "InterDisplay-Bold.otf",
+      "bytes": 189004
+    },
+    {
+      "family": "Inter Display Embedded",
+      "weight": 800,
+      "style": "normal",
+      "file": "InterDisplay-ExtraBold.woff2",
+      "mime": "font/woff2",
+      "format": "woff2",
+      "source": "InterDisplay-ExtraBold.otf",
+      "bytes": 190576
+    }
+  ]
+}

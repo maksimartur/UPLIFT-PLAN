@@ -1,0 +1,773 @@
+/*
+ * SYSTEM (owner only): the map and monitors, typeset as an outline.
+ *
+ *   marks        | sentences                                         | verbs
+ *                | Motherboard, in this workspace.
+ *   [icon]       | ┃ Studio iMac  DEMO                               | > DETAILS
+ *   ■ Connected  | ┃ For automations. Last checked 10:43 AM.
+ *                | ┃ Reports to Motherboard. Verified 10:43 AM by …
+ *   ◧ Stale      |     ┊ Instagram DMs  DEMO                         | > DETAILS
+ *
+ * The rule left of a node is its link to the line above: solid = verified, dashed = not
+ * verified. Indent is depth. Everything prefixed sys- so it cannot reach another view.
+ */
+
+.sheet--system {
+  --sys-step: 32px; /* indent for each level of the outline */
+  --sys-rule-pad: 18px; /* space between a node's rule and its words */
+}
+
+/* The heading and each section heading have no verb, so their sentences may run on into the
+   verb column. */
+@container uos (min-width: 700px) {
+  .sys-head,
+  .sys-section__head {
+    grid-template-areas:
+      'when say say'
+      'state detail detail';
+  }
+}
+
+.sys-head .row__detail,
+.sys-section__head .row__detail {
+  gap: 6px;
+}
+
+.sys-head .t-body,
+.sys-section__head .t-body {
+  text-wrap: pretty;
+}
+
+.sys-head .row__state {
+  align-self: start;
+  padding-top: 2px;
+}
+
+/* The shared reset stops at h4; detail headings under a connection are h5. */
+.sheet--system :where(h5, h6) {
+  margin: 0;
+}
+
+.sys-loading {
+  font-weight: 400;
+  color: var(--graphite);
+}
+
+/* ---------- sections ---------- */
+
+.sys-section {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding-top: calc(var(--gap-row) * 0.6);
+  border-top: var(--rule-hair);
+}
+
+.sys-section__head {
+  row-gap: 10px;
+}
+
+/* ---------- the source of the draft that was opened ---------- */
+
+.sys-source .row__detail {
+  gap: 14px;
+}
+
+.sys-source__quote {
+  font-size: var(--t-notice);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.35;
+  padding-left: var(--sys-rule-pad);
+  border-left: var(--rule);
+  text-wrap: pretty;
+}
+
+.sys-source__facts .state {
+  font-size: inherit;
+}
+
+/* ---------- the outline ---------- */
+
+.sys-outline {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sys-root {
+  padding-left: var(--col-marks);
+  max-width: calc(var(--col-marks) + 880px);
+}
+
+.sys-root b {
+  font-weight: 700;
+}
+
+.sys-outline__empty {
+  padding-left: var(--col-marks);
+}
+
+.sys-nodes {
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+}
+
+.sys-nodes--l2 {
+  gap: 22px;
+  margin-top: 22px;
+}
+
+/* An open node's detail is its own cell after the toggle, so reading order is
+   summary, toggle, detail. It carries the node's rule on, unbroken. */
+.sys-node {
+  display: grid;
+  grid-template-columns: var(--col-marks) minmax(0, 1fr) var(--col-verbs);
+  grid-template-areas:
+    'marks main verb'
+    '. more .';
+  row-gap: 0;
+  align-items: start;
+}
+
+.sys-node__marks {
+  grid-area: marks;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding-right: 20px;
+  padding-top: 2px;
+  min-width: 0;
+}
+
+.sys-node__marks .device-icon {
+  display: block;
+  margin-top: -4px;
+}
+
+.sys-node__main {
+  grid-area: main;
+  align-self: stretch; /* fills its row, so its rule meets the detail's rule below */
+  min-width: 0;
+  max-width: 880px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 40px 2px var(--sys-rule-pad);
+  border-left: var(--rule);
+}
+
+.sys-node__more {
+  grid-area: more;
+  min-width: 0;
+  max-width: 880px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 40px 2px var(--sys-rule-pad);
+  border-left: var(--rule);
+}
+
+.sys-node--l2 .sys-node__main,
+.sys-node--l2 .sys-node__more {
+  margin-left: var(--sys-step);
+}
+
+.sys-node--unverified .sys-node__main,
+.sys-node--unverified .sys-node__more {
+  border-left: var(--rule-dash);
+}
+
+.sys-node__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 6px;
+  margin-bottom: 2px;
+}
+
+.sys-node__name {
+  font-size: var(--t-notice);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+.sys-node__name--connection {
+  font-size: var(--t-body);
+  letter-spacing: -0.005em;
+}
+
+.sys-node__affects {
+  font-weight: 600;
+}
+
+.sys-node__verb {
+  grid-area: verb;
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* The disclosure. Problem nodes get the outlined button; settled ones a quiet one. */
+.sys-toggle {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0 18px 0 14px;
+}
+
+.sys-toggle--quiet {
+  border-color: transparent;
+}
+
+.sys-toggle--quiet:hover {
+  border-color: var(--ink);
+}
+
+.sys-toggle .chevron {
+  flex: none;
+}
+
+.sheet--system .chevron--open {
+  transform: rotate(90deg);
+}
+
+/* A relationship in words. The rule beside the node carries the same meaning. */
+.sys-rel {
+  color: var(--graphite);
+  margin-top: 2px;
+}
+
+.sys-rel--unverified {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Detail under a node, inside its rule. */
+.sys-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: var(--rule-hair);
+}
+
+.sys-detail__block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sys-detail__label {
+  font-size: var(--t-small);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.sys-jobs {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 16px;
+  row-gap: 4px;
+  font-size: var(--t-body);
+  line-height: 1.5;
+}
+
+.sys-jobs__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+
+.sys-jobs__state {
+  line-height: 1.5;
+}
+
+.sys-jobs__what {
+  min-width: 0;
+}
+
+.sys-metrics {
+  grid-template-columns: max-content max-content;
+}
+
+.sys-metrics dd {
+  font-weight: 650;
+}
+
+.sys-metrics dd:last-of-type {
+  font-weight: 400;
+}
+
+.sys-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--t-body);
+  line-height: 1.5;
+}
+
+/* ---------- RECONNECT GUIDE: text for a person, never a control ---------- */
+
+.sys-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: var(--rule);
+}
+
+.sys-guide__title {
+  font-size: var(--t-small);
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+}
+
+.sys-guide__steps {
+  list-style: decimal;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--t-body);
+  line-height: 1.5;
+}
+
+.sys-guide__steps li {
+  padding-left: 4px;
+}
+
+.sys-guide__steps li::marker {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sys-guide__note {
+  font-weight: 600;
+}
+
+/* ---------- connections without a device ---------- */
+
+.sys-loose {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.sys-loose__title {
+  padding-left: var(--col-marks);
+  font-size: var(--t-body);
+  font-weight: 400;
+  color: var(--graphite);
+}
+
+.sys-loose__rels {
+  padding-left: var(--col-marks);
+}
+
+/* ---------- integration labels: line style, never colour ---------- */
+
+.sys-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 1px 8px 2px;
+  border: 2px solid var(--ink);
+  font-size: var(--t-small);
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.sys-tag--demo {
+  border-style: dashed;
+}
+
+.sys-tag--blocked {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* In the map the label sits beside a name, so DEMO drops its box and keeps its mark. The
+   integrations list below carries the boxed form. */
+.sys-tag--quiet.sys-tag--demo {
+  border: 0;
+  padding: 0;
+  color: var(--graphite);
+  font-weight: 650;
+}
+
+/* ---------- intake by channel ---------- */
+
+.sys-feeds {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.sys-feed {
+  display: grid;
+  grid-template-columns: var(--col-marks) minmax(0, 1fr) var(--col-verbs);
+  align-items: baseline;
+}
+
+/* The count follows the name in the same line of text, so a long name wraps as words do. */
+.sys-feed__name {
+  grid-column: 1;
+  padding-right: 20px;
+  font-size: var(--t-body);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.sys-feed__count {
+  margin-left: 0.55em;
+  font-weight: 400;
+  color: var(--graphite);
+  white-space: nowrap;
+}
+
+.sys-feed__body {
+  grid-column: 2 / -1;
+  min-width: 0;
+  max-width: 880px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sys-feed__via .state {
+  font-size: inherit;
+  font-weight: 650;
+  color: var(--ink);
+  gap: 6px;
+}
+
+.sys-feed__via .mark {
+  width: 10px;
+  height: 10px;
+}
+
+/* A channel's events by where they came through: each route's line, then its rows. */
+.sys-feed__route {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sys-feed__route + .sys-feed__route {
+  margin-top: 10px;
+}
+
+.sys-feed__tag {
+  white-space: nowrap;
+}
+
+.sys-feed__via .sys-tag {
+  font-size: inherit;
+}
+
+.sys-feed__via .sys-tag .mark {
+  width: 9px;
+  height: 9px;
+}
+
+/* The time column is the same width in every feed, so the sentences of all five feeds start on
+   one line: "10:38" and "9:50" alike. */
+.sys-events {
+  display: grid;
+  grid-template-columns: minmax(3.1em, max-content) minmax(0, 1fr);
+  column-gap: 14px;
+  row-gap: 12px;
+  font-size: var(--t-body);
+}
+
+.sys-events__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+
+.sys-events__time {
+  font-size: var(--t-body);
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sys-events__what {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The source of the open draft keeps a rule beside it so it can be found again in the list. */
+.sys-events__row--focused .sys-events__what {
+  padding-left: 12px;
+  border-left: var(--rule);
+}
+
+/* ---------- integrations ---------- */
+
+.sys-int {
+  display: flex;
+  flex-direction: column;
+}
+
+.sys-int__row {
+  display: grid;
+  grid-template-columns: var(--col-marks) minmax(0, 1fr) var(--col-verbs);
+  align-items: baseline;
+  padding: 10px 0;
+  border-top: var(--rule-hair);
+}
+
+.sys-int__row:last-child {
+  border-bottom: var(--rule-hair);
+}
+
+.sys-int__label {
+  padding-right: 20px;
+}
+
+.sys-int__what {
+  grid-column: 2 / -1;
+  max-width: 880px;
+  text-wrap: pretty;
+}
+
+.sys-int__what b {
+  font-weight: 700;
+}
+
+/* ---------- Brain layers ---------- */
+
+.sys-layers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: var(--t-body);
+  line-height: 1.5;
+}
+
+.sys-layers__row {
+  display: grid;
+  grid-template-columns: var(--col-marks) minmax(0, 1fr) var(--col-verbs);
+  align-items: baseline;
+}
+
+.sys-layers__row dt {
+  padding-right: 20px;
+  color: var(--graphite);
+}
+
+.sys-layers__row dd {
+  grid-column: 2 / -1;
+  max-width: 880px;
+  text-wrap: pretty;
+}
+
+.sys-layers__row b {
+  font-weight: 750;
+}
+
+/* ---------- narrow: an iPhone held upright. One column, the outline kept by indent. ---------- */
+
+@container uos (max-width: 699px) {
+  .sheet--system {
+    --sys-step: 18px;
+    --sys-rule-pad: 14px;
+  }
+
+  .sys-section {
+    gap: 20px;
+  }
+
+  /* "as of 10:44 AM" and the demo mark share one line under the heading. */
+  .sys-head {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'say say'
+      'when state'
+      'detail detail';
+    column-gap: 16px;
+  }
+
+  .sys-head .row__state {
+    padding-top: 0;
+    align-self: baseline;
+  }
+
+  .sys-head .row__when {
+    align-self: baseline;
+  }
+
+  /* Section headings have nothing in the marks column; drop the empty cells and their tracks. */
+  .sys-section__head {
+    grid-template-areas:
+      'say'
+      'detail';
+  }
+
+  .sys-section__head .row__when,
+  .sys-section__head .row__state {
+    display: none;
+  }
+
+  .sys-root,
+  .sys-outline__empty,
+  .sys-loose__title,
+  .sys-loose__rels {
+    padding-left: 0;
+  }
+
+  .sys-nodes {
+    gap: 26px;
+  }
+
+  .sys-nodes--l2 {
+    gap: 20px;
+    margin-top: 20px;
+  }
+
+  /* State line and disclosure on top; the node and its rule underneath, then its detail
+     inside the same rule. No row gap, so the rule runs on from node to detail unbroken. */
+  .sys-node {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'marks verb'
+      'main main'
+      'more more';
+    column-gap: 12px;
+    row-gap: 0;
+    align-items: center;
+  }
+
+  .sys-node__marks {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+    margin-bottom: 4px;
+  }
+
+  .sys-node__verb {
+    margin-bottom: 4px;
+  }
+
+  .sys-node__marks .device-icon {
+    width: 32px;
+    height: 32px;
+    margin-top: 0;
+  }
+
+  .sys-node--l2 .sys-node__marks {
+    padding-left: var(--sys-step);
+  }
+
+  .sys-node__main,
+  .sys-node__more {
+    padding-right: 0;
+  }
+
+  .sys-toggle {
+    width: auto;
+    padding: 0 12px 0 10px;
+  }
+
+  .sys-feed,
+  .sys-layers__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sys-feed {
+    row-gap: 4px;
+  }
+
+  .sys-feed__name,
+  .sys-layers__row dt {
+    padding-right: 0;
+  }
+
+  .sys-feed__body,
+  .sys-layers__row dd {
+    grid-column: 1;
+  }
+
+  /* Labels keep their own narrow column beside the words, all rows aligned. */
+  .sys-int {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 14px;
+  }
+
+  .sys-int__row {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .sys-int__label {
+    padding-right: 0;
+  }
+
+  .sys-int__what {
+    grid-column: 2;
+  }
+
+  .sys-events {
+    column-gap: 10px;
+  }
+}
+
+/* ---------- short: an iPhone on its side. Desk columns, tighter rhythm. ---------- */
+
+@container uos (min-width: 700px) and (max-height: 519px) {
+  .sheet--system {
+    --sys-step: 24px;
+    --sys-rule-pad: 14px;
+  }
+
+  .sys-section {
+    gap: 16px;
+  }
+
+  .sys-nodes {
+    gap: 20px;
+  }
+
+  .sys-nodes--l2 {
+    gap: 14px;
+    margin-top: 14px;
+  }
+
+  .sys-node__main,
+  .sys-node__more {
+    padding-right: 20px;
+  }
+
+  .sys-node__marks .device-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .sys-feeds {
+    gap: 16px;
+  }
+
+  .sys-int__row {
+    padding: 7px 0;
+  }
+
+  .sys-detail {
+    gap: 12px;
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+}
