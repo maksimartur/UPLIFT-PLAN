@@ -1,0 +1,89 @@
+# Handoff for Codex: review, then deploy
+
+This repo holds the UPLIFT work built in Claude on Dec 4 to 5, 2026. The plan is for you (Codex) to review it, fix what doesn't build, and deploy the new findings. Nothing here has been deployed. No part of this repo has a deploy config yet, so ask Maksim where each part should go before you ship anything.
+
+Everything in this repo is sample data: names, balances, member details, habits and budget figures. No button in any of these builds sends, charges, calls, connects or deploys anything.
+
+## Folder map
+
+| Folder | What it is | State |
+|---|---|---|
+| `uplift-os/` | UPLIFT OS: a native SwiftUI app for iPhone, iPad, Mac (Catalyst) and Apple Watch, with Home Screen widgets, a Live Activity and Watch complications. The Xcode project is generated with XcodeGen from `project.yml`. | Never compiled. Expect compile fixes on the first build. |
+| `uplift-racing-cards/` | Animated UPLIFT Racing membership cards (Solo, Buddies, Founders, All plans) in Remotion 4. `web/` is a browser preview built from the same components. | Type check and preview bundle passed. Videos never rendered. |
+| `uplift-widget-lab/card-deck/` | Card deck page: swipeable card stack, island, balance pill, ID scan. `index.html` is the latest; `v1.html` is the first take. | Single HTML file. Never opened in a real browser. |
+| `uplift-widget-lab/ui-builder/` | Simple UI builder: one phone; add heading, text, button and switch; pick styles; copy CSS. | Single HTML file. Never opened in a real browser. |
+| `pages/` | Copies of 21 pages published in Claude: the uplifttattoo.com redesign rounds, the UPLIFT OS 10.0 mockup, logo intros, card options, the life spreadsheet and the habit board. The README lists each one. | Static. Fine to open as files. |
+| `docs/` | `UPLIFT OS 10 builder notes.md` (the spec the native app was built from) and `UPLIFT Fable prompt library.md`. | Reference only. |
+
+Not in this repo yet: the Fable run's web app (staff desk, website, booking page, artist calendar). It was built in a separate Claude Code session and its 5 commits were never pushed. Its last run reported 715 of 715 unit tests and 194 browser tests passing, but that hasn't been checked from here. It will be added once Maksim pushes it.
+
+## Build and run
+
+### `uplift-os/` (Xcode)
+
+Needs Xcode 15 or newer (Xcode 26 adds Liquid Glass) and XcodeGen (`brew install xcodegen`).
+
+1. `Config/Signing.xcconfig` ships with `DEVELOPMENT_TEAM` empty and `BUNDLE_PREFIX = com.example`. For simulator builds, leave it as is and pass `CODE_SIGNING_ALLOWED=NO` to `xcodebuild`. Device builds need Maksim's team, set locally and not committed.
+2. Run `xcodegen generate` in `uplift-os/`, or double-click `Open in Xcode.command`. This writes `UPLIFT-OS.xcodeproj`.
+3. Build the `UPLIFT OS` scheme for an iPhone simulator, an iPad simulator and My Mac (Mac Catalyst).
+4. Build the `UPLIFT OS Watch` scheme for a paired Watch simulator.
+
+Change `project.yml`, never the generated project. The code has only been checked for syntax (tree-sitter parse), never compiled, so type errors, missing imports and entitlement issues are likely. `FABLE-PROMPT.md` lays out a build-and-fix pass: the four `xcodebuild` destinations, simulator checks and the design rules to keep (Inter 300/400/500, coral `#FF6F59`, corners 22/24/14 pt, 44 pt touch areas, Reduce Motion). Two of its rules still apply here: don't commit changes to `Config/Signing.xcconfig`, and ask Maksim before adding any package. Its line about keeping the project private was written before Maksim made this repo.
+
+### `uplift-racing-cards/` (Remotion)
+
+Needs Node 18 or newer.
+
+```
+cd uplift-racing-cards
+npm install
+npm run typecheck      # tsc
+npm run studio         # Remotion Studio in the browser
+npm run render         # MP4s, GIFs and PNGs into out/
+npm run build:preview  # rebuilds web/dist/player.js for web/index.html
+```
+
+The first render downloads Remotion's headless Chrome. Member details are placeholders in `src/plans.ts` (`PLACEHOLDER_MEMBER`); `member.example.json` shows how to render a real member. Remotion's license is free for individuals and companies of up to 3 people; a bigger company needs a paid license, so confirm which applies before shipping.
+
+### `uplift-widget-lab/` and `pages/` (static)
+
+Open any `index.html` in a browser, or serve the folder with any static server (for example `npx serve .`). Fonts load from Google Fonts.
+
+Two exceptions: `pages/uplift-redesign-5-versions/` and `pages/uplift-winter-holidays-campaign/` hold Claude design canvas sources (`project/*.dc.html` and `canvas.json`). They need Claude's design canvas runtime and won't render as plain HTML. Treat them as source, not as pages to deploy.
+
+## Finished vs placeholder vs untested
+
+- **Finished as designs:** the 21 published pages and the two widget lab pages. They are complete as mockups but use sample data throughout.
+- **Placeholder:** all member data on the racing cards; phone numbers in the two design canvas folders were replaced with `000-000-0000` style placeholders; the life spreadsheet CSVs and habit board are sample templates.
+- **Untested:** the Xcode project (never compiled or run), the Remotion videos (never rendered), and the widget lab pages (never opened in a real browser).
+- **Missing:** the Fable web app, as noted above.
+
+## Open questions from the builder notes
+
+`docs/UPLIFT OS 10 builder notes.md` ends with eight open questions about the 10.0 mockup. The native app settled each one as below. Please confirm each choice, or flag it for Maksim.
+
+1. **Apps and widget groups don't match:** Build widgets open the build card, Computers and Security open Devices, and Studio opens Calendar.
+2. **Home tiles open nothing:** each tile now opens its app.
+3. **No way to remove a tile by touch:** touch and hold now offers Remove from Home.
+4. **M list widgets show only two rows:** they now show three.
+5. **Touch targets under 44 pt:** all raised to 44 pt.
+6. **Sample and Close sat inside the bubble's button:** they are now separate buttons.
+7. **Light or dark by default:** follows the device, with a System override.
+8. **Fixed 150 pt tiles on iPhone:** now two equal columns.
+
+## Review checklist
+
+- [ ] `uplift-os`: `xcodegen generate`, then build all four destinations (iPhone, iPad, Mac Catalyst, Watch). Fix compile errors without changing the design rules above.
+- [ ] `uplift-os`: run on an iPhone simulator; check Home, widgets, the build sample's Live Activity, notifications and appearance switching.
+- [ ] `uplift-os`: check touch targets are 44 pt or more and that Reduce Motion stops the animations.
+- [ ] `uplift-racing-cards`: `npm install`, `npm run typecheck` and `npm run render`; watch each MP4 and check the tall videos keep content between y 220 and y 1690.
+- [ ] Widget lab and pages: open them in Safari and Chrome, on desktop and at phone width; note anything broken.
+- [ ] Confirm or flag each of the eight settled questions above.
+- [ ] Scan the repo for secrets and personal data before anything new is committed. It is public.
+- [ ] Confirm all sample data is replaced before any real use.
+
+## Before you deploy
+
+- This repo is public, so never commit keys, tokens, customer data or real phone numbers.
+- Maksim's earlier rules for these builds: don't change the live Squarespace site or the Acuity booking, and don't buy anything. Check with him before deploying anything that touches them, and before any App Store or TestFlight upload.
+- Ask Maksim where each part should deploy. Nothing here names a host yet.

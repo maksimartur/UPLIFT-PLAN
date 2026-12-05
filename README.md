@@ -2,6 +2,8 @@
 
 Everything built for UPLIFT in Claude on Dec 4 to 5, 2026, in one place so it opens on any computer.
 
+Reviewing or deploying this? Start with [HANDOFF.md](HANDOFF.md).
+
 ## What's here
 
 | Folder | What it is | How to open |
