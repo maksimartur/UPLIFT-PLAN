@@ -161,6 +161,76 @@ test.describe('Handoff page', () => {
     await expect(tid(page, 'next-visit').nth(1)).toBeAttached();
   });
 
+  test('CHECK IN on Today in the desk frame turns the artist calendar to that client’s artist, shows her here and says why; NOT HERE YET on the iPhone does the same', async ({ page }) => {
+    const frame = (id: string) => page.locator(`[data-testid="frame-host"][data-frame="${id}"]`);
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+    ] as const) {
+      const where = `${width}×${height}`;
+      await page.setViewportSize({ width, height });
+      await openHandoff(page);
+      await expect(tid(page, 'handoff')).toContainText('Check in Rae Okafor on Today and Jun’s calendar shows her here.');
+      const desk = frame('desk-desktop');
+      const artist = frame('artist');
+      const calendar = tid(artist, 'surface');
+      await expect(calendar, `${where}: the artist calendar opens on Mika’s day`).toHaveAttribute('data-artist', 'Mika');
+      await expect(calendar).toHaveAttribute('data-ready', 'true');
+
+      // Today's CHECK IN is for Rae Okafor's 11:00 helix piercing, with Jun.
+      const checkIn = tid(tid(desk, 'next-visit'), 'check-in');
+      await expect(checkIn).toHaveAttribute('data-visit-id', 'apt_1100_okafor');
+      await checkIn.click();
+
+      await expect(calendar, `${where}: the calendar turns to Jun’s day`).toHaveAttribute('data-artist', 'Jun');
+      await expect(artist.locator('[data-testid="artist-picker"][aria-pressed="true"]')).toHaveAttribute('data-artist', 'Jun');
+      const next = tid(artist, 'artist-next');
+      await expect(next).toHaveAttribute('data-visit-id', 'apt_1100_okafor');
+      await expect(next).toHaveAttribute('data-status', 'arrived');
+      await expect(next).toContainText('Rae Okafor is here.');
+      await expect(artist.locator('[role="status"]')).toHaveText('Showing Jun’s day: Rae Okafor was checked in at the desk.');
+      expect(await page.evaluate(() => window.__preview!.desk!.getState().outboundAttempts)).toBe(0);
+    }
+
+    // Looking at Mika's day again, NOT HERE YET in the iPhone desk frame turns it back to Jun's.
+    await tid(frame('artist'), 'artist-picker').filter({ hasText: 'Mika' }).click();
+    await expect(tid(frame('artist'), 'surface')).toHaveAttribute('data-artist', 'Mika');
+    await page.waitForTimeout(900); // a new press, not the second half of a double press
+    const notHere = frame('desk-phone').locator('[data-testid="not-here-yet"][data-visit-id="apt_1100_okafor"]').first();
+    await notHere.click();
+    await expect(tid(frame('artist'), 'surface')).toHaveAttribute('data-artist', 'Jun');
+    await expect(tid(frame('artist'), 'artist-next')).toHaveAttribute('data-status', 'expected');
+    await expect(frame('artist').locator('[role="status"]')).toHaveText('Showing Jun’s day: Rae Okafor is not checked in any more. The desk took the check-in back.');
+  });
+
+  test('in Connection trouble the photo does not come through the unconfirmed studio line, and the page says why instead of showing nothing', async ({ page }) => {
+    await openHandoff(page);
+    const note = tid(page, 'control-photo-note');
+    await expect(note).toHaveText('');
+    await tid(page, 'control-role').getByRole('radio', { name: 'Owner' }).check();
+    await tid(page, 'control-scenario').selectOption('stale');
+    await expect(tid(page, 'handoff')).toContainText('The studio line is not confirmed, so the photo does not come through.');
+    await tid(page, 'control-photo').click();
+    await expect(note).toHaveAttribute('role', 'status');
+    await expect(note).toHaveText(
+      'Nothing arrived. The studio line is not confirmed and its reader on the Studio iMac has been queued since 10:02 AM, so the photo sent to it does not come through. Today tells the desk to check the studio phone.',
+    );
+    const desk = page.locator('[data-testid="frame-host"][data-frame="desk-desktop"]');
+    await expect(desk.locator('[data-testid="intake-row"][data-event-id="evt_photo_vidal"]')).toHaveCount(0);
+    await expect(tid(desk, 'notice').filter({ hasText: 'Check the studio phone' })).toHaveCount(1);
+    // SYSTEM agrees: the studio line was never checked and nothing came through it.
+    await tid(desk, 'system-entry').first().click();
+    await expect(desk.locator('[data-testid="connection"][data-connection-id="con_studio_line"]')).toContainText('Never checked. No events yet.');
+    await expect(desk.locator('[data-testid="system-event"][data-event-id="evt_photo_vidal"]')).toHaveCount(0);
+
+    // Start over on a normal day: the note goes, and the photo arrives in Today as before.
+    await tid(page, 'control-scenario').selectOption('default');
+    await expect(note).toHaveText('');
+    await tid(page, 'control-photo').click();
+    await expect(note).toHaveText('');
+    await expect(tid(desk, 'newest-intake')).toHaveAttribute('data-event-id', 'evt_photo_vidal');
+  });
+
   test('the diagram names the three internals and the blocked outbound path', async ({ page }) => {
     await openHandoff(page);
     const svg = page.locator('svg.dg');
@@ -262,6 +332,19 @@ test.describe('Handoff page', () => {
       .filter((t) => typeof t.text === 'string' && flat(t.text).includes(caption.slice(0, 80)));
     expect(exposed.map((t) => `${t.role} ${t.as}`)).toEqual(['StaticText name']);
     expect(flat(exposed[0]!.text!)).toBe(caption);
+
+    // Chrome's own computation, not Playwright's: the image node has the title as its name and an
+    // empty description. (With aria-labelledby pointing at the <title>, Chrome also used the title
+    // as the description, so the name was read twice; toHaveAccessibleDescription('') missed it.)
+    const images = nodes.filter((n) => !n.ignored && n.role?.value === 'image' && /fits together/.test(n.name?.value ?? ''));
+    expect(images.map((n) => n.name?.value)).toEqual(['How UPLIFT OS fits together']);
+    expect(images[0]!.description?.value ?? '', 'the image has no description of its own').toBe('');
+    // The name is exposed once: no other node carries it as a name or description.
+    const named = nodes
+      .filter((n) => !n.ignored && n.role?.value !== 'InlineTextBox')
+      .flatMap((n) => [n.name?.value, n.description?.value])
+      .filter((text) => typeof text === 'string' && text.includes('How UPLIFT OS fits together'));
+    expect(named).toEqual(['How UPLIFT OS fits together']);
   });
 
   test('the diagram shows that the artist calendar reads arrivals from Motherboard, on a path that crosses no box and no label', async ({ page }) => {
@@ -479,6 +562,10 @@ test.describe('Handoff page', () => {
 
   test('on an iPhone either way up, the table of every test file shows every count of every file, with long names wrapped', async ({ page }, info) => {
     const long = 'tests/e2e/a-file-name-far-longer-than-any-in-this-project-so-far.spec.ts';
+    // 70 characters with no hyphen or space to break at: in the failure and skipped lists too it
+    // must wrap rather than run past the right edge, where the page cannot be scrolled to it.
+    const unbroken = 'tests/e2e/a_failing_spec_with_no_break_opportunity_anywhere_in.spec.ts';
+    expect(unbroken).toHaveLength(70);
     const unitRows: Row[] = [
       ...PASS_UNIT,
       { file: 'tests/unit/handoff-build.test.ts', name: 'three', status: 'passed', durationMs: 1, error: null },
@@ -488,6 +575,8 @@ test.describe('Handoff page', () => {
       ...PASS_E2E,
       { file: 'tests/e2e/surfaces.spec.ts', name: 'one', project: 'iphone-landscape', status: 'failed', durationMs: 10, error: 'Expected 1, got 2' },
       { file: long, name: 'one', project: 'desktop', status: 'passed', durationMs: 10, error: null },
+      { file: unbroken, name: 'two', project: 'iphone-portrait', status: 'failed', durationMs: 10, error: 'Expected 3, got 4' },
+      { file: unbroken, name: 'three', project: 'iphone-landscape', status: 'skipped', durationMs: 0, error: null, reason: 'covered elsewhere' },
     ];
     const url = variant(info, 'files', (build) => ({ ...resultsFixture(build.sourceHash, e2eRows), unit: suite(unitRows) }));
     for (const [width, height] of [
@@ -499,8 +588,21 @@ test.describe('Handoff page', () => {
       const table = tid(page, 'results-files');
       const details = page.locator('details.ho-details', { has: table });
       await details.locator('summary').click();
+      // The skipped list too, so its rows are laid out and measured.
+      await tid(page, 'results-skipped').locator('summary').click();
       await table.scrollIntoViewIfNeeded();
       const where = `${width}×${height}`;
+      const lists = await page.locator('.ho').evaluate((ho) => {
+        const column = ho.querySelector('.ho-results')!.getBoundingClientRect();
+        const spans = [...ho.querySelectorAll('.ho-results__fails .ho-quiet, .ho-results__skips .ho-quiet')].map((span) => {
+          const r = span.getBoundingClientRect();
+          return { text: span.textContent!.trim(), inside: r.left >= column.left - 0.5 && r.right <= column.right + 0.5 };
+        });
+        return { scrollWidth: ho.scrollWidth, clientWidth: ho.clientWidth, spans };
+      });
+      expect(lists.spans.map((s) => s.text).filter((t) => t.startsWith(unbroken))).toEqual([`${unbroken}, iphone-portrait`, `${unbroken}, iphone-landscape`]);
+      for (const span of lists.spans) expect(span.inside, `${where}: ${span.text} stays inside the column`).toBe(true);
+      expect(lists.scrollWidth, `${where}: the failure and skipped lists do not widen the page`).toBeLessThanOrEqual(lists.clientWidth);
       const layout = await table.evaluate((el) => {
         const column = el.closest('.ho-results')!.getBoundingClientRect();
         const page = el.closest('.ho')!;
@@ -529,7 +631,7 @@ test.describe('Handoff page', () => {
       });
       expect(layout.pageScroll, `${where}: the page does not scroll sideways`).toBeLessThanOrEqual(0);
       expect(layout.tableRight, `${where}: the table stays inside its column`).toBeLessThanOrEqual(layout.columnRight + 0.5);
-      expect(layout.rows.map((r) => r.file)).toEqual([long, 'tests/e2e/a.spec.ts', 'tests/e2e/surfaces.spec.ts', 'tests/unit/a.test.ts', 'tests/unit/handoff-build.test.ts']);
+      expect(layout.rows.map((r) => r.file)).toEqual([long, 'tests/e2e/a.spec.ts', unbroken, 'tests/e2e/surfaces.spec.ts', 'tests/unit/a.test.ts', 'tests/unit/handoff-build.test.ts']);
       for (const row of layout.rows) {
         expect(row.shown, `${where}: every cell of ${row.file} is shown`).toEqual([true, true, true, true]);
         expect(row.inside, `${where}: every cell of ${row.file} is inside the column`).toEqual([true, true, true, true]);

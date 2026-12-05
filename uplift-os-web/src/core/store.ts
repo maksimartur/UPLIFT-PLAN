@@ -66,10 +66,17 @@ export interface StoreConfig {
 export const PRESS_GAP_MS = 800;
 
 /**
- * Two pointer presses inside the gap that land closer together than this, in screen pixels, are
- * one gesture: a double-click or a double tap, whatever control is under the pointer by the second.
+ * A later pointer press that lands this close to a control drawn at the last press, in screen
+ * pixels, was aimed at that control (a finger is wider than a pointer, and Chrome moves a tap that
+ * falls in a gap onto the nearest control).
  */
-export const SAME_SPOT_PX = 24;
+export const AIM_NEAR_PX = 12;
+
+/**
+ * A later pointer press with no control drawn near it, this close to the last press, was aimed at
+ * the control pressed last: the second half of a double press that slid off the button.
+ */
+export const AIM_LAST_PX = 48;
 
 /** Where on the screen a pointer press landed (the click's clientX and clientY). */
 export interface ScreenPoint {
@@ -77,39 +84,125 @@ export interface ScreenPoint {
   y: number;
 }
 
+/** A box on the screen, in the same coordinates as ScreenPoint. */
+export interface ScreenRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * A control that could be pressed, as it was drawn when a press went through: its press key (the
+ * same key whenever the same control is drawn, see press.tsx) and its box on the screen.
+ */
+export interface DrawnControl {
+  key: string;
+  rect: ScreenRect;
+}
+
+/** Where a CHECK IN or NOT HERE YET is drawn. */
+export type PressPlace = 'today-next' | 'today-here' | 'calendar' | 'visit-page';
+
+/** What a visit's press does. */
+export type VisitAction = 'check-in' | 'not-here';
+
+/**
+ * The press key of a CHECK IN or NOT HERE YET, "calendar:check-in:apt_1230_vidal". Views put it on
+ * the button as data-press-key, and the store gives the pressed control the same key.
+ */
+export function visitPressKey(place: PressPlace, action: VisitAction, visitId: string): string {
+  return `${place}:${action}:${visitId}`;
+}
+
 /**
  * Where and how a CHECK IN or NOT HERE YET was pressed.
  *
- * A pointer press is judged by where it landed on the screen, never by which control it hit:
- * after a check-in the layout can move another visit's control under the pointer (a list grows,
- * a row goes, the page scrolls), so a second press on the same spot is the same gesture, whatever
- * it lands on. A keyboard press lands on the focused control, so it is judged by where focus went.
+ * A pointer press is judged by what was drawn where it landed when the last press went through:
+ * after a check-in the layout can move another control under the pointer (a list grows, a row
+ * goes, CHECK IN turns into NOT HERE YET), so the press is resolved to the control the person was
+ * aiming at, not the one it hit. A keyboard press lands on the focused control, so it is judged by
+ * where focus went, and whether the person moved it.
  *
  * place  today-next  the next visit's CHECK IN on Today: one slot, which the next visit's CHECK IN takes over
  *        today-here  NOT HERE YET in Today's "Here" list
  *        calendar    a visit's row on the Calendar: its CHECK IN and NOT HERE YET take each other's place
  *        visit-page  the visit's own page: likewise
  * by     pointer     a click or a tap (the click counts at least one press: `detail` > 0)
- *        keyboard    Enter or Space: focus has moved to the control that took the pressed one's place
+ *        keyboard    Enter or Space
  * point  where a pointer press landed; null for a keyboard press, or when the screen position is not known
+ * drawn  every control drawn in the workspace when a pointer press landed, before the store acted
+ * viewAt where the view's content sat on the screen then (press.tsx, viewAt): once the person has
+ *        scrolled, what was drawn at the last press is somewhere else, and they see what they press
  */
 export interface PressOrigin {
-  place: 'today-next' | 'today-here' | 'calendar' | 'visit-page';
+  place: PressPlace;
   by: 'pointer' | 'keyboard';
   point?: ScreenPoint | null;
+  drawn?: DrawnControl[] | null;
+  viewAt?: string | null;
 }
 
-type VisitAction = 'check-in' | 'not-here';
-
-/** The last CHECK IN or NOT HERE YET that went through, and when the last press of its run was seen. */
+/** The last CHECK IN or NOT HERE YET that went through, what was on the screen then, and when the last press of its run was seen. */
 interface VisitPress {
   /** When the last press of this run was seen, held or not. The gap is measured from here. */
   at: number;
   visitId: string;
   action: VisitAction;
   origin: PressOrigin | null;
+  /** The pressed control's press key; null when the press came with no origin. */
+  key: string | null;
+  /** The view and open item it was pressed on (see whereNow). */
+  where: string;
   /** After a CHECK IN, the visit whose CHECK IN keyboard focus moves to (the one that took its place in the order). */
   focusHeir: string | null;
+  /** The person has moved keyboard focus since (Tab, Shift+Tab, a click): Enter now lands where they put it. */
+  focusMoved: boolean;
+}
+
+/** A control that moved less than this, in screen pixels, between two presses is where it was. */
+const MOVED_PX = 2;
+
+/** How far a box moved: the largest shift of any of its edges. */
+function movedBy(a: ScreenRect, b: ScreenRect): number {
+  return Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.right - b.right), Math.abs(a.bottom - b.bottom));
+}
+
+/** The person scrolled the view (or the page around it) since the last press: nothing drawn then is where it was. */
+function scrolledSince(last: VisitPress, viewAt: string | null | undefined): boolean {
+  const then = last.origin?.viewAt;
+  return then != null && viewAt != null && then !== viewAt;
+}
+
+/** How far a point is from a box: 0 inside it. */
+function distanceTo(rect: ScreenRect, point: ScreenPoint): number {
+  const dx = Math.max(rect.left - point.x, 0, point.x - rect.right);
+  const dy = Math.max(rect.top - point.y, 0, point.y - rect.bottom);
+  return Math.hypot(dx, dy);
+}
+
+/**
+ * The control a later pointer press at `point` was aimed at, by what was drawn when `last` went
+ * through: the control drawn there; else the nearest within AIM_NEAR_PX; else, within AIM_LAST_PX
+ * of the last press, the control pressed then; else nothing (null).
+ */
+function aimedAt(last: VisitPress, point: ScreenPoint): string | null {
+  let best: DrawnControl | null = null;
+  let bestDistance = Infinity;
+  let bestArea = Infinity;
+  for (const control of last.origin?.drawn ?? []) {
+    const distance = distanceTo(control.rect, point);
+    const area = (control.rect.right - control.rect.left) * (control.rect.bottom - control.rect.top);
+    if (distance < bestDistance || (distance === bestDistance && area < bestArea)) {
+      best = control;
+      bestDistance = distance;
+      bestArea = area;
+    }
+  }
+  if (best && bestDistance <= AIM_NEAR_PX) return best.key;
+  const from = last.origin?.point;
+  if (from && Math.hypot(point.x - from.x, point.y - from.y) <= AIM_LAST_PX) return last.key;
+  return null;
 }
 
 export interface Store {
@@ -128,19 +221,24 @@ export interface Store {
   closeItem(): void;
   /**
    * Mark a visit as arrived. A press within PRESS_GAP_MS of the last CHECK IN or NOT HERE YET is held
-   * when it is the second half of that press: a pointer press on the same spot of the screen, or a
-   * keyboard press on the control focus moved to (see PressOrigin). Without an origin, any press
-   * inside the gap is held.
+   * when it is the second half of that press, or when the layout moved it under the person's aim:
+   * a pointer press is resolved to the control drawn where it landed at the last press, a keyboard
+   * press to the control focus moved to (see PressOrigin and relation). Without an origin, any
+   * press inside the gap is held.
    */
   checkIn(appointmentId: string, origin?: PressOrigin): Promise<void>;
   /** NOT HERE YET: take back a check-in made by mistake. Kept as a Brain decision; the booking app is not changed. Same guard as checkIn. */
   undoCheckIn(appointmentId: string, origin?: PressOrigin): Promise<void>;
   /**
-   * A pointer press on any other control (OPEN CALENDAR, a name, a link): true when it lands on the
-   * spot of the last CHECK IN or NOT HERE YET inside the gap. It is then the second half of that
-   * press, on whatever the re-render put there, and the caller ignores it. It extends the gap.
+   * A pointer press on any other control (OPEN CALENDAR, a name, a link), with that control's press
+   * key: true when, inside the gap after a pointer CHECK IN or NOT HERE YET on the same view, it
+   * landed where a different control was drawn at that press. The layout moved this control under
+   * the person's aim (OPEN CALENDAR in place of the last CHECK IN), so the caller ignores it. It
+   * extends the gap. `viewAt` is where the view's content sits now (see PressOrigin).
    */
-  landsOnLastPress(point: ScreenPoint): boolean;
+  strayPress(point: ScreenPoint, key: string, viewAt?: string | null): boolean;
+  /** The person moved keyboard focus (Tab, Shift+Tab, a click), not the workspace. Enter now lands where they put it. */
+  noteFocusMoved(): void;
 
   focusComposer(): void;
   setComposerText(text: string): void;
@@ -337,7 +435,19 @@ export function createStore(config: StoreConfig): Store {
         set({ events });
       }
       await refreshItem(events);
+      await refreshOwnerMap();
     })();
+  }
+
+  /**
+   * The owner's map follows each arrival, so a connection's last check and last event agree with
+   * the arrivals listed under it. Owner only: the map is never asked for, or kept, for staff.
+   */
+  async function refreshOwnerMap(): Promise<void> {
+    const role = state.role;
+    if (role !== 'owner' || disposed) return;
+    const map = await ports.motherboard.system(role);
+    if (!disposed && state.role === role && map.ok) set({ system: map.value });
   }
 
   /** Another screen changed Brain (a check-in, a decision): reload what this screen shows from it. */
@@ -351,6 +461,7 @@ export function createStore(config: StoreConfig): Store {
       // A note or decision may belong to the item that is open.
       if (!disposed) await refreshItem();
       if (state.role === 'owner' && !disposed) set({ brainStats: await ports.brain.stats('owner') });
+      await refreshOwnerMap();
     })();
   }
 
@@ -434,39 +545,62 @@ export function createStore(config: StoreConfig): Store {
     return rest[Math.min(index, rest.length - 1)] ?? null;
   }
 
-  /** Did two pointer presses land on the same spot? Null when either has no screen position. */
-  function sameSpot(a: PressOrigin, b: PressOrigin): boolean | null {
-    if (!a.point || !b.point) return null;
-    return Math.hypot(a.point.x - b.point.x, a.point.y - b.point.y) <= SAME_SPOT_PX;
+  /** The view and the open item on screen: what a press's snapshot was drawn on. */
+  function whereNow(): string {
+    return `${state.view}|${state.itemId ?? ''}`;
   }
 
   /**
    * How a press inside the gap relates to the last one that went through:
    *   same-press  the second half of that press, on the control that took the pressed one's place
    *               (the same visit's CHECK IN or NOT HERE YET, swapped in place): held without a word
-   *   held        the second half of that press, on a control the layout moved there (another
-   *               visit's, or the same visit's in another list), which may have been meant:
-   *               held, shown and said, never acted on
+   *   held        the second half of that press on a control the layout moved there (another
+   *               visit's, or the same visit's in another list), or a press aimed at one control
+   *               that landed on another the layout moved under it. It may have been meant: held,
+   *               shown and said, never acted on
    *   new         a press of its own: it goes through
+   *
+   * A pointer press is resolved to the control the person was aiming at, by what was drawn where it
+   * landed when the last press went through (aimedAt), whatever the distance:
+   *   (a) nothing was drawn there                              new
+   *   (b) the control pressed last: the same gesture           same-press on the same visit in the same place, else held
+   *   (c) another control, and this press is on that control   new, unless that control moved and
+   *                                                            the finger is not on it now (a tap
+   *                                                            beside it that Chrome moved onto it): held
+   *   (d) another control, and this press is on something else held
+   *   (e) the view or the open item changed, or the person     new
+   *       scrolled it, since
+   * A keyboard press lands on the focused control: once the person has moved focus it is new;
+   * otherwise focus was moved for them, onto the pressed one's successor on the same visit, Today's
+   * one CHECK IN slot, or the CHECK IN after a Calendar check-in, and that is the same press.
    */
   function relation(last: VisitPress, visitId: string, action: VisitAction, origin: PressOrigin | null): 'same-press' | 'held' | 'new' {
     // Without an origin there is no telling where it landed, so anything inside the gap is the same press.
     if (!origin || !last.origin) return 'same-press';
+    // (e) Nothing drawn at the last press is on the screen any more.
+    if (last.where !== whereNow()) return 'new';
     if (origin.by === 'keyboard') {
-      // Enter lands on the focused control: the pressed one's successor on the same visit, Today's
-      // one CHECK IN slot, or the CHECK IN that focus was moved to after a Calendar check-in.
+      if (last.focusMoved) return 'new';
       if (visitId === last.visitId) return 'same-press';
       if (origin.place === 'today-next' && last.origin.place === 'today-next') return 'same-press';
       return action === 'check-in' && visitId === last.focusHeir ? 'same-press' : 'new';
     }
-    // A pointer press is judged by where it landed. On the same spot it is the same gesture,
-    // whatever the re-render put under it; when either spot is not known, it is taken as the same.
-    const spot = sameSpot(origin, last.origin);
-    if (spot === false) return 'new';
-    return visitId === last.visitId && origin.place === last.origin.place ? 'same-press' : 'held';
+    if (scrolledSince(last, origin.viewAt)) return 'new';
+    // When either screen position is not known, it is taken as the same gesture.
+    const aimed = origin.point && last.origin.point ? aimedAt(last, origin.point) : last.key;
+    if (aimed === null) return 'new';
+    if (aimed === last.key) return visitId === last.visitId && origin.place === last.origin.place ? 'same-press' : 'held';
+    const key = visitPressKey(origin.place, action, visitId);
+    if (aimed !== key) return 'held';
+    // Pressed where the person saw it. Unless it has moved since and the finger is not on it now:
+    // then a tap beside it was moved onto it by the browser, and it was not aimed at where it is.
+    const then = last.origin.drawn?.find((control) => control.key === key);
+    const now = origin.drawn?.find((control) => control.key === key);
+    if (then && now && origin.point && movedBy(then.rect, now.rect) > MOVED_PX && distanceTo(now.rect, origin.point) > 0) return 'held';
+    return 'new';
   }
 
-  /** Is this CHECK IN or NOT HERE YET a press of its own? Records it when it is; extends the gap either way. */
+  /** Is this CHECK IN or NOT HERE YET a press of its own? Records it, with what was drawn, when it is; extends the gap either way. */
   function judgeVisitPress(visitId: string, action: VisitAction, origin: PressOrigin | null): 'same-press' | 'held' | 'new' {
     const at = clock();
     const last = lastVisitPress;
@@ -476,7 +610,16 @@ export function createStore(config: StoreConfig): Store {
       const verdict = relation(last, visitId, action, origin);
       if (verdict !== 'new') return verdict;
     }
-    lastVisitPress = { at, visitId, action, origin, focusHeir: focusHeirOf(visitId, action, origin) };
+    lastVisitPress = {
+      at,
+      visitId,
+      action,
+      origin,
+      key: origin ? visitPressKey(origin.place, action, visitId) : null,
+      where: whereNow(),
+      focusHeir: focusHeirOf(visitId, action, origin),
+      focusMoved: false,
+    };
     return 'new';
   }
 
@@ -653,14 +796,21 @@ export function createStore(config: StoreConfig): Store {
       if (state.role === 'owner' && !disposed) set({ brainStats: await ports.brain.stats('owner') });
     },
 
-    landsOnLastPress(point) {
+    strayPress(point, key, viewAt) {
       const last = lastVisitPress;
-      if (!last?.origin?.point) return false;
+      // After a keyboard press focus decides where Enter lands, so other controls are left alone.
+      if (!last?.origin?.point || last.origin.by !== 'pointer') return false;
       const at = clock();
       if (at - last.at >= PRESS_GAP_MS) return false;
-      if (sameSpot({ ...last.origin, point }, last.origin) !== true) return false;
+      if (last.where !== whereNow() || scrolledSince(last, viewAt)) return false;
+      const aimed = aimedAt(last, point);
+      if (aimed === null || aimed === key) return false;
       last.at = at;
       return true;
+    },
+
+    noteFocusMoved() {
+      if (lastVisitPress) lastVisitPress.focusMoved = true;
     },
 
     focusComposer() {

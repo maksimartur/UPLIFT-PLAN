@@ -183,6 +183,11 @@
   content: none;
 }
 
+/* "5 min late" is set one step up in weight (see .cal-visit__sub--urgent), so its room is too. */
+.cal-visit__room--urgent::after {
+  font-weight: 650;
+}
+
 .cal-state {
   display: inline-grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -215,7 +220,11 @@
   font-weight: 650;
 }
 
-/* The spine: start time over length, right-aligned so the colons line up. */
+/*
+ * The spine: start time over length, right-aligned so the colons line up. A 2px rule in the middle
+ * of the gutter after it marks the next visit; every row keeps the rule's room, so marking another
+ * row never changes a line of text, a row's height or the rows under it.
+ */
 .cal-visit__when {
   grid-area: when;
   display: flex;
@@ -223,7 +232,13 @@
   align-items: flex-end;
   gap: 3px;
   min-width: 0;
-  padding-right: var(--cal-gutter);
+  padding-right: calc(var(--cal-gutter) / 2 - 1px);
+  margin-right: calc(var(--cal-gutter) / 2 - 1px);
+  border-right: 2px solid transparent;
+}
+
+.cal-visit--next .cal-visit__when {
+  border-right-color: var(--ink);
 }
 
 .cal-visit__time {
@@ -272,11 +287,6 @@
 
 .cal-visit__verb:empty {
   display: none;
-}
-
-/* The next visit: one step up in weight, because it is the next thing the desk does. */
-.cal-visit--next .cal-visit__say {
-  font-weight: 650;
 }
 
 /* A finished visit steps back. */

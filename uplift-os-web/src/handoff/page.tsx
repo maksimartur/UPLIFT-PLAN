@@ -48,7 +48,7 @@ const SCENARIO_WORDS: Record<Scenario, string> = {
   fresh: 'Every connection is current.',
   empty: 'Nothing booked, nothing arrived, and the photo matches no client.',
   duplicate: 'The photo is delivered twice and a second record has the same name.',
-  stale: 'Several connections are stale, offline or unknown.',
+  stale: 'Several connections are stale, offline or unknown. The studio line is not confirmed, so the photo does not come through.',
 };
 
 const SCENARIO_NAME: Record<Scenario, string> = {
@@ -85,6 +85,8 @@ interface PageState {
   orientation: 'upright' | 'side';
   /** Width available to each frame, measured. */
   slots: Partial<Record<FrameId, number>>;
+  /** Why the photo did not arrive, after it was due or Deliver the photo was pressed; null otherwise. */
+  photoNote: string | null;
 }
 
 function sizeOf(spec: FrameSpec, state: PageState): { w: number; h: number } {
@@ -101,7 +103,7 @@ export function mountHandoff(rootEl: HTMLElement): void {
 
   const results = readResults();
   const buildInfo = readBuildInfo();
-  const state: PageState = { scenario: 'default', role: 'staff', ai: 'ready', orientation: 'upright', slots: {} };
+  const state: PageState = { scenario: 'default', role: 'staff', ai: 'ready', orientation: 'upright', slots: {}, photoNote: null };
   const hosts: Partial<Record<FrameId, HTMLElement>> = {};
   const slotEls = new Map<Element, FrameId>();
   let mounted: Partial<Record<FrameId, MountedSurface>> = {};
@@ -159,6 +161,7 @@ export function mountHandoff(rootEl: HTMLElement): void {
     for (const m of Object.values(mounted)) m?.destroy();
     mounted = {};
     if (arrivalTimer !== null) clearTimeout(arrivalTimer);
+    state.photoNote = null;
     world = createDemoWorld({ scenario: state.scenario, aiStatus: state.ai });
     for (const spec of FRAMES) {
       const host = hosts[spec.id];
@@ -179,11 +182,15 @@ export function mountHandoff(rootEl: HTMLElement): void {
         },
       });
     }
+    // Beside the desk, the artist calendar follows it: a check-in or NOT HERE YET in either desk
+    // frame turns it to that client's artist (Rae Okafor's 11:00 is with Jun, not Mika) and says so.
+    const artist = mounted.artist;
+    if (artist && artist.kind === 'artist') artist.controller.followDesk(true);
     const current = world;
     // The photo arrives a moment after the page opens, as it would at the desk.
     arrivalTimer = setTimeout(() => {
       arrivalTimer = null;
-      if (world === current) current.deliverPhoto();
+      if (world === current) deliver();
     }, 2600);
     publish();
   }
@@ -234,9 +241,19 @@ export function mountHandoff(rootEl: HTMLElement): void {
     deliverPhoto() {
       if (arrivalTimer !== null) clearTimeout(arrivalTimer);
       arrivalTimer = null;
-      world.deliverPhoto();
+      deliver();
     },
   };
+
+  /** Deliver the photo; where the scenario holds it, say why nothing arrived. */
+  function deliver(): void {
+    const outcomes = world.deliverPhoto();
+    const note = outcomes.length === 0 && world.photoHeld ? `Nothing arrived. ${world.photoHeld}` : null;
+    if (note !== state.photoNote) {
+      state.photoNote = note;
+      handle.invalidate();
+    }
+  }
 
   function publish(): void {
     window.__preview = preview;
@@ -333,6 +350,9 @@ export function mountHandoff(rootEl: HTMLElement): void {
           </div>
         </div>
         <p class="ho-controls__note ho-quiet">{SCENARIO_WORDS[state.scenario]} Delivering the photo again sends the same source ID, so it is kept once.</p>
+        <p class="ho-controls__note" role="status" data-testid="control-photo-note">
+          {state.photoNote ?? ''}
+        </p>
       </div>
     );
   }
@@ -398,8 +418,8 @@ export function mountHandoff(rootEl: HTMLElement): void {
               The rest of the studio
             </h2>
             <p class="ho-body">
-              The website, the booking page and the artist calendar run on the same demo studio as the desk above. Request a visit on the booking page and it arrives in Today. Check a client in
-              at the desk and the artist’s calendar shows it. A note an artist saves appears on the visit at the desk.
+              The website, the booking page and the artist calendar run on the same demo studio as the desk above. Request a visit on the booking page and it arrives in Today. Check in Rae
+              Okafor on Today and Jun’s calendar shows her here. A note an artist saves appears on the visit at the desk.
             </p>
           </div>
           <div class="ho-pair">

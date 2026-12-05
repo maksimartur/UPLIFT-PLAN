@@ -57,6 +57,40 @@ test.describe('SYSTEM', () => {
     await expect(page.locator('[data-testid="system-event"][data-event-id="evt_photo_vidal"]')).toBeAttached();
   });
 
+  test('the studio line’s last check and last event follow each arrival, and agree with the newest event listed through it, in every scenario where the photo can come', async ({ page }) => {
+    /** "2026-12-05T10:44" → "10:44 AM", as the map writes a time today. */
+    const clock = (stamp: string) => {
+      const [h, m] = stamp.slice(11, 16).split(':').map(Number) as [number, number];
+      return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+    };
+    for (const scenario of ['default', 'fresh', 'duplicate', 'stale'] as const) {
+      // Signed in as owner before the photo arrives, so the map was loaded without it.
+      await openSystem(page, `role=owner&scenario=${scenario}`);
+      const node = page.locator('[data-testid="connection"][data-connection-id="con_studio_line"]');
+      await deliverPhoto(page);
+      const photos = page.locator('[data-testid="channel-feed"][data-channel="photo"]');
+      const through = page.locator('.sys-feed__route[data-route="con_studio_line"] [data-testid="system-event"]');
+
+      if (scenario === 'stale') {
+        // Connection trouble: nothing reads the studio line, so the photo does not come through
+        // either, and the map says so in the same words as before: never checked, no events.
+        await expect(photos.locator('[data-testid="system-event"]')).toHaveCount(0);
+        await expect(through).toHaveCount(0);
+        await expect(node).toContainText('Never checked. No events yet.');
+        continue;
+      }
+
+      const photo = photos.locator(`[data-testid="system-event"][data-event-id="evt_photo_vidal"]`);
+      await expect(photo).toBeVisible();
+      await expect(photo).toContainText('Checked 10:44 AM by Studio line reader (demo).');
+      const newest = (await through.locator('time').evaluateAll((els) => els.map((el) => el.getAttribute('datetime') ?? ''))).sort().pop()!;
+      expect(newest, scenario).toBe('2026-12-05T10:44');
+      await expect(node, `${scenario}: the node’s last event is the newest one listed through it`).toContainText(`Last event ${clock(newest)}.`);
+      await expect(node, `${scenario}: and its last check is the photo’s`).toContainText(`Last checked ${clock(newest)}.`);
+      await expect(node).not.toContainText('No events yet');
+    }
+  });
+
   test('with nothing arrived, the intake names the booking channel as Inbox and Today do: booking events, not a place', async ({ page }) => {
     await openSystem(page, 'role=owner&scenario=empty');
     const intake = page.locator('section.sys-intake');

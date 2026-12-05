@@ -9,13 +9,13 @@ import { h } from '../../core/vdom.ts';
 import type { Child } from '../../core/vdom.ts';
 import { formatClock, formatWhen } from '../../core/time.ts';
 import type { EvidenceRef } from '../../core/types.ts';
-import type { Proposal, ProposalStep } from '../../core/workspace.ts';
+import type { AppState, Proposal, ProposalStep } from '../../core/workspace.ts';
 import { closedProposals, lastQueuedAt, openProposal, queuedProposals, returnedToViewer } from '../../core/selectors.ts';
 import type { ViewProps } from '../app.tsx';
 import { FOCUS, TID } from '../contract.ts';
 import { EvidenceDetail, sourceWords } from '../parts/answer.tsx';
 import { Chevron, Mark } from '../parts/icons.tsx';
-import { DRAFT_MARK, DRAFT_WORD, bareClock, countWord, eventLabel, lowerFirst, plural } from '../words.ts';
+import { CHANNEL_WORD, DRAFT_MARK, DRAFT_WORD, bareClock, countWord, eventLabel, lowerFirst, plural } from '../words.ts';
 
 const EXCERPT = 150;
 
@@ -38,6 +38,28 @@ function lastStep(proposal: Proposal): ProposalStep | null {
 
 /** A handoff in Review is a record in UPLIFT OS; it never reaches the artist, whatever is decided. */
 const HANDOFF_STAYS = 'The artist calendar does not show it';
+
+/**
+ * What the artist's calendar shows about a handoff in Review, said truthfully, while it waits
+ * (`decide`) and once it is decided (`outcome`). The draft never reaches the artist, whatever is
+ * decided. But the artist calendar lists every arrival linked to a visit under Arrived, so when
+ * the draft was made from one, the artist already sees that arrival, and the words say so:
+ * "Jun’s calendar shows Rae’s 10:38 text under Arrived."
+ */
+function handoffShown(proposal: Proposal, state: AppState): { decide: string; outcome: string } {
+  const event = proposal.sourceEventId ? state.events.find((e) => e.id === proposal.sourceEventId) : undefined;
+  const visit = event ? state.visits.find((v) => event.linkedRecordIds.includes(v.id)) : undefined;
+  if (!event || !visit) {
+    return { decide: `${HANDOFF_STAYS}, before or after you decide.`, outcome: `${HANDOFF_STAYS}. It shows only handoff notes already given.` };
+  }
+  const who = event.from.displayName.split(' ')[0] || event.from.displayName;
+  const what = event.channel === 'dm' ? 'DM' : CHANNEL_WORD[event.channel].toLowerCase();
+  const shows = `${visit.withStaff}’s calendar shows ${who}’s ${bareClock(event.provenance.observedAt)} ${what} under Arrived`;
+  return {
+    decide: `${shows}. This handoff note is not shown there, before or after you decide.`,
+    outcome: `${shows}. This handoff note is not shown there. Only handoff notes already given are.`,
+  };
+}
 
 /** One sentence for where a draft stands. */
 function standing(proposal: Proposal): string {
@@ -358,7 +380,7 @@ function Decide({ proposal, props }: { proposal: Proposal; props: ViewProps }): 
       </div>
       <p class="t-small" data-testid={TID.noEffect}>
         Nothing is sent. Sending is not built into this preview, so approving only records your decision in Brain. Return gives it back to {proposal.proposedBy.name}. Dismiss
-        closes it.{proposal.kind === 'handoff' ? ` ${HANDOFF_STAYS}, before or after you decide.` : ''}
+        closes it.{proposal.kind === 'handoff' ? ` ${handoffShown(proposal, props.state).decide}` : ''}
       </p>
     </div>
   );
@@ -410,7 +432,7 @@ function Outcome({ proposal, props }: { proposal: Proposal; props: ViewProps }):
     <div class="decide" key="outcome">
       <p class="t-body" data-testid={TID.noEffect}>
         {standing(proposal)}.{step?.note ? ` Note: “${step.note}”` : ''} Nothing was sent and nothing outside UPLIFT OS changed.
-        {proposal.kind === 'handoff' ? ` ${HANDOFF_STAYS}. It shows only handoff notes already given.` : ''}
+        {proposal.kind === 'handoff' ? ` ${handoffShown(proposal, state).outcome}` : ''}
       </p>
       <p class="t-body">
         {next ? (

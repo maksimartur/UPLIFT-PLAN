@@ -30,8 +30,10 @@
 }
 
 .turn__title {
+  min-width: 0;
   font-size: var(--t-body);
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .turn__title b {
@@ -63,8 +65,10 @@
   color: var(--graphite);
 }
 
+/* What UPLIFT AI says may quote a long link: every line wraps inside its column. */
 .brief__lines {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .brief__lines > ul {
@@ -90,6 +94,7 @@ p.brief__line {
 
 .brief__text {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .brief__source .link {
@@ -135,6 +140,7 @@ p.brief__line {
   padding: 12px 14px;
   border: 2px solid var(--ink);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* What queuing does, then the verb: the text takes the room that is left, the verb its full label. */

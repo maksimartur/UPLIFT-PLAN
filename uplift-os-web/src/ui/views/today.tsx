@@ -10,6 +10,7 @@ import type { Child } from '../../core/vdom.ts';
 import { formatClock } from '../../core/time.ts';
 import type { AppointmentRecord } from '../../seams/brain.ts';
 import type { IntakeEvent } from '../../seams/motherboard.ts';
+import { visitPressKey } from '../../core/store.ts';
 import { isUnseen, lastQueuedAt, newestEvent, nextVisit, otherVisits, queuedProposals, returnedToViewer, visitTiming } from '../../core/selectors.ts';
 import type { ViewProps } from '../app.tsx';
 import { FOCUS, TID } from '../contract.ts';
@@ -95,6 +96,7 @@ function VisitStatement({ state, store }: ViewProps): Child {
                   class="btn btn--small"
                   data-testid={TID.notHereYet}
                   data-visit-id={visit.id}
+                  data-press-key={visitPressKey('today-here', 'not-here', visit.id)}
                   aria-label={visit.personId ? `Not here yet: ${visit.clientName}` : `Not here yet: the ${bareClock(visit.startsAt)} walk-in`}
                   onKeyDown={ignoreHeldKey}
                   onClick={(event: Event) => void store.undoCheckIn(visit.id, pressOrigin(event, 'today-here'))}
@@ -129,7 +131,7 @@ function VisitStatement({ state, store }: ViewProps): Child {
           {lists}
         </div>
         <div class="row__verb">
-          <button type="button" class="btn btn--block" onClick={() => store.go('calendar')}>
+          <button type="button" class="btn btn--block" data-testid={TID.openCalendar} onClick={() => store.go('calendar')}>
             Open calendar
           </button>
         </div>
@@ -176,6 +178,7 @@ function VisitStatement({ state, store }: ViewProps): Child {
           class="btn btn--primary btn--block btn--tall"
           data-testid={TID.checkIn}
           data-visit-id={next.id}
+          data-press-key={visitPressKey('today-next', 'check-in', next.id)}
           onKeyDown={ignoreHeldKey}
           onClick={(event: Event) => void store.checkIn(next.id, pressOrigin(event, 'today-next'))}
         >

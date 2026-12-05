@@ -96,8 +96,11 @@ const DIAGRAM_WIDTH = 1224;
 
 export function Diagram(): Child {
   return (
-    <svg class="dg" viewBox={`0 -52 ${DIAGRAM_WIDTH} 702`} role="img" aria-labelledby="dg-title">
-      <title id="dg-title">How UPLIFT OS fits together</title>
+    <svg class="dg" viewBox={`0 -52 ${DIAGRAM_WIDTH} 702`} role="img">
+      {/* The name comes from this first-child <title> alone. With aria-labelledby pointing at it as
+          well, Chrome names the image from the reference and then uses the <title> again as its
+          description, so the name would be read twice. */}
+      <title>How UPLIFT OS fits together</title>
       <defs>
         <marker id="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
           <path d="M0,0 L10,5 L0,10 z" fill="#000000" />

@@ -606,3 +606,94 @@ test.describe('One studio, every surface', () => {
     ).toBe(true);
   });
 });
+
+test.describe('A long link in a booking-page message', () => {
+  // 70 characters with nothing to break at, as a pasted reference link usually is.
+  const LINK = 'https://www.instagram.com/p/C8xYzAbCdEfGhIjK/?igsh=MWQ1ZGUxMzBkMQ==xyz';
+
+  /**
+   * What is wider than it should be inside `scope`: an element whose content is wider than its own
+   * box (and that does not scroll sideways on purpose), or one that reaches past the scope's right
+   * edge or the window's. Empty when nothing overflows.
+   */
+  async function sideways(scope: Locator): Promise<string[]> {
+    return scope.evaluate((el) => {
+      const right = Math.min(el.getBoundingClientRect().right, document.documentElement.clientWidth);
+      const out: string[] = [];
+      for (const node of [el, ...el.querySelectorAll('*')]) {
+        const style = getComputedStyle(node);
+        if (node.closest('.vh') || node.getClientRects().length === 0 || style.visibility === 'hidden') continue;
+        const name = `${node.tagName.toLowerCase()}.${String(node.getAttribute('class') ?? '').trim().split(/\s+/)[0]}`;
+        const scrolls = style.overflowX === 'auto' || style.overflowX === 'scroll';
+        if (node.clientWidth > 0 && !scrolls && node.scrollWidth > node.clientWidth + 1) out.push(`${name} is ${node.scrollWidth}px wide in ${node.clientWidth}px`);
+        const box = node.getBoundingClientRect();
+        if (box.right > right + 1) out.push(`${name} reaches ${Math.round(box.right)}px, past ${Math.round(right)}px`);
+      }
+      return out;
+    });
+  }
+
+  test('wraps on Today, in Inbox, on the item and in the brief on an iPhone either way up, and never covers GET BRIEF', async ({ page }) => {
+    expect(LINK).toHaveLength(70);
+    const text = `Here is my reference ${LINK}`;
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+    ] as const) {
+      const where = `${width}×${height}`;
+      await page.setViewportSize({ width, height });
+      await openDesk(page);
+      const sent = await page.evaluate((t) => window.__uplift!.world().booking.message({ name: 'Ana Ruiz', contact: 'ana@example.com', text: t }), text);
+      expect(sent.ok, where).toBe(true);
+
+      // Today: the newest arrival's detail line quotes the message.
+      const newest = tid(page, 'newest-intake');
+      await expect(newest).toHaveAttribute('data-event-id', /^evt_bkm_/);
+      await expect(newest).toContainText(LINK);
+      await expect.poll(() => sideways(newest), `${where}: Today’s row`).toEqual([]);
+
+      // Inbox: the row for it.
+      await goTo(page, 'inbox');
+      const row = tid(page, 'intake-row').first();
+      await expect(row).toContainText('Ana Ruiz');
+      await expect.poll(() => sideways(row), `${where}: the Inbox row`).toEqual([]);
+
+      // The item: the message is quoted in full, and nothing is drawn over GET BRIEF.
+      await row.locator('a').first().click();
+      const item = tid(page, 'item');
+      await expect(item).toContainText(LINK);
+      const brief = tid(page, 'ask-brief').first();
+      await brief.scrollIntoViewIfNeeded();
+      const onTop = await brief.evaluate((btn) => {
+        const r = btn.getBoundingClientRect();
+        const hit = (btn.getRootNode() as ShadowRoot).elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return hit === btn || (hit !== null && btn.contains(hit)) ? 'GET BRIEF' : `${hit?.tagName.toLowerCase()}.${hit?.getAttribute('class') ?? ''}`;
+      });
+      expect(onTop, `${where}: GET BRIEF is the topmost element at its centre`).toBe('GET BRIEF');
+      // Nor is any other text drawn across it, above or below: the link once ran on under the button.
+      const across = await brief.evaluate((btn) => {
+        const b = btn.getBoundingClientRect();
+        const walker = document.createTreeWalker(btn.getRootNode(), NodeFilter.SHOW_TEXT);
+        const out: string[] = [];
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent!.trim() || btn.contains(node)) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const hits = [...range.getClientRects()].some((r) => r.width > 0 && r.right > b.left + 1 && r.left < b.right - 1 && r.bottom > b.top + 1 && r.top < b.bottom - 1);
+          if (hits) out.push(node.textContent!.trim().slice(0, 60));
+        }
+        return out;
+      });
+      expect(across, `${where}: no other text crosses GET BRIEF`).toEqual([]);
+      await expect.poll(() => sideways(item), `${where}: the item`).toEqual([]);
+
+      // The brief: UPLIFT AI quotes the message too.
+      await brief.click();
+      const turn = tid(page, 'ai-turn').last();
+      await expect(turn).toHaveAttribute('data-status', 'answered');
+      await expect(turn).toContainText(LINK);
+      await expect.poll(() => sideways(turn), `${where}: the brief`).toEqual([]);
+      expect(await page.evaluate(() => window.__uplift!.getState().outboundAttempts)).toBe(0);
+    }
+  });
+});

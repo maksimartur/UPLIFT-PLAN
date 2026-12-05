@@ -224,6 +224,66 @@ test.describe('Narrow columns that once were squeezed', () => {
     }
   });
 
+  test('Calendar rows keep their place and height at every width: check in every row, take every row back, check in again — no other row moves more than 1 px', async ({ page }, info) => {
+    test.setTimeout(240_000);
+    const sizes: Array<{ width: number; height: number }> =
+      info.project.name === 'iphone-portrait'
+        ? [360, 375, 390, 414, 430].map((width) => ({ width, height: 844 }))
+        : info.project.name === 'iphone-landscape'
+          ? [
+              { width: 740, height: 360 },
+              { width: 844, height: 390 },
+              { width: 932, height: 430 },
+            ]
+          : // 700 to 1440 px in steps of 20 (740×900 among them, where the walk-in's row once grew).
+            Array.from({ length: 38 }, (_, i) => ({ width: 700 + i * 20, height: 900 }));
+    const VISITS = ['apt_1100_okafor', 'apt_1230_vidal', 'apt_1400_park', 'apt_1615_walkin'];
+    const rowOf = (id: string) => page.locator(`[data-testid="visit-row"][data-visit-id="${id}"]`);
+    const rows = () =>
+      page.evaluate(() => {
+        const out: Record<string, { top: number; height: number }> = {};
+        for (const el of window.__uplift!.root.querySelectorAll('[data-testid="visit-row"]')) {
+          const r = el.getBoundingClientRect();
+          out[el.getAttribute('data-visit-id')!] = { top: r.top, height: r.height };
+        }
+        return out;
+      });
+    // The visit's state changes as it would from CHECK IN or NOT HERE YET; the press guard is tested elsewhere.
+    const setArrived = async (id: string, arrived: boolean) => {
+      await page.evaluate(
+        async ({ id, arrived }) => {
+          const world = window.__uplift!.world();
+          const by = window.__uplift!.getState().viewer;
+          if (arrived) await world.ports.brain.checkIn({ appointmentId: id, by, at: world.now() });
+          else await world.ports.brain.undoCheckIn({ appointmentId: id, by, at: world.now(), source: 'Calendar in UPLIFT OS' });
+        },
+        { id, arrived },
+      );
+      await expect(rowOf(id)).toHaveAttribute('data-status', arrived ? 'arrived' : 'expected');
+    };
+    const steps = [...VISITS.map((id) => [id, true] as const), ...VISITS.map((id) => [id, false] as const), ...[...VISITS].reverse().map((id) => [id, true] as const)];
+    const problems: string[] = [];
+    for (const size of sizes) {
+      await page.setViewportSize(size);
+      await openDesk(page);
+      await goTo(page, 'calendar');
+      for (const [id, arrived] of steps) {
+        const before = await rows();
+        await setArrived(id, arrived);
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(null))));
+        const after = await rows();
+        for (const other of VISITS) {
+          const moved = after[other]!.top - after[id]!.top - (before[other]!.top - before[id]!.top);
+          const grew = after[other]!.height - before[other]!.height;
+          if (Math.abs(moved) > 1 || Math.abs(grew) > 1) {
+            problems.push(`${size.width}×${size.height}, ${arrived ? 'check in' : 'take back'} ${id}: ${other} moved ${moved.toFixed(1)} px, its height changed ${grew.toFixed(1)} px`);
+          }
+        }
+      }
+    }
+    expect(problems, problems.join('\n')).toEqual([]);
+  });
+
   test('the top row at 320 to 414 px: UPLIFT, the demo mark, the time, System for the owner and the cloud never overlap, and none is dropped', async ({ page }) => {
     const found: string[] = [];
     for (const role of ['staff', 'owner'] as const) {

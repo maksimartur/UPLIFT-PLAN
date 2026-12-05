@@ -23,6 +23,7 @@ import type { Stamp } from '../../core/time.ts';
 import type { AppState } from '../../core/workspace.ts';
 import type { AppointmentRecord } from '../../seams/brain.ts';
 import type { ConnectionNotice, IntakeEvent } from '../../seams/motherboard.ts';
+import { visitPressKey } from '../../core/store.ts';
 import { isUnseen, nextVisit, visitTiming } from '../../core/selectors.ts';
 import type { VisitTiming } from '../../core/selectors.ts';
 import type { ViewProps } from '../app.tsx';
@@ -190,7 +191,7 @@ function VisitRow({ visit, props, isNext }: RowProps): Child {
         {/* Room for the other state, drawn by the stylesheet from these attributes and never shown or read. */}
         {other ? (
           <span
-            class={other.sub ? 'cal-visit__room' : 'cal-visit__room cal-visit__room--one'}
+            class={['cal-visit__room', other.sub ? '' : 'cal-visit__room--one', other.urgent ? 'cal-visit__room--urgent' : ''].filter(Boolean).join(' ')}
             key="room"
             aria-hidden="true"
             data-word={other.word}
@@ -228,6 +229,7 @@ function VisitRow({ visit, props, isNext }: RowProps): Child {
             class={isNext ? 'btn btn--primary' : 'btn'}
             data-testid={TID.checkIn}
             data-visit-id={visit.id}
+            data-press-key={visitPressKey('calendar', 'check-in', visit.id)}
             aria-label={walkIn ? `Check in the ${bareClock(visit.startsAt)} walk-in` : `Check in ${visit.clientName}`}
             aria-describedby={NOTE_ID}
             onKeyDown={ignoreHeldKey}
@@ -243,6 +245,7 @@ function VisitRow({ visit, props, isNext }: RowProps): Child {
             class="btn btn--small"
             data-testid={TID.notHereYet}
             data-visit-id={visit.id}
+            data-press-key={visitPressKey('calendar', 'not-here', visit.id)}
             aria-label={walkIn ? `Not here yet: the ${bareClock(visit.startsAt)} walk-in` : `Not here yet: ${visit.clientName}`}
             onKeyDown={ignoreHeldKey}
             onClick={(event: Event) => void store.undoCheckIn(visit.id, pressOrigin(event, 'calendar'))}

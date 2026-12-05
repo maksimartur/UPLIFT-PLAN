@@ -18,10 +18,11 @@ import type { Proposal } from '../core/workspace.ts';
  * - `empty`     nothing booked, nothing arrived, nothing waiting
  * - `duplicate` the same photo is delivered twice, and two records share a name
  * - `stale`     stale, offline and unknown connections and devices. The studio line is not
- *               confirmed (so its 10:38 text is not here), mail went offline at 9:55 (after
- *               the 9:50 mail was read), Instagram is stale since 9:58 and the iMac that reads
- *               them has not reported since 10:02; only the booking app, which needs no
- *               device, is still confirmed.
+ *               confirmed (so its 10:38 text is not here, and the 10:44 photo does not come
+ *               through either: its reader on the iMac has been queued since 10:02), mail went
+ *               offline at 9:55 (after the 9:50 mail was read), Instagram is stale since 9:58 and
+ *               the iMac that reads them has not reported since 10:02; only the booking app,
+ *               which needs no device, is still confirmed.
  */
 export type Scenario = 'default' | 'fresh' | 'empty' | 'duplicate' | 'stale';
 
@@ -63,7 +64,14 @@ export interface Dataset {
   deliveries: IntakeDelivery[];
   /** The photo that arrives during the demo, and how many times it is delivered. */
   photo: IntakeDelivery;
+  /** 0 when the photo does not come through in this scenario (see `photoHeld`). */
   photoDeliveries: number;
+  /**
+   * Why the photo does not come through in this scenario, in plain words for the handoff page's
+   * Deliver the photo; null when it arrives. Only `stale`: nothing reads the studio line there, so
+   * nothing claims a reader checked it, and the map's "Never checked. No events yet." stays true.
+   */
+  photoHeld: string | null;
   devices: Device[];
   connections: Connection[];
   relationships: Relationship[];
@@ -270,7 +278,8 @@ function knowledge(): BrainRecord[] {
 /**
  * Handoff notes already given. Each one is in Brain because it reached the artist: Jun's calendar,
  * the visit page's Handoff notes and UPLIFT AI all show it as given. A handoff still waiting in
- * Review is a proposal (see `prp_handoff_jun`), not one of these, and no artist sees it.
+ * Review is a proposal (see `prp_handoff_jun`), not one of these, and no artist sees it. (Jun's
+ * calendar does show the text that proposal was drafted from, under Arrived.)
  */
 function handoffs(): BrainRecord[] {
   return [
@@ -293,6 +302,15 @@ const STUDIO_LINE_READER = 'Studio line reader (demo)';
 
 /** In `stale`, Studio mail went offline at this time, just after the 9:50 mail was read. */
 const STALE_MAIL_LAST_CHECK = at('09:55');
+
+/** In `stale`, the iMac stopped reporting at this time; its studio line reader has been queued since. */
+const STALE_IMAC_LAST_CHECK = at('10:02');
+
+/**
+ * In `stale` nothing has confirmed the studio line and its reader has not run since 10:02, so the
+ * photo sent to it at 10:44 is not held either, like the 10:38 text before it.
+ */
+const STALE_PHOTO_HELD = `The studio line is not confirmed and its reader on the Studio iMac has been queued since ${formatClock(STALE_IMAC_LAST_CHECK)}, so the photo sent to it does not come through. Today tells the desk to check the studio phone.`;
 
 function deliveries(scenario: Scenario): IntakeDelivery[] {
   const rough = scenario === 'stale';
@@ -466,13 +484,13 @@ function devices(scenario: Scenario): Device[] {
       kind: 'imac',
       purpose: 'Automations',
       state: rough ? 'stale' : 'connected',
-      lastCheckAt: rough ? at('10:02') : at('10:43'),
+      lastCheckAt: rough ? STALE_IMAC_LAST_CHECK : at('10:43'),
       monitoring: 'local',
       metrics: rough
-        ? { cpuPct: 91, ramPct: 88, swapPct: 46, measuredAt: at('10:02') }
+        ? { cpuPct: 91, ramPct: 88, swapPct: 46, measuredAt: STALE_IMAC_LAST_CHECK }
         : { cpuPct: 23, ramPct: 61, swapPct: 4, measuredAt: at('10:43') },
       jobs: [
-        { id: 'job_line', name: 'Read studio line', state: rough ? 'queued' : 'running', since: rough ? at('10:02') : at('10:43'), note: null },
+        { id: 'job_line', name: 'Read studio line', state: rough ? 'queued' : 'running', since: rough ? STALE_IMAC_LAST_CHECK : at('10:43'), note: null },
         {
           id: 'job_mail',
           name: 'Check studio mail',
@@ -519,7 +537,7 @@ function relationships(scenario: Scenario): Relationship[] {
     { id: 'rel_mail_imac', from: 'con_mail', to: 'dev_imac', label: 'read by', verifiedAt: rough ? STALE_MAIL_LAST_CHECK : at('10:40'), verifiedBy: checker },
     { id: 'rel_ig_imac', from: 'con_instagram', to: 'dev_imac', label: 'read by', verifiedAt: healthy ? at('10:42') : at('09:58'), verifiedBy: checker },
     { id: 'rel_booking_mb', from: 'con_booking', to: 'motherboard', label: 'events to', verifiedAt: at('10:41'), verifiedBy: checker },
-    { id: 'rel_imac_mb', from: 'dev_imac', to: 'motherboard', label: 'reports to', verifiedAt: rough ? at('10:02') : at('10:43'), verifiedBy: checker },
+    { id: 'rel_imac_mb', from: 'dev_imac', to: 'motherboard', label: 'reports to', verifiedAt: rough ? STALE_IMAC_LAST_CHECK : at('10:43'), verifiedBy: checker },
     { id: 'rel_air_mb', from: 'dev_air', to: 'motherboard', label: 'reports to', verifiedAt: null, verifiedBy: null },
   ];
 }
@@ -560,8 +578,10 @@ const LATE_GAP = 'The text does not say when she will arrive, only that she migh
 
 /**
  * Telling Jun that Rae Okafor may be a few minutes late, drafted from her 10:38 text. It waits in
- * Review: Jun has not been told and the artist calendar does not show it. Approving, returning or
- * dismissing it records a decision in Brain and changes nothing else. Review's waiting proposal and
+ * Review. Jun's calendar already lists that text under Arrived (the artist calendar shows every
+ * arrival linked to a visit), and Review says so; this handoff note itself is not shown there,
+ * before or after a decision. Approving, returning or dismissing it records a decision in Brain
+ * and changes nothing else. Review's waiting proposal and
  * the live draft for the same text both use this text, so queueing that draft points to it.
  */
 const LATE_HANDOFF = {
@@ -720,7 +740,8 @@ export function buildDataset(scenario: Scenario, now: Stamp = DEMO_NOW): Dataset
     records,
     deliveries: arrived,
     photo: photo(scenario, now),
-    photoDeliveries: scenario === 'duplicate' ? 2 : 1,
+    photoDeliveries: scenario === 'duplicate' ? 2 : scenario === 'stale' ? 0 : 1,
+    photoHeld: scenario === 'stale' ? STALE_PHOTO_HELD : null,
     devices: devices(scenario),
     connections: connections(scenario),
     relationships: relationships(scenario),

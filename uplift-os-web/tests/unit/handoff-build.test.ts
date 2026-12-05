@@ -305,6 +305,67 @@ describe('the build command line', () => {
     }
     fs.rmSync(dir, { recursive: true, force: true });
   });
+
+  test('--results=<file> is read as --results <file>: a file it cannot read stops the build and nothing is written', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uplift-flags-eq-'));
+    const out = path.join(dir, 'page.html');
+    const bad = path.join(dir, 'empty-suites.json');
+    fs.writeFileSync(bad, JSON.stringify({ unit: {}, e2e: {} }));
+    const child = spawnSync(process.execPath, [buildScript, '--out', out, `--results=${bad}`], { cwd: root, encoding: 'utf8' });
+    assert.equal(child.status, 1, 'the named file is read, not the results on disk');
+    assert.match(child.stderr, /results file .*empty-suites\.json could not be read/);
+    assert.doesNotMatch(child.stdout, /embedded/);
+    assert.ok(!fs.existsSync(out), 'nothing is written');
+
+    const empty = spawnSync(process.execPath, [buildScript, '--out', out, '--results='], { cwd: root, encoding: 'utf8' });
+    assert.equal(empty.status, 1);
+    assert.match(empty.stderr, /^build: --results needs a file$/m);
+    assert.ok(!fs.existsSync(out), '--results= with nothing after it: nothing is written');
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('--out=<file> writes that file and only that file, never dist/uplift-os.html', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uplift-flags-out-'));
+    const out = path.join(dir, 'page.html');
+    const results = path.join(dir, 'results.json');
+    fs.writeFileSync(results, JSON.stringify(fullResults('0123456789abcdef')));
+    const dist = path.join(root, 'dist', 'uplift-os.html');
+    const before = fs.existsSync(dist) ? fs.statSync(dist).mtimeMs : null;
+    const child = spawnSync(process.execPath, [buildScript, `--out=${out}`, `--results=${results}`], { cwd: root, encoding: 'utf8' });
+    assert.equal(child.status, 0, child.stderr);
+    assert.ok(fs.existsSync(out), 'the named file is written');
+    assert.match(child.stdout, /test results from 2026-12-05T14:32:59\.160Z embedded/);
+    assert.match(fs.readFileSync(out, 'utf8'), /"sourceHash":"0123456789abcdef"/, 'the named results are the ones embedded');
+    assert.equal(fs.existsSync(dist) ? fs.statSync(dist).mtimeMs : null, before, 'dist/uplift-os.html is not touched');
+    assert.doesNotMatch(child.stdout, /built dist\//);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('a repeated flag or any other argument is an error, and nothing is built or written', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uplift-flags-strict-'));
+    const out = path.join(dir, 'page.html');
+    const other = path.join(dir, 'other.html');
+    const results = path.join(dir, 'results.json');
+    fs.writeFileSync(results, JSON.stringify(fullResults()));
+    const cases: Array<[string[], RegExp]> = [
+      [['--results', results, '--out', out, '--results'], /^build: --results repeated$/m],
+      [['--results', results, '--out', out, '--results', results], /^build: --results repeated$/m],
+      [['--results', results, '--out', out, `--results=${results}`], /^build: --results repeated$/m],
+      [['--out', out, '--out', other], /^build: --out repeated$/m],
+      [['--out', out, '--resuls', results], /^build: unknown argument --resuls$/m],
+      [['--out', out, '-o', other], /^build: unknown argument -o$/m],
+      [['--out', out, 'extra.html'], /^build: unknown argument extra\.html$/m],
+      [['--out', out, `--output=${other}`], new RegExp(`^build: unknown argument --output=${other.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm')],
+    ];
+    for (const [args, expected] of cases) {
+      const child = spawnSync(process.execPath, [buildScript, ...args], { cwd: root, encoding: 'utf8' });
+      assert.equal(child.status, 1, args.join(' '));
+      assert.match(child.stderr, expected, args.join(' '));
+      assert.doesNotMatch(child.stdout, /built /, args.join(' '));
+      assert.ok(!fs.existsSync(out) && !fs.existsSync(other), `${args.join(' ')}: nothing is written`);
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
 });
 
 /** A small sfnt: one table that compresses well, one that does not, odd lengths throughout. */

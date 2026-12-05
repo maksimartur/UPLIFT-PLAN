@@ -89,6 +89,9 @@
   background: var(--wash);
   border-left: 2px solid var(--ink);
   text-wrap: pretty;
+  /* A pasted link has nothing to break at: it wraps inside the box rather than run out of it. */
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .duplicate {

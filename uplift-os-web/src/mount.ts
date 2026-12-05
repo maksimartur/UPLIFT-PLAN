@@ -14,6 +14,7 @@ import type { ProviderStatus } from './seams/ai.ts';
 import type { DemoWorld, Scenario } from './sample/world.ts';
 import { DEMO_OWNER, DEMO_STAFF, createDemoWorld } from './sample/world.ts';
 import { App } from './ui/app.tsx';
+import { PRESSABLE, notePointerDown, pressKeyOf, pressPoint, viewAt } from './ui/parts/press.tsx';
 import { STYLES } from './ui/styles/index.ts';
 
 export interface MountOptions {
@@ -113,30 +114,43 @@ export function mountUpliftOS(host: HTMLElement, options: MountOptions = {}): Co
   let roomBelow = 0;
   /** The view and open item drawn at the last render. */
   let renderedKey = '';
+  /** True while applyFocus moves focus, so the focus tracker knows the person did not. */
+  let placingFocus = false;
 
   // One press, one action, for every control. After a CHECK IN or NOT HERE YET the view redraws,
-  // and the second click of a double-click lands on whatever took that spot: OPEN CALENDAR in place
-  // of Today's last CHECK IN, a name, a link. A click on another control that lands on the spot of
-  // the last CHECK IN or NOT HERE YET inside the gap is that second click, and is ignored. CHECK IN
-  // and NOT HERE YET themselves go to the store, which holds the press and says so where it may
-  // have been meant (store.ts, relation).
+  // and a quick second press can land on a control the redraw moved under the pointer: OPEN CALENDAR
+  // in place of Today's last CHECK IN, a name, a link. Inside the gap, a press on another control
+  // is resolved by what was drawn where it landed when that CHECK IN or NOT HERE YET went through
+  // (store.ts, strayPress): aimed at a different control, it is ignored; aimed at this one, or at
+  // nothing, it goes through. CHECK IN and NOT HERE YET themselves go to the store, which holds the
+  // press and says so where it may have been meant (store.ts, relation).
   container.addEventListener(
     'click',
     (event) => {
       if (!(event instanceof MouseEvent) || event.detail === 0) return;
       const target = event.target instanceof Element ? event.target : null;
-      const control = target?.closest('button, a[href], input, select, textarea, summary, [role="button"]') ?? null;
+      const control = target?.closest(PRESSABLE) ?? null;
       if (!control) return;
       if (control.matches(`${CHECK_IN}, ${NOT_HERE}`)) {
         visitPressedAt = performance.now();
         return;
       }
-      if (!store.landsOnLastPress({ x: event.clientX, y: event.clientY })) return;
+      if (!store.strayPress(pressPoint(container, event), pressKeyOf(control), viewAt(container))) return;
       event.preventDefault();
       event.stopPropagation();
     },
     true,
   );
+
+  // Where a finger came down, before Chrome moves the tap onto the nearest control (press.tsx, pressPoint).
+  container.addEventListener('pointerdown', (event) => notePointerDown(container, event), true);
+
+  // Enter lands on the focused control. When the person moves focus themselves (Tab, Shift+Tab, a
+  // click) after a CHECK IN or NOT HERE YET, the next Enter is a press of its own; focus the
+  // workspace moved for them (applyFocus) is not theirs.
+  container.addEventListener('focusin', () => {
+    if (!placingFocus) store.noteFocusMoved();
+  });
 
   // A tapped CHECK IN or NOT HERE YET can make the view shorter: a row leaves the Here list. When
   // the view is scrolled to its end, the browser would pull everything down to fill the gap, and
@@ -198,6 +212,17 @@ export function mountUpliftOS(host: HTMLElement, options: MountOptions = {}): Co
     return container.querySelector<HTMLElement>('[data-focus="item-heading"]') ?? container.querySelector<HTMLElement>('[data-focus="view-heading"]');
   }
 
+  /** Move focus for the person: the focus tracker does not count it as theirs. */
+  function placeFocus(el: HTMLElement | null, options: FocusOptions): void {
+    if (!el) return;
+    placingFocus = true;
+    try {
+      el.focus(options);
+    } finally {
+      placingFocus = false;
+    }
+  }
+
   function applyFocus(target: FocusTarget, by: 'pointer' | 'keyboard' | null): void {
     // After a click or a tap the page must not move: a second tap would land on whatever scrolled
     // under the finger. Keyboard focus still goes to the next control, and scrolls it into view.
@@ -210,7 +235,7 @@ export function mountUpliftOS(host: HTMLElement, options: MountOptions = {}): Co
       if ((active instanceof HTMLElement && active.isConnected) || pressed === -1) return;
       const left = Array.from(container.querySelectorAll<HTMLElement>(CHECK_IN));
       const next = left[Math.min(pressed, left.length - 1)] ?? null;
-      (next ?? headingFocus())?.focus({ preventScroll });
+      placeFocus(next ?? headingFocus(), { preventScroll });
       return;
     }
     if (target === 'after-not-here') {
@@ -221,7 +246,7 @@ export function mountUpliftOS(host: HTMLElement, options: MountOptions = {}): Co
       focusedNotHere = null;
       if ((active instanceof HTMLElement && active.isConnected) || visitId === null) return;
       const own = Array.from(container.querySelectorAll<HTMLElement>(CHECK_IN)).find((el) => el.getAttribute('data-visit-id') === visitId) ?? null;
-      (own ?? headingFocus())?.focus({ preventScroll });
+      placeFocus(own ?? headingFocus(), { preventScroll });
       return;
     }
     const all = container.querySelectorAll<HTMLElement>(`[data-focus="${target}"]`);
@@ -232,7 +257,7 @@ export function mountUpliftOS(host: HTMLElement, options: MountOptions = {}): Co
       el.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       return;
     }
-    el.focus({ preventScroll: false });
+    placeFocus(el, { preventScroll: false });
   }
 
   function flush(): void {

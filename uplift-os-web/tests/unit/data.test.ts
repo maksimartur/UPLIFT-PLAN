@@ -18,6 +18,7 @@ import type { AppointmentRecord, BrainRecord, PersonRecord } from '../../src/sea
 import { CHANNELS } from '../../src/seams/motherboard.ts';
 import type { IntakeDelivery } from '../../src/seams/motherboard.ts';
 import { createDemoWorld } from '../../src/sample/world.ts';
+import { arrivalsFor } from '../../src/surfaces/artist/model.ts';
 
 const DAY = '2026-12-05';
 const ALL_STATES: ConnState[] = ['connected', 'stale', 'offline', 'unknown'];
@@ -678,14 +679,17 @@ for (const scenario of SCENARIOS) {
       assert.equal(photo.attachment.kind, 'photo');
       assert.ok(nonEmpty(photo.attachment.alt) && nonEmpty(photo.attachment.demoArt));
       assert.match(photo.attachment.alt, /demo/i, 'the description says it is a demo drawing, not a real photograph');
-      assert.equal(data.photoDeliveries, scenario === 'duplicate' ? 2 : 1);
+      assert.equal(data.photoDeliveries, scenario === 'duplicate' ? 2 : scenario === 'stale' ? 0 : 1);
+      // Only where the studio line is not confirmed does the photo not come through, and the reason is said.
+      if (scenario === 'stale') assert.match(data.photoHeld ?? '', /^The studio line is not confirmed and its reader on the Studio iMac has been queued since 10:02 AM, so the photo sent to it does not come through\./);
+      else assert.equal(data.photoHeld, null);
       assert.ok(!data.deliveries.some((d) => d.id === photo.id || d.provenance.sourceId === photo.provenance.sourceId), 'the photo is not there before it arrives');
     });
 
     /* ----- the scenario through the real ports ----- */
 
     for (const role of ['staff', 'owner'] as Role[]) {
-      test(`R10/R7 [${scenario}, ${role}]: the workspace opens on this scenario exactly as the data says, takes the photo once, and sends nothing`, async () => {
+      test(`R10/R7 [${scenario}, ${role}]: the workspace opens on this scenario exactly as the data says, takes the photo once (or not at all where it does not come through), and sends nothing`, async () => {
         const world = createDemoWorld({ scenario, aiDelayMs: 0 });
         const store = createStore({ ports: world.ports, now: world.now, role, viewers: { staff: DEMO_STAFF, owner: DEMO_OWNER }, mode: 'demo', proposals: world.proposals });
         await store.init();
@@ -717,11 +721,29 @@ for (const scenario of SCENARIOS) {
         assert.equal(outcomes.length, data.photoDeliveries);
         await new Promise((resolve) => setTimeout(resolve, 5));
         state = store.getState();
-        assert.equal(state.events.length, data.deliveries.length + 1, 'one new row, however many times it was delivered');
-        const photo = state.events[0]!;
-        assert.equal(photo.id, PHOTO_EVENT_ID);
-        assert.equal(photo.deliveries, data.photoDeliveries);
-        assert.deepEqual(provenanceProblems(photo.provenance), []);
+        if (data.photoHeld !== null) {
+          // Nothing reads the studio line here, so nothing came through it: no new row, and the
+          // owner's map still says the studio line was never checked and has no events.
+          assert.deepEqual(state.events.map((e) => e.id).sort(), data.deliveries.map((d) => d.id).sort());
+          if (role === 'owner') assert.deepEqual(state.system?.connections, data.connections);
+        } else {
+          assert.equal(state.events.length, data.deliveries.length + 1, 'one new row, however many times it was delivered');
+          const photo = state.events[0]!;
+          assert.equal(photo.id, PHOTO_EVENT_ID);
+          assert.equal(photo.deliveries, data.photoDeliveries);
+          assert.deepEqual(provenanceProblems(photo.provenance), []);
+          if (role === 'owner') {
+            // The owner's map follows the arrival: the studio line's last event and last check are
+            // the photo's, and the iMac that reads it was heard from no earlier.
+            const line = state.system!.connections.find((c) => c.id === photo.connectionId)!;
+            assert.equal(line.lastEventAt, photo.provenance.observedAt);
+            assert.equal(line.lastCheckAt, photo.provenance.checkedAt);
+            const reader = state.system!.devices.find((d) => d.id === line.deviceId)!;
+            assert.ok(reader.lastCheckAt !== null && reader.lastCheckAt >= line.lastCheckAt!, `${reader.id} was heard from at ${String(reader.lastCheckAt)}`);
+          } else {
+            assert.equal(state.system, null, 'staff never get the map, before or after an arrival');
+          }
+        }
         assert.equal(state.outboundAttempts, 0);
         assert.equal(world.ports.outbound.log().length, 0);
         store.dispose();
@@ -859,7 +881,7 @@ describe('what makes each scenario what it says it is', () => {
   });
 
   test('R2 [duplicate]: only the photo is delivered twice, and it is the very same delivery both times', () => {
-    for (const s of SCENARIOS) assert.equal(all[s].photoDeliveries, s === 'duplicate' ? 2 : 1, s);
+    for (const s of SCENARIOS) assert.equal(all[s].photoDeliveries, s === 'duplicate' ? 2 : s === 'stale' ? 0 : 1, s);
     const world = createDemoWorld({ scenario: 'duplicate', aiDelayMs: 0 });
     const outcomes = world.deliverPhoto();
     assert.deepEqual(outcomes.map((o) => o.outcome), ['added', 'duplicate']);
@@ -925,10 +947,19 @@ describe('Seeded handoff to Jun tells one story — Review, the visit page, Jun�
   }
 
   for (const scenario of ['default', 'fresh', 'duplicate'] as const) {
-    test(`R6/R9 [${scenario}]: the jewelry note was given to Jun at 9:20; the handoff waiting in Review is a different one, drafted from Rae Okafor’s 10:38 text, that Jun does not have`, async () => {
+    test(`R6/R9 [${scenario}]: the jewelry note was given to Jun at 9:20; the handoff waiting in Review is a different one, drafted from Rae Okafor’s 10:38 text, which Jun’s calendar lists under Arrived while the handoff note itself is not there`, async () => {
       const world = createDemoWorld({ scenario, aiDelayMs: 0 });
       const given = await notesToJun(world);
       assert.deepEqual(given.map((n) => [n.id, n.at]), [['hnd_okafor_jewelry', '2026-12-05T09:20']], 'one note, given to Jun at 9:20');
+
+      // What Jun's calendar lists under Arrived for the 11:00: every arrival linked to the visit.
+      // The text the handoff was drafted from is one of them, so Review says Jun's calendar shows
+      // it, rather than that the artist calendar knows nothing of it.
+      const { events } = await world.ports.motherboard.listEvents({ role: 'staff' });
+      const arrived = arrivalsFor(events, 'apt_1100_okafor');
+      assert.deepEqual(arrived.map((e) => [e.id, e.from.displayName, e.provenance.observedAt]), [['evt_text_okafor', 'Rae Okafor', '2026-12-05T10:38']]);
+      const okafor = buildDataset(scenario).records.find((r): r is AppointmentRecord => r.id === 'apt_1100_okafor' && r.kind === 'appointment');
+      assert.equal(okafor?.withStaff, 'Jun');
 
       const waiting = world.proposals.find((p) => p.id === 'prp_handoff_jun')!;
       assert.equal(waiting.kind, 'handoff');

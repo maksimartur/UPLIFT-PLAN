@@ -106,7 +106,7 @@ test.describe('Intake to Review', () => {
     expect(await outboundAttempts(page)).toBe(0);
   });
 
-  test('the handoff to Jun waiting in Review is drafted from Rae Okafor’s 10:38 text; deciding it changes nothing Jun sees, and the page says so', async ({ page }) => {
+  test('the handoff to Jun waiting in Review is drafted from Rae Okafor’s 10:38 text; deciding it changes nothing Jun sees, and the page says what Jun’s calendar does show', async ({ page }) => {
     await openDesk(page, 'role=owner');
     // The note Jun was given at 9:20 is on Rae Okafor's visit page as a handoff note.
     await page.evaluate(() => window.__uplift!.store().openItem('apt_1100_okafor'));
@@ -122,11 +122,15 @@ test.describe('Intake to Review', () => {
     await expect(tid(proposal, 'proposal-source')).toContainText(/text/i);
     await expect(proposal).toContainText('Tell Jun the 11:00 may start a few minutes late.');
     await expect(proposal).toContainText('The text does not say when she will arrive');
-    await expect(tid(proposal, 'no-effect')).toContainText('The artist calendar does not show it, before or after you decide.');
+    // Jun's calendar already lists that text under Arrived, so Review says so, and that the handoff note is not there.
+    await expect(tid(proposal, 'no-effect')).toContainText('Jun’s calendar shows Rae’s 10:38 text under Arrived. This handoff note is not shown there, before or after you decide.');
+    await expect(tid(proposal, 'no-effect')).not.toContainText('does not show it');
     const before = await page.evaluate(async () => (await window.__uplift!.world().ports.brain.query({ role: 'staff', purpose: 'workspace', kinds: ['handoff'] })).records.map((r) => r.id));
     await tid(proposal, 'dismiss').click();
     await expect(tid(page, 'proposal')).toHaveAttribute('data-status', 'dismissed');
-    await expect(tid(page, 'no-effect')).toContainText('Nothing was sent and nothing outside UPLIFT OS changed. The artist calendar does not show it. It shows only handoff notes already given.');
+    await expect(tid(page, 'no-effect')).toContainText(
+      'Nothing was sent and nothing outside UPLIFT OS changed. Jun’s calendar shows Rae’s 10:38 text under Arrived. This handoff note is not shown there. Only handoff notes already given are.',
+    );
     const after = await page.evaluate(async () => (await window.__uplift!.world().ports.brain.query({ role: 'staff', purpose: 'workspace', kinds: ['handoff'] })).records.map((r) => r.id));
     expect(after).toEqual(before);
     expect(after).toEqual(['hnd_okafor_jewelry']);

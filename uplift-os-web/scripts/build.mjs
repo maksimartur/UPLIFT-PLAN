@@ -5,7 +5,8 @@
  *   node scripts/build.mjs --out <file>          write somewhere else (side-by-side preview builds)
  *   node scripts/build.mjs --results <file>      embed another results file (to check how they render)
  *
- * A flag given without a file name is an error, so nothing is built from a guess.
+ * Each flag may be given once, as `--out <file>` or `--out=<file>`. A flag without a file name, a
+ * repeated flag or any other argument is an error, so nothing is built from a guess.
  *
  * No results file means no results yet, and the page says so. A results file that is there but
  * cannot be read (not JSON, or not the shape the page reads: src/handoff/results-shape.ts) is not
@@ -169,23 +170,45 @@ ${inlineScript(code)}
   return out;
 }
 
+/** The flags the command line takes, each with a file name after it. */
+const FLAGS = { '--out': 'out', '--results': 'results' };
+
 /**
- * The file name after a flag; undefined when the flag is not given. A flag with no file name
- * after it (at the end, or followed by another flag) is an error: building anyway would quietly
- * use the default the caller asked to replace.
+ * Read the command line strictly, before anything is built or written. Each of `--out <file>`
+ * and `--results <file>` may be given once, as two arguments or as `--flag=<file>`. Anything else
+ * is an error: an argument that is not read would quietly leave the default in place (the
+ * results on disk, or dist/uplift-os.html) that the caller meant to replace.
+ * @param {string[]} args process.argv.slice(2)
+ * @returns {{ out?: string, results?: string }}
  */
-function flag(name) {
-  const i = process.argv.indexOf(name);
-  if (i === -1) return undefined;
-  const value = process.argv[i + 1];
-  if (!value || value.startsWith('--')) throw new Error(`build: ${name} needs a file`);
-  return value;
+export function parseArgs(args) {
+  /** @type {{ out?: string, results?: string }} */
+  const parsed = {};
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    const eq = arg.startsWith('--') ? arg.indexOf('=') : -1;
+    const name = eq === -1 ? arg : arg.slice(0, eq);
+    const key = Object.hasOwn(FLAGS, name) ? FLAGS[name] : undefined;
+    if (!key) throw new Error(`build: unknown argument ${arg}`);
+    if (parsed[key] !== undefined) throw new Error(`build: ${name} repeated`);
+    let value;
+    if (eq !== -1) {
+      value = arg.slice(eq + 1);
+    } else {
+      value = args[i + 1];
+      // A flag followed by another flag, or by nothing, has no file name.
+      if (value !== undefined && !value.startsWith('--')) i++;
+      else value = undefined;
+    }
+    if (!value) throw new Error(`build: ${name} needs a file`);
+    parsed[key] = value;
+  }
+  return parsed;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const out = flag('--out');
-    const results = flag('--results');
+    const { out, results } = parseArgs(process.argv.slice(2));
     if (results && !fs.existsSync(path.resolve(results))) throw new Error(`build: no results file at ${results}`);
     // A results file named on the command line must be readable: it was asked for.
     build({ out, resultsFile: results ? path.resolve(results) : undefined, strictResults: !!results });

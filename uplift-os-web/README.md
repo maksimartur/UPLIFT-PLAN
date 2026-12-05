@@ -29,7 +29,7 @@ Open the file in Chrome straight from disk. It makes no network requests: the sc
 
 The rows from Website down to Payments come from one list, `src/core/studio-surfaces.ts`, which feeds both SYSTEM and the handoff page's Integrations table, so the two always agree.
 
-All four surfaces share one demo studio (`src/sample/world.ts`). A visit requested on the booking page arrives in Today; a check-in at the desk shows on the artist's calendar; a draft queued on the iPhone is in Review on the desk computer.
+All four surfaces share one demo studio (`src/sample/world.ts`). A visit requested on the booking page arrives in Today; a check-in at the desk shows on the artist's calendar (on the handoff page the calendar turns to that client's artist and says so); a draft queued on the iPhone is in Review on the desk computer.
 
 Searchable work history behind Today (past arrivals and decided proposals, the To decide / Approved / Returned / Dismissed filters, the Tattoo / Piercing categories) is deferred: this first slice shows today's work only. The handoff page lists it under What comes next.
 
@@ -53,7 +53,7 @@ npm run handoff       # all of the above, then rebuilds the file with the result
 
 The results and the built file each carry a fingerprint of the code: a hash of `src/`, `tests/`, `scripts/`, `assets/` and the three config files (`scripts/lib/source-hash.mjs`). When they differ, the build prints a warning and the handoff page says, before any number, that the results are from an earlier version of the code. Run `npm run handoff` last, after every change, so the file shows results from its own code. The page shows when the checks ran and when the file was built separately, and counts skipped tests.
 
-`node scripts/build.mjs --out <file>` writes a private copy; `--results <file>` embeds another results file, to check how results render without touching `handoff/test-results.json`. Either flag without a file name after it is an error, and nothing is built.
+`node scripts/build.mjs --out <file>` writes a private copy; `--results <file>` embeds another results file, to check how results render without touching `handoff/test-results.json`. Each flag can also be written `--out=<file>`, and each may be given once. A flag without a file name after it, a repeated flag or any other argument is an error, and nothing is built or written.
 
 No results file means no checks have run yet. A results file that is there but cannot be read (half-written, not JSON, or missing a field the page reads) is not taken for that: the build warns and embeds none, and when the file was named with `--results` it stops with an error instead. The build and the page make the same check (`src/handoff/results-shape.ts`); if a results file of another shape is put into the built file by hand, the page says no test results are embedded.
 

@@ -172,6 +172,38 @@ export function createSampleMotherboard(options: SampleMotherboardOptions): Moth
     return newest;
   }
 
+  /**
+   * A connection's last check, moved forward by every event taken in through it: an event checked
+   * against its source at 10:44 means the connection was checked then. So the map never says
+   * "Last checked 10:43 AM. Last event 10:44 AM." beside a photo "Checked 10:44 AM" by its reader.
+   */
+  function lastCheckAt(connection: Connection): Stamp | null {
+    let newest: Stamp | null = connection.lastCheckAt;
+    for (const event of events) {
+      if (event.connectionId === connection.id && (newest === null || event.provenance.checkedAt > newest)) newest = event.provenance.checkedAt;
+    }
+    return newest;
+  }
+
+  /** Connections as they stand now: their last check and last event follow what came through them. */
+  function currentConnections(): Connection[] {
+    return clone(connections).map((c) => ({ ...c, lastCheckAt: lastCheckAt(c), lastEventAt: lastEventAt(c) }));
+  }
+
+  /**
+   * Devices as they stand now: a device was last heard from no earlier than the last check of a
+   * connection it reads, since that check was its reader at work.
+   */
+  function currentDevices(now: Connection[]): Device[] {
+    return clone(devices).map((d) => {
+      let heard = d.lastCheckAt;
+      for (const c of now) {
+        if (c.deviceId === d.id && c.lastCheckAt !== null && (heard === null || c.lastCheckAt > heard)) heard = c.lastCheckAt;
+      }
+      return { ...d, lastCheckAt: heard };
+    });
+  }
+
   return {
     async listEvents(query: EventQuery): Promise<EventResult> {
       let list = events;
@@ -181,7 +213,7 @@ export function createSampleMotherboard(options: SampleMotherboardOptions): Moth
     },
 
     async listNotices(_role: Role): Promise<ConnectionNotice[]> {
-      return connections
+      return currentConnections()
         .filter((c) => c.state !== 'connected' && c.affectsWork !== null)
         .map((c) => ({
           connectionId: c.id,
@@ -195,11 +227,12 @@ export function createSampleMotherboard(options: SampleMotherboardOptions): Moth
 
     async system(role: Role): Promise<Permitted<SystemMap>> {
       if (role !== 'owner') return { ok: false, reason: 'owner-only' };
+      const now = currentConnections();
       return {
         ok: true,
         value: {
-          devices: clone(devices),
-          connections: clone(connections).map((c) => ({ ...c, lastEventAt: lastEventAt(c) })),
+          devices: currentDevices(now),
+          connections: now,
           relationships: clone(relationships),
           checkedAt: options.now(),
           mode: 'demo',

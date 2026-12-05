@@ -368,6 +368,10 @@ describe('Motherboard · R2 dedupe by source ID', () => {
       world.deliverPhoto();
       const thrice = await listed(mb);
       assert.equal(thrice.length, once.length);
+      if (expected === 0) {
+        assert.equal(thrice.find((e) => e.id === PHOTO_EVENT_ID), undefined, 'where the photo does not come through, delivering it again adds nothing either');
+        return;
+      }
       const photo = thrice.find((e) => e.id === PHOTO_EVENT_ID)!;
       assert.equal(photo.deliveries, expected * 3);
       assert.equal(thrice.filter((e) => e.provenance.sourceId === photo.provenance.sourceId).length, 1);
@@ -495,6 +499,10 @@ describe('Motherboard · listing, order and filters', () => {
       world.deliverPhoto();
       const after = await listed(mb);
       assert.ok(byObservedDescending(after));
+      if (data.photoHeld !== null) {
+        assert.deepEqual(after, seeded, 'the photo does not come through, so nothing changes');
+        return;
+      }
       assert.equal(after[0]!.id, PHOTO_EVENT_ID);
       assert.equal(after.length, data.deliveries.length + 1);
     });
@@ -564,7 +572,7 @@ describe('Motherboard · listing, order and filters', () => {
         total += events.length;
       }
       assert.equal(total, all.length);
-      assert.equal((await mb.listEvents({ role: 'staff', channel: 'photo' })).events.length, 1);
+      assert.equal((await mb.listEvents({ role: 'staff', channel: 'photo' })).events.length, buildDataset(scenario).photoHeld === null ? 1 : 0);
     });
   }
 
@@ -1197,7 +1205,13 @@ describe('Motherboard · R10 each scenario is coherent through the port', () => 
       assert.equal(new Set(seeded.map((e) => e.provenance.sourceId)).size, seeded.length, 'one per source');
       assert.ok(seeded.every((e) => e.deliveries === 1));
       assert.deepEqual(seeded.map((e) => e.channel).sort(), expected);
-      world.deliverPhoto();
+      const outcomes = world.deliverPhoto();
+      if (buildDataset(scenario).photoHeld !== null) {
+        // 'stale': nothing reads the studio line, so the photo does not come through, like its 10:38 text.
+        assert.deepEqual(outcomes, []);
+        assert.deepEqual((await mb.listEvents({ role: 'staff', ids: [PHOTO_EVENT_ID] })).events, []);
+        return;
+      }
       const photo = (await mb.listEvents({ role: 'staff', ids: [PHOTO_EVENT_ID] })).events[0]!;
       assert.equal(photo.channel, 'photo');
       assert.equal(photo.from.personId, 'psn_vidal');
@@ -1282,6 +1296,30 @@ describe('Motherboard · R10 each scenario is coherent through the port', () => 
       assert.deepEqual(problems, []);
     });
 
+    test(`R10/R4: [${scenario}] after the photo arrives, the map still agrees with every event listed under it: last check, last event and the reading device`, async () => {
+      const world = demo(scenario);
+      const mb = world.ports.motherboard;
+      world.deliverPhoto();
+      const map = await ownerMap(mb);
+      const events = await listed(mb);
+      const problems: string[] = [];
+      for (const conn of map.connections) {
+        const through = events.filter((e) => e.connectionId === conn.id);
+        const newest = through.map((e) => e.provenance.observedAt).sort().pop() ?? null;
+        if (conn.lastEventAt !== newest) problems.push(`${conn.id}: last event ${String(conn.lastEventAt)}, but its newest event was observed at ${String(newest)}`);
+        if (conn.lastCheckAt === null && through.length > 0) problems.push(`${conn.id}: "never checked", yet ${through.map((e) => e.id).join(', ')} came through it`);
+        for (const e of through) {
+          if (conn.lastCheckAt !== null && e.provenance.checkedAt > conn.lastCheckAt) problems.push(`${e.id}: checked at ${e.provenance.checkedAt}, after ${conn.id} was last checked at ${conn.lastCheckAt}`);
+          if (conn.lastCheckAt !== null && e.provenance.observedAt > conn.lastCheckAt) problems.push(`${e.id}: observed at ${e.provenance.observedAt}, after ${conn.id} was last checked at ${conn.lastCheckAt}`);
+        }
+        const device = conn.deviceId ? map.devices.find((d) => d.id === conn.deviceId) : undefined;
+        if (device && conn.lastCheckAt !== null && (device.lastCheckAt === null || conn.lastCheckAt > device.lastCheckAt)) {
+          problems.push(`${conn.id}: checked at ${conn.lastCheckAt}, after ${device.id} was last heard from at ${String(device.lastCheckAt)}`);
+        }
+      }
+      assert.deepEqual(problems, []);
+    });
+
     test(`R10: [${scenario}] each connection’s "last event" time agrees with the newest waiting event that came through it`, async () => {
       const mb = demo(scenario).ports.motherboard;
       const map = await ownerMap(mb);
@@ -1332,16 +1370,26 @@ describe('Motherboard · R10 each scenario is coherent through the port', () => 
     assert.deepEqual(problems, []);
   });
 
-  test('R4: after an event is delivered, the owner’s map shows that connection’s last event at least as new as the event', async () => {
+  test('R4: after an event is delivered, the owner’s map shows that connection’s last event and last check at least as new as the event', async () => {
     const problems: string[] = [];
     for (const scenario of SCENARIOS) {
       const world = demo(scenario);
       const mb = world.ports.motherboard;
       const [outcome] = world.deliverPhoto();
-      const event = outcome!.event;
+      if (!outcome) {
+        // Held where the studio line is not confirmed: the map keeps saying it was never checked and has no events.
+        assert.notEqual(buildDataset(scenario).photoHeld, null, `${scenario}: the photo did not arrive, so the scenario says why`);
+        const line = (await ownerMap(mb)).connections.find((c) => c.id === 'con_studio_line')!;
+        assert.deepEqual([line.lastCheckAt, line.lastEventAt], [null, null], scenario);
+        continue;
+      }
+      const event = outcome.event;
       const conn = (await ownerMap(mb)).connections.find((c) => c.id === event.connectionId)!;
       if (conn.lastEventAt === null || conn.lastEventAt < event.provenance.observedAt) {
         problems.push(`[${scenario}] ${event.id} was observed on ${conn.id} at ${event.provenance.observedAt}, but the map still says its last event was at ${String(conn.lastEventAt)}`);
+      }
+      if (conn.lastCheckAt === null || conn.lastCheckAt < event.provenance.checkedAt) {
+        problems.push(`[${scenario}] ${event.id} was checked on ${conn.id} at ${event.provenance.checkedAt}, but the map still says it was last checked at ${String(conn.lastCheckAt)}`);
       }
     }
     assert.deepEqual(problems, []);

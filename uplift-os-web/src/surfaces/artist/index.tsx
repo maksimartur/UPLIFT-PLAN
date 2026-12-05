@@ -42,6 +42,13 @@ export interface ArtistCalendarDeps {
 export interface ArtistCalendarController {
   readonly root: ShadowRoot;
   setArtist(name: string): void;
+  /**
+   * Follow the desk: after a check-in or NOT HERE YET at the desk for another artist's visit, show
+   * that artist's day and say why in the live line ("Showing Jun’s day: Rae Okafor was checked in
+   * at the desk."). For the handoff page, where this calendar sits beside the desk; an artist's own
+   * calendar stays on their own day. Off until turned on.
+   */
+  followDesk(on: boolean): void;
   settled(): Promise<void>;
   destroy(): void;
 }
@@ -110,6 +117,8 @@ export function mountArtistCalendar(host: HTMLElement, deps: ArtistCalendarDeps)
 
   /** Arrivals present when the page first loaded. Anything later is "new". */
   let known: Set<string> | null = null;
+  /** See followDesk. */
+  let following = false;
   let loadSeq = 0;
   let destroyed = false;
   let pendingFocus: string | null = null;
@@ -192,17 +201,26 @@ export function mountArtistCalendar(host: HTMLElement, deps: ArtistCalendarDeps)
         deps.motherboard.listEvents({ role: 'staff' }),
       ]);
       if (destroyed || seq !== loadSeq) return;
-      const before = new Map(visitsFor(state).map((visit) => [visit.id, visit.status]));
+      // Every artist's visits, so a check-in for another artist's client is seen too (followDesk).
+      const before = new Map(state.visits.map((visit) => [visit.id, visit.status]));
       state.now = now;
       state.visits = visits.records.filter(isAppointment);
-      for (const visit of visitsFor(state)) {
-        // A check-in at the desk while this page is open is read out once.
-        if (before.get(visit.id) === 'expected' && visit.status === 'arrived') {
-          announce(`${visit.personId ? visit.clientName : 'The walk-in'} is checked in, at ${bareClock(visit.checkedInAt ?? now)} by ${visit.checkedInBy ?? 'the front desk'}.`);
-        }
-        // So is a check-in the desk took back with NOT HERE YET.
-        if (before.get(visit.id) === 'arrived' && visit.status === 'expected') {
-          announce(`${visit.personId ? visit.clientName : 'The walk-in'} is not checked in any more. The desk took the check-in back.`);
+      for (const visit of state.visits.filter((v) => dayOf(v.startsAt) === dayOf(now))) {
+        const checkedIn = before.get(visit.id) === 'expected' && visit.status === 'arrived';
+        const takenBack = before.get(visit.id) === 'arrived' && visit.status === 'expected';
+        if (!checkedIn && !takenBack) continue;
+        const who = visit.personId ? visit.clientName : 'The walk-in';
+        if (visit.withStaff === state.artist) {
+          // A check-in at the desk while this page is open is read out once, and so is a check-in
+          // the desk took back with NOT HERE YET.
+          if (checkedIn) announce(`${who} is checked in, at ${bareClock(visit.checkedInAt ?? now)} by ${visit.checkedInBy ?? 'the front desk'}.`);
+          else announce(`${who} is not checked in any more. The desk took the check-in back.`);
+        } else if (following && deps.artists.includes(visit.withStaff)) {
+          // Beside the desk, the calendar turns to the day of the client the desk just changed.
+          state.artist = visit.withStaff;
+          const lead = `Showing ${visit.withStaff}’s day: ${visit.personId ? who : 'the walk-in'}`;
+          if (checkedIn) announce(`${lead} was checked in at the desk.`);
+          else announce(`${lead} is not checked in any more. The desk took the check-in back.`);
         }
       }
       state.handoffs = handoffs.records.filter(isHandoff);
@@ -310,6 +328,9 @@ export function mountArtistCalendar(host: HTMLElement, deps: ArtistCalendarDeps)
   return {
     root: handle.root,
     setArtist,
+    followDesk(on) {
+      following = on;
+    },
     settled: handle.settled,
     destroy() {
       destroyed = true;

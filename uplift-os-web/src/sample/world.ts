@@ -51,8 +51,13 @@ export interface DemoWorld {
   proposals: Proposal[];
   /** Be told when Brain changes. */
   onChange(listener: (change: WorldChange) => void): () => void;
-  /** Deliver the demo photo through the studio-line connection. Safe to call again: same source ID. */
+  /**
+   * Deliver the demo photo through the studio-line connection. Safe to call again: same source ID.
+   * Delivers nothing, and returns no outcome, in a scenario where it does not come through.
+   */
   deliverPhoto(): DeliveryOutcome[];
+  /** Why the photo does not come through in this scenario; null when it does. */
+  photoHeld: string | null;
   setAiStatus(status: ProviderStatus): void;
   getAiStatus(): ProviderStatus;
   setAiDelay(ms: number): void;
@@ -115,6 +120,7 @@ export function createDemoWorld(options: DemoWorldOptions): DemoWorld {
     review,
     now,
     proposals: data.proposals,
+    photoHeld: data.photoHeld,
     onChange(listener) {
       changeListeners.add(listener);
       return () => {

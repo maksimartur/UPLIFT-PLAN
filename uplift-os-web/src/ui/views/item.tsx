@@ -11,6 +11,7 @@ import { formatClock, formatWhen } from '../../core/time.ts';
 import type { ItemContext } from '../../core/workspace.ts';
 import type { AppointmentRecord } from '../../seams/brain.ts';
 import type { IntakeEvent } from '../../seams/motherboard.ts';
+import { visitPressKey } from '../../core/store.ts';
 import { turnsFor, visitTiming, VIEW_LABEL } from '../../core/selectors.ts';
 import type { ViewProps } from '../app.tsx';
 import { FOCUS, TID } from '../contract.ts';
@@ -210,6 +211,7 @@ function VisitSide({ item, props }: { item: ItemContext; props: ViewProps }): Ch
             class="btn"
             data-testid={TID.notHereYet}
             data-visit-id={visit.id}
+            data-press-key={visitPressKey('visit-page', 'not-here', visit.id)}
             aria-label={visit.personId ? `Not here yet: ${visit.clientName}` : `Not here yet: the ${bareClock(visit.startsAt)} walk-in`}
             onKeyDown={ignoreHeldKey}
             onClick={(event: Event) => void store.undoCheckIn(visit.id, pressOrigin(event, 'visit-page'))}
@@ -226,6 +228,7 @@ function VisitSide({ item, props }: { item: ItemContext; props: ViewProps }): Ch
             class="btn btn--primary"
             data-testid={TID.checkIn}
             data-visit-id={visit.id}
+            data-press-key={visitPressKey('visit-page', 'check-in', visit.id)}
             onKeyDown={ignoreHeldKey}
             onClick={(event: Event) => void store.checkIn(visit.id, pressOrigin(event, 'visit-page'))}
           >

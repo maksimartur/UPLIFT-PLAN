@@ -130,6 +130,11 @@
   line-height: 1.4;
 }
 
+/* The photo's status line takes no room until it has something to say. */
+.ho-controls__note:empty {
+  margin-top: 0;
+}
+
 .ho-select,
 .ho-choice {
   display: flex;
@@ -615,6 +620,13 @@
 .ho-results__why {
   display: block;
   margin-top: 2px;
+}
+
+/* A failed or skipped test's file: a long name with nothing to break at wraps inside the column
+   instead of running past the right edge, where the page cannot be scrolled to it. */
+.ho-results__fails .ho-quiet,
+.ho-results__skips .ho-quiet {
+  overflow-wrap: anywhere;
 }
 
 .ho-results__fails pre {

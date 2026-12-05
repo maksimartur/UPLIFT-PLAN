@@ -60,9 +60,15 @@ export const TID = {
   /* ---- Today ---- */
   /** The next visit block. data-visit-id, data-timing = arrived|late|due|later. */
   nextVisit: 'next-visit',
-  /** Check-in button for a visit. data-visit-id. */
+  /**
+   * Check-in button for a visit. data-visit-id, and data-press-key = place:check-in:visitId
+   * (place = today-next | calendar | visit-page; see store.ts, visitPressKey).
+   */
   checkIn: 'check-in',
-  /** NOT HERE YET on a checked-in visit: takes the check-in back (a Brain record, not a booking edit). data-visit-id. */
+  /**
+   * NOT HERE YET on a checked-in visit: takes the check-in back (a Brain record, not a booking edit).
+   * data-visit-id, and data-press-key = place:not-here:visitId (place = today-here | calendar | visit-page).
+   */
   notHereYet: 'not-here-yet',
   /**
    * Beside a visit's CHECK IN or NOT HERE YET: says a press there was held as part of a double press
@@ -73,6 +79,8 @@ export const TID = {
   newestIntake: 'newest-intake',
   /** Goes to Inbox. */
   openInbox: 'open-inbox',
+  /** OPEN CALENDAR on Today, in place of CHECK IN once everyone booked today is in. Goes to Calendar. */
+  openCalendar: 'open-calendar',
   /** Goes to Review. Shows how many drafts are waiting. */
   openReview: 'open-review',
   /** One per connection problem that affects the work. data-state = stale|offline|unknown. */

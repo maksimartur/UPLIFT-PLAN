@@ -49,6 +49,8 @@
 .row__detail {
   grid-area: detail;
   min-width: 0;
+  /* A quoted message may hold a long link: it wraps rather than widen the row. */
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 4px;
