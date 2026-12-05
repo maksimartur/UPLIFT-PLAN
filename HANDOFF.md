@@ -54,7 +54,7 @@ Two exceptions: `pages/uplift-redesign-5-versions/` and `pages/uplift-winter-hol
 ## Finished vs placeholder vs untested
 
 - **Finished as designs:** the 21 published pages and the two widget lab pages. They are complete as mockups but use sample data throughout.
-- **Placeholder:** all member data on the racing cards; phone numbers in the two design canvas folders were replaced with `000-000-0000` style placeholders; the life spreadsheet CSVs and habit board are sample templates.
+- **Placeholder:** all member data on the racing cards; the studio phone numbers in `pages/uplift-redesign-5-versions/` were replaced with `000-000-0000` style placeholders; the life spreadsheet CSVs and habit board are sample templates.
 - **Untested:** the Xcode project (never compiled or run), the Remotion videos (never rendered), and the widget lab pages (never opened in a real browser).
 - **Missing:** the Fable web app, as noted above.
 
