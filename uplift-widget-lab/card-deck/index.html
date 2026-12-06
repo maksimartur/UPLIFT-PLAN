@@ -91,6 +91,19 @@ body[data-isl="5"] .halo{display:block}
 .halo.ok{background:conic-gradient(from var(--ang),#3BD27A,#C2F7D7,#1E9E55,#3BD27A);filter:drop-shadow(0 0 12px rgba(59,210,122,.6))}
 @keyframes ang{to{--ang:360deg}}
 /* bottom island: grows up out of the Activate button into the camera */
+/* minimal island: quiet pill, no glow, no tinted icon discs, softer shadow */
+:root:not([data-istate=idle]) .isl{box-shadow:0 10px 26px -14px rgba(0,0,0,.4)}
+.il-idle{font-weight:500;font-size:12.5px}
+.il-idle.any .ilb i,.ilb i{display:none}
+.il-idle{padding:0 30px 0 14px}
+.il-toast{min-height:46px;font-size:14px;font-weight:500;gap:10px}
+.ti,.tu{background:none!important}
+.ti{width:22px;height:22px}.ti svg{width:16px;height:16px}
+.ti-ok{background:none!important;color:var(--lime)}
+.ti-del{color:rgba(255,255,255,.7)}
+.tu{height:30px;padding:0 10px;font-weight:600;opacity:.75;text-decoration:underline;text-underline-offset:3px}
+.halo{display:none!important}
+.isb{display:none!important}
 .bisl{position:fixed;z-index:32;left:50%;bottom:var(--bb);width:var(--bw);height:var(--bh);border-radius:var(--br);transform:translateX(calc(-50% + var(--bx)));background:#000;color:#fff;overflow:hidden;visibility:hidden;box-shadow:0 26px 70px -20px rgba(0,0,0,.65),0 0 0 .5px rgba(255,255,255,.07);transition:width .62s var(--spring),height .62s var(--spring),border-radius .62s var(--spring),transform .62s var(--spring),box-shadow .35s}
 .bisl.on{visibility:visible}
 .bisl.snap{transition:none}
@@ -466,7 +479,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const okLook = v => { v = v | 0; return v >= 1 && v <= 5 ? v : 0; };
 const okPill = v => { v = v | 0; return v >= 1 && v <= 6 ? v : 0; };
 const clean = c => ({name: String(c.name || 'CARD').toUpperCase().slice(0, 12), fin: FINS.includes(c.fin) ? c.fin : 'black', bal: clamp(Math.round(+(c.bal ?? c.credit) || 0), 0, 9999), num: (String(c.num || '').replace(/\D/g, '') + '0000').slice(0, 4), brand: !!c.brand, active: !!c.active});
-const fresh = () => ({cards: SAMPLE.map(clean), cur: 2, editing: false, verified: false, isl: 2, pill: 2});
+const fresh = () => ({cards: SAMPLE.map(clean), cur: 2, editing: false, verified: false, isl: 1, pill: 2});
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 const loadLooks = () => { try { return JSON.parse(localStorage.getItem('uplift-looks') || '{}') || {}; } catch (e) { return {}; } };
 const saveLooks = () => { try { localStorage.setItem('uplift-looks', JSON.stringify({isl: S.isl, pill: S.pill})); } catch (e) {} };
@@ -1129,7 +1142,7 @@ const start = data => {
   const restored = Array.isArray(data.cards) && data.cards.length > 0, lk = loadLooks();
   S = restored ? {cards: data.cards.map(clean), cur: 0, editing: false, verified: !!data.verified} : fresh();
   if (restored) S.cur = clamp(data.cur | 0, 0, S.cards.length - 1);
-  S.isl = okLook(data.isl) || okLook(lk.isl) || 2;
+  S.isl = okLook(data.isl) || okLook(lk.isl) || 1;
   S.pill = okPill(data.pill) || okPill(lk.pill) || 2;
   body.dataset.isl = S.isl;
   body.dataset.pill = S.pill;
