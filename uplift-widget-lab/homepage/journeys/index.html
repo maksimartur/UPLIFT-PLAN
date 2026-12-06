@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; img-src data:">
+<meta name="theme-color" content="#F7F7F5">
+<title>UPLIFT Booking journeys</title>
+<meta name="description" content="Tattoo, piercing and UPLIFT Racing, from booking to every follow-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&family=Jost:wght@400;500&family=Playfair+Display:wght@900&display=swap">
+<style>
+/* UPLIFT booking journeys: tattoo, piercing and Racing, start to booked, then every follow-up on the client's phone.
+   Same parts as the homepage: the 10% tint cards with Jost names, his Lift, Glass, Go and Arrow buttons, the island dock.
+   The checkout is a mock: test cards only, nothing is charged, nothing leaves the page. */
+:root{color-scheme:light;--bg:#F7F7F5;--ink:#111;--mut:#686864;--soft:#9A9A96;--green:#1E9E55;--coral:#FF6F59;--oncoral:#2A0D08;--red:#E1251B;
+  --fh:Anton,Impact,'Arial Narrow',sans-serif;--fb:Inter,system-ui,-apple-system,sans-serif;--fc:Jost,Futura,'Century Gothic',system-ui,sans-serif;
+  --pad:max(18px,4vw);--spring:cubic-bezier(.34,1.42,.64,1);--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--fb);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{touch-action:manipulation}
+p,h1,h2,h3,h4,h5{margin:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+
+/* his UI Builder buttons: Lift, Glass, Go and Arrow */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:48px;padding:0 22px;border:0;border-radius:999px;background:#111;color:#fff;font:600 16px/1 var(--fb);white-space:nowrap;cursor:pointer;transition:transform .12s,opacity .2s}
+.btn:active{transform:scale(.96)}
+.btn:disabled{opacity:.4;cursor:default;transform:none}
+.btn[aria-disabled=true]{opacity:.45}
+.lift{background:linear-gradient(180deg,#2A2A2C,#111);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 22px -10px rgba(17,17,17,.6);transition:transform .15s,box-shadow .15s,opacity .2s}
+.lift:not(:disabled):hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 26px -10px rgba(17,17,17,.65)}
+.glass{background:rgba(255,255,255,.65);color:#111;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px rgba(17,17,17,.12),0 8px 20px -12px rgba(0,0,0,.35)}
+.go{background:#1E9E55;color:#fff;box-shadow:0 8px 20px -10px rgba(30,158,85,.8)}
+.arrow::after{content:"\2192";font-weight:500;transition:transform .2s}
+.arrow:hover::after{transform:translateX(4px)}
+.btn.xs{height:44px;padding:0 18px;font-size:15px}
+
+/* one screen: header, progress, the step, the island */
+.app{display:flex;flex-direction:column;height:100vh;height:100svh;background:radial-gradient(70% 50% at 50% 34%,rgba(255,255,255,.8) 0%,rgba(255,255,255,0) 72%) var(--bg)}
+.wrap{width:100%;max-width:1120px;margin:0 auto;padding-left:max(var(--pad),env(safe-area-inset-left,0px));padding-right:max(var(--pad),env(safe-area-inset-right,0px))}
+.bar{display:flex;flex:none;align-items:center;gap:12px;height:calc(60px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px)}
+.logo{display:block;flex:none;width:74px;height:40px;margin-left:-9px;color:var(--ink)}
+.glassy{background:rgba(255,255,255,.7);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);border:1px solid rgba(0,0,0,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 10px 15px rgba(0,0,0,.08)}
+.flows{display:flex;gap:2px;margin-left:auto;padding:4px;border-radius:999px}
+.flows button{height:38px;padding:0 15px;border:0;border-radius:999px;background:none;color:var(--mut);font:600 13.5px/1 var(--fb);cursor:pointer;transition:background .3s var(--ease),color .3s}
+.flows button[aria-selected=true]{background:#111;color:#fff;box-shadow:0 6px 14px -8px rgba(0,0,0,.7)}
+.prog{display:flex;flex:none;gap:5px;padding-top:4px}
+.prog i{position:relative;flex:1;height:3px;overflow:hidden;border-radius:3px;background:rgba(17,17,17,.1)}
+.prog i::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#111;transform:scaleX(0);transform-origin:left;transition:transform .6s var(--ease)}
+.prog i.d::after{transform:none}
+.prog i.n::after{transform:scaleX(.45)}
+.stage{flex:1 1 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:calc(132px + env(safe-area-inset-bottom,0px))}
+.stage::-webkit-scrollbar{display:none}
+.view{padding-top:16px}
+.view:focus{outline:none}
+.view.in>*{animation:up .6s var(--ease) backwards}
+.view.in>:nth-child(2){animation-delay:.04s}
+.view.in>:nth-child(3){animation-delay:.08s}
+.view.in>:nth-child(4){animation-delay:.12s}
+.view.in>:nth-child(5){animation-delay:.16s}
+@keyframes up{from{opacity:0;transform:translateY(14px)}}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.back{display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0;border-radius:50%;cursor:pointer;transition:transform .2s var(--spring),opacity .2s}
+.back:disabled{opacity:.3;cursor:default}
+.back svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.top small{font:600 11.5px/1.2 var(--fb);letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
+.h{font:400 clamp(36px,6.4vw,68px)/.92 var(--fh);text-transform:uppercase;letter-spacing:.004em;text-wrap:balance}
+.lede{max-width:52ch;margin-top:10px;color:var(--mut);font-size:15.5px}
+
+/* the cards: 10% tint, Jost names, the UPLIFT mark, a sheen that crosses when one comes up */
+.p-butter{--t1:#FAF7EC;--t2:#F3EEDC}.p-blush{--t1:#FAF2F1;--t2:#F2E7E3}.p-lilac{--t1:#F4F2F8;--t2:#EAE7ED}.p-sky{--t1:#F1F5F7;--t2:#E5EBED}.p-sage{--t1:#F2F6F1;--t2:#E7EDE4}
+.p-peach{--t1:#FAF4EF;--t2:#F3EAE0}.p-mint{--t1:#F0F7F4;--t2:#E3EFE8}.p-sand{--t1:#F7F5F1;--t2:#EEEBE3}.p-rose{--t1:#F9F2F4;--t2:#F1E6E8}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:18px 16px;margin-top:22px;padding:8px 2px 4px}
+.pk{position:relative;display:flex;flex-direction:column;aspect-ratio:5/7;padding:12px 13px 14px;overflow:hidden;border:0;border-radius:18px;background:linear-gradient(165deg,var(--t1),var(--t2));color:var(--ink);text-align:left;cursor:pointer;
+  box-shadow:inset 0 0 0 1px rgba(17,17,17,.06),inset 0 1px 0 rgba(255,255,255,.9),0 2px 4px rgba(48,36,24,.06),0 18px 30px -18px rgba(48,36,24,.42);transform:rotate(var(--r,0deg));transition:transform .5s var(--spring),box-shadow .35s}
+.pk:nth-child(3n+1){--r:-1.6deg}.pk:nth-child(3n+2){--r:1.1deg}.pk:nth-child(3n){--r:-.6deg}
+.view.in .pk{animation:deal .75s var(--spring) backwards;animation-delay:calc(var(--k,0) * 70ms + .12s)}
+@keyframes deal{from{opacity:0;transform:translateY(46px) rotate(-9deg) scale(.88)}}
+@media(hover:hover){.pk:hover{transform:translateY(-5px) rotate(0)}}
+.pk[aria-pressed=true]{transform:translateY(-12px) rotate(0) scale(1.03);box-shadow:inset 0 0 0 1.5px #111,inset 0 1px 0 rgba(255,255,255,.9),0 4px 8px rgba(48,36,24,.08),0 32px 44px -22px rgba(48,36,24,.55)}
+.pk::after{content:"";position:absolute;inset:-30%;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.16) 50%,transparent 58%);transform:translateX(-75%);pointer-events:none}
+.pk[aria-pressed=true]::after{animation:sheen 1s .1s var(--ease) both}
+@keyframes sheen{to{transform:translateX(75%)}}
+.mk{display:block;width:40px;height:22px;margin-left:-4px;color:currentColor}
+.ck{position:absolute;right:10px;top:10px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#111;color:#fff;transform:scale(0);transition:transform .45s var(--spring)}
+.ck svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+[aria-pressed=true]>.ck{transform:scale(1)}
+.pk .nm{margin-top:auto;font:500 15.5px/1.1 var(--fc);letter-spacing:.14em;text-transform:uppercase}
+.pk .pr{margin-top:7px;font:600 13px/1.2 var(--fb)}
+.pk .sb{margin-top:2px;font:400 12px/1.3 var(--fb);color:var(--mut)}
+
+/* Racing: the member card look, black with one red accent; Founders gets the red border and glow */
+.rks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px;margin-top:22px;padding:8px 2px 4px}
+.rk{position:relative;display:flex;flex-direction:column;gap:8px;min-height:300px;padding:18px 18px 20px;overflow:hidden;border:1px solid #333;border-radius:20px;background:#111;color:#F2F2F2;text-align:left;cursor:pointer;box-shadow:0 26px 40px -24px rgba(0,0,0,.75);transition:transform .5s var(--spring),box-shadow .35s}
+.view.in .rk{animation:deal .75s var(--spring) backwards;animation-delay:calc(var(--k,0) * 80ms + .12s)}
+.rk.fd{border:2px solid var(--red);background:#0D0606;box-shadow:0 0 0 1px rgba(225,37,27,.15),0 26px 50px -20px rgba(225,37,27,.5)}
+@media(hover:hover){.rk:hover{transform:translateY(-5px)}}
+.rk[aria-pressed=true]{transform:translateY(-12px) scale(1.02);box-shadow:0 0 0 2px #F7F7F5,0 0 0 4px #111,0 34px 50px -24px rgba(0,0,0,.8)}
+.rk.fd[aria-pressed=true]{box-shadow:0 0 0 2px #F7F7F5,0 0 0 4px var(--red),0 34px 60px -20px rgba(225,37,27,.6)}
+.rk .ck{background:var(--red)}
+.rk .lb{font:600 11px/1 var(--fb);letter-spacing:.22em;text-transform:uppercase;color:#A3A3A3}
+.rk.fd .lb{color:var(--red)}
+.rk .pl{font:400 46px/1 var(--fh);text-transform:uppercase}
+.rk .pr{font:400 28px/1 var(--fh)}
+.rk .pr small{margin-left:3px;font:500 13px/1 var(--fb);color:#A3A3A3}
+.rk ul{display:grid;gap:7px;margin:auto 0 0;padding:0;list-style:none;font:400 13.5px/1.35 var(--fb);color:#D9D9D9}
+.rk li{display:flex;gap:9px;align-items:baseline}
+.rk li::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--red);transform:translateY(-1px)}
+.rk .mk{color:#F2F2F2}
+
+/* chips, days, times and fields */
+.grp{margin-top:22px}
+.grp>h3{margin-bottom:10px;font:600 11.5px/1 var(--fb);letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 16px;border:1px solid rgba(17,17,17,.12);border-radius:999px;background:rgba(255,255,255,.75);font:500 14.5px/1 var(--fb);cursor:pointer;transition:transform .25s var(--spring),background .2s,color .2s,border-color .2s}
+.chip:active{transform:scale(.95)}
+.chip small{margin-left:6px;font-weight:400;opacity:.65}
+.chip[aria-pressed=true]{border-color:#111;background:#111;color:#fff}
+.days{display:flex;gap:8px;margin:0 -2px;padding:4px 2px 10px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+.days::-webkit-scrollbar{display:none}
+.day{display:grid;flex:none;place-content:center;gap:4px;width:66px;height:82px;border:1px solid rgba(17,17,17,.1);border-radius:16px;background:rgba(255,255,255,.78);text-align:center;cursor:pointer;scroll-snap-align:start;transition:transform .25s var(--spring),background .2s,color .2s}
+.day:active{transform:scale(.95)}
+.day span{font:600 11px/1 var(--fb);letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.day b{font:400 26px/1 var(--fh)}
+.day[aria-pressed=true]{border-color:#111;background:#111;color:#fff;box-shadow:0 12px 22px -12px rgba(0,0,0,.6)}
+.day[aria-pressed=true] span{color:rgba(255,255,255,.7)}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;max-width:640px}
+.slot{min-height:48px;border:1px solid rgba(17,17,17,.12);border-radius:14px;background:rgba(255,255,255,.78);font:600 14.5px/1 var(--fb);cursor:pointer;transition:transform .25s var(--spring),background .2s,color .2s}
+.slot:active{transform:scale(.95)}
+.slot:disabled{background:none;color:var(--soft);text-decoration:line-through;cursor:default}
+.slot[aria-pressed=true]{border-color:#111;background:#111;color:#fff}
+.form{display:grid;gap:14px;max-width:560px;margin-top:20px}
+.fld{display:grid;gap:7px}
+.fld>span{font:600 11.5px/1 var(--fb);letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.fi{width:100%;height:50px;padding:0 16px;border:1px solid rgba(17,17,17,.14);border-radius:14px;outline:none;background:rgba(255,255,255,.88);font:500 16px/1.2 var(--fb);transition:border-color .2s,box-shadow .2s}
+.fi:focus{border-color:#111;box-shadow:0 0 0 4px rgba(17,17,17,.07)}
+.fi.bad{border-color:#C2410C;box-shadow:0 0 0 4px rgba(194,65,12,.1)}
+textarea.fi{height:auto;min-height:96px;padding:13px 16px;line-height:1.45;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.note{display:flex;align-items:center;gap:10px;max-width:560px;margin-top:16px;padding:12px 14px;border:1px solid rgba(17,17,17,.08);border-radius:14px;background:rgba(255,255,255,.7);font-size:14px;color:var(--mut)}
+.note i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--green)}
+.err{min-height:18px;margin-top:-6px;font:500 13px/1.3 var(--fb);color:#C2410C}
+
+/* three steps: tap a card, pick a time, confirm and pay. Each fits one phone screen. */
+.qk .grp{margin-top:16px}
+.qk .grp>h3 small{margin-left:6px;font-weight:500;letter-spacing:.04em;text-transform:none;color:var(--soft)}
+.qk .chips,.qk .slots{display:flex;flex-wrap:nowrap;gap:8px;max-width:none;margin:0 -2px;padding:2px 2px 6px;overflow-x:auto;scrollbar-width:none}
+.qk .chips::-webkit-scrollbar,.qk .slots::-webkit-scrollbar{display:none}
+.qk .chip,.qk .slot{flex:none}
+.qk .slot{padding:0 16px}
+.retc{margin-top:18px}
+.lk{padding:0;border:0;background:none;color:var(--ink);font:600 15px/1.4 var(--fb);text-decoration:underline;cursor:pointer}
+.cfm{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;max-width:560px;margin-top:14px;padding:16px 18px;border-radius:22px;background:linear-gradient(165deg,var(--t1),var(--t2));box-shadow:inset 0 0 0 1px rgba(17,17,17,.07),inset 0 1px 0 rgba(255,255,255,.9),0 2px 4px rgba(48,36,24,.06),0 22px 40px -24px rgba(48,36,24,.45)}
+.cfm .mk{width:44px;height:24px}
+.cfm-t{display:grid;gap:2px}
+.cfm-t b{font:500 17px/1.15 var(--fc);letter-spacing:.14em;text-transform:uppercase}
+.cfm-t span{font:400 14px/1.35 var(--fb);color:var(--mut)}
+.cfm-d{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;padding-top:10px;border-top:1px solid rgba(17,17,17,.1)}
+.cfm-d span{font:600 12px/1 var(--fb);letter-spacing:.14em;text-transform:uppercase;color:#4E4E4A}
+.cfm-d b{font:400 30px/1 var(--fh)}
+.cfm-l{grid-column:1/-1;font-size:13px;line-height:1.35;color:var(--mut)}
+.cfm.rc{background:#111;color:#F2F2F2;box-shadow:inset 0 0 0 1px #333,0 26px 40px -24px rgba(0,0,0,.75)}
+.cfm.rc.fd{background:#0D0606;box-shadow:inset 0 0 0 2px var(--red),0 26px 50px -20px rgba(225,37,27,.5)}
+.cfm.rc .mk{color:#F2F2F2}
+.cfm.rc .cfm-t span,.cfm.rc .cfm-l,.cfm.rc .cfm-d span{color:#A3A3A3}
+.cfm.rc .cfm-d{border-color:rgba(255,255,255,.12)}
+.pf{display:grid;gap:10px;max-width:560px;margin-top:14px}
+.pf .cdecl,.pf .ctest{margin:0}
+.crow.c3{grid-template-columns:1.3fr 1fr 1fr}
+.crow.c3 .cin:nth-child(2){margin-left:-1px;border-radius:0}
+.bkv{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid rgba(17,17,17,.08);border-radius:14px;background:rgba(255,255,255,.8);font:500 15px/1.4 var(--fb)}
+.bkv small{display:block;font:400 13.5px/1.4 var(--fb);color:var(--mut)}
+.view>.cfine{max-width:560px}
+/* the studio checkout card: deposit, full or after the session, tip, touch-up plan. A demo, nothing is charged. */
+.so{max-width:640px;margin-top:16px;padding:4px 20px 20px;border-radius:24px;background:linear-gradient(165deg,var(--t1),var(--t2));box-shadow:inset 0 0 0 1px rgba(17,17,17,.07),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(17,17,17,.05),0 2px 4px rgba(48,36,24,.06),0 22px 40px -24px rgba(48,36,24,.45)}
+.soh{display:flex;align-items:center;gap:12px;padding:14px 0}
+.soh .mk{flex:none;width:46px;height:25px}
+.soh div{display:grid;flex:1}
+.soh b{font:500 18px/1.15 var(--fc);letter-spacing:.14em;text-transform:uppercase}
+.soh span{font:400 14px/1.35 var(--fb);color:var(--mut)}
+.soh em{padding:6px 10px 5px;border-radius:999px;background:var(--green);color:#fff;font:600 10.5px/1 var(--fb);font-style:normal;letter-spacing:.18em;text-transform:uppercase}
+.sos{padding:14px 0 8px;border-top:1px solid rgba(17,17,17,.09)}
+.sos>h3{margin-bottom:10px;font:600 12px/1 var(--fb);letter-spacing:.14em;text-transform:uppercase;color:#4E4E4A}
+.sos>h3 small{margin-left:6px;font-weight:500;letter-spacing:.04em;text-transform:none;color:var(--soft)}
+.so .chip{background:rgba(255,255,255,.85)}
+.so .chip[aria-pressed=true]{background:#111}
+.sorow{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.stp{display:inline-flex;align-items:center;gap:6px;padding:4px;border:1px solid rgba(17,17,17,.12);border-radius:999px;background:rgba(255,255,255,.85)}
+.stp button{width:40px;height:40px;border:0;border-radius:50%;background:#111;color:#fff;font:600 20px/1 var(--fb);cursor:pointer}
+.stp button:disabled{opacity:.3;cursor:default}
+.stp b{min-width:84px;font:600 16px/1 var(--fb);text-align:center}
+.sorows{display:grid;gap:8px;padding:14px 0 10px;border-top:1px solid rgba(17,17,17,.09);font-size:14.5px}
+.sorows div{display:flex;justify-content:space-between;gap:12px}
+.sorows span{color:var(--mut)}
+.sot{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 14px;border-top:1px solid rgba(17,17,17,.09)}
+.sot span{font:600 12px/1 var(--fb);letter-spacing:.14em;text-transform:uppercase;color:#4E4E4A}
+.sot b{font:400 36px/1 var(--fh)}
+.so .cpb{height:54px;border-radius:999px;font-size:16.5px}
+.so .cpb.ok{background:var(--green)}
+.soac{margin:0;padding-left:18px;font-size:14.5px;line-height:1.55;color:#333}
+.soed{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.soed .fi{height:44px;background:rgba(255,255,255,.9)}
+.sofine{margin-top:8px;font-size:13px;line-height:1.4;color:var(--mut)}
+@media(max-width:430px){.bar .flows button{padding:0 8px;font-size:12.5px}.logo{width:62px}}
+.soad{margin-top:12px;display:grid;gap:10px}
+.soad .fi{width:120px;height:44px;background:rgba(255,255,255,.9)}
+
+/* review */
+.sum{max-width:560px;margin-top:20px;padding:4px 18px;border:1px solid rgba(17,17,17,.08);border-radius:22px;background:rgba(255,255,255,.82);box-shadow:0 18px 40px -28px rgba(0,0,0,.35)}
+.sum>div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:13px 0;border-top:1px solid rgba(17,17,17,.07);font-size:15px}
+.sum>div:first-child{border-top:0}
+.sum span{color:var(--mut)}
+.sum b{font-weight:600;text-align:right}
+.sum .tot b{font:400 30px/1 var(--fh);letter-spacing:.01em}
+.sum .lt{font-size:13.5px}
+.sum .lt span,.sum .lt b{font-weight:400;color:var(--mut)}
+
+/* booked: the ticket lands with the four-turn spin, the stamp pops */
+.done{display:grid;justify-items:center;gap:16px;padding-top:6px;text-align:center}
+.done .h{font-size:clamp(34px,5.6vw,60px)}
+.done .lede{margin-top:0}
+.acts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.tk{position:relative;display:flex;flex-direction:column;width:min(260px,64vw);aspect-ratio:5/7;padding:15px 16px 16px;overflow:hidden;border-radius:20px;background:linear-gradient(165deg,var(--t1),var(--t2));text-align:left;
+  box-shadow:inset 0 0 0 1px rgba(17,17,17,.06),inset 0 1px 0 rgba(255,255,255,.9),0 4px 8px rgba(48,36,24,.08),0 40px 50px -26px rgba(48,36,24,.55);animation:tspin 2.3s cubic-bezier(.2,.7,.2,1) both}
+@keyframes tspin{0%{opacity:0;transform:perspective(1100px) translateY(50px) rotateY(0) scale(.86)}12%{opacity:1}68%{transform:perspective(1100px) translateY(-16px) rotateY(1400deg) scale(1.04)}84%{transform:perspective(1100px) translateY(0) rotateY(1448deg)}100%{transform:perspective(1100px) rotateY(1440deg)}}
+.tk::after{content:"";position:absolute;inset:-30%;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.2) 50%,transparent 58%);transform:translateX(-75%);animation:sheen 1.1s 2.2s var(--ease) both;pointer-events:none}
+.stamp{position:absolute;right:13px;top:13px;padding:6px 10px 5px;border-radius:999px;background:var(--green);color:#fff;font:600 10.5px/1 var(--fb);letter-spacing:.18em;text-transform:uppercase;animation:pop .7s 2.15s var(--spring) both}
+@keyframes pop{0%{opacity:0;transform:scale(.5)}60%{opacity:1;transform:scale(1.12)}100%{transform:scale(1)}}
+.tk .nm{margin-top:auto;font:500 19px/1.1 var(--fc);letter-spacing:.14em;text-transform:uppercase}
+.tk dl{display:grid;gap:7px;margin:12px 0 0;padding-top:12px;border-top:1px solid rgba(17,17,17,.12)}
+.tk dl div{display:flex;justify-content:space-between;gap:10px;font-size:12.5px}
+.tk dt{color:var(--mut)}.tk dd{margin:0;font-weight:600;text-align:right}
+
+/* the member card build from his Remotion cards: it springs up tilting back, the pill pops, the name rises from its mask,
+   the divider draws, the fields stagger in, one sheen crosses, and a giant outlined name drifts behind */
+.mc{position:relative;display:flex;flex-direction:column;gap:12px;width:min(270px,66vw);aspect-ratio:560/888;padding:20px 20px 22px;overflow:hidden;border:1px solid #333;border-radius:22px;background:#111;color:#F2F2F2;text-align:left;box-shadow:0 40px 60px -30px rgba(0,0,0,.75);animation:mrise 1.1s var(--ease) both;transform-origin:50% 100%}
+.mc.fd{border:2px solid var(--red);background:#0D0606;box-shadow:0 0 60px -14px rgba(225,37,27,.55),0 40px 60px -30px rgba(0,0,0,.75)}
+@keyframes mrise{0%{opacity:0;transform:perspective(900px) translateY(70px) rotateX(30deg) scale(.9)}55%{opacity:1}100%{transform:perspective(900px) rotateX(0)}}
+.mc .gh{position:absolute;right:-8px;top:0;font:400 170px/.82 var(--fh);text-transform:uppercase;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.09);writing-mode:vertical-rl;white-space:nowrap;animation:drift 14s linear infinite alternate,fadein 1s .4s both;pointer-events:none}
+@keyframes drift{from{transform:translateY(4%)}to{transform:translateY(-30%)}}
+@keyframes fadein{from{opacity:0}}
+.mc .tp{display:flex;align-items:center;justify-content:space-between}
+.mc .mk{width:56px;height:30px;color:#F2F2F2}
+.mc .pill{padding:7px 12px 6px;border-radius:999px;background:var(--red);color:#fff;font:600 10.5px/1 var(--fb);letter-spacing:.2em;text-transform:uppercase;animation:pop .7s .55s var(--spring) both}
+.mc .mask{margin-top:auto;overflow:hidden}
+.mc .mask b{display:block;font:400 40px/1 var(--fh);text-transform:uppercase;letter-spacing:.01em;animation:rise .8s .75s var(--ease) both}
+@keyframes rise{from{transform:translateY(110%)}}
+.mc .rl{height:1px;background:rgba(255,255,255,.28);transform-origin:left;animation:rule .7s 1s var(--ease) both}
+@keyframes rule{from{transform:scaleX(0)}}
+.mc dl{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;margin:0}
+.mc dl div{animation:up .55s var(--ease) both}
+.mc dl div:nth-child(1){animation-delay:1.1s}.mc dl div:nth-child(2){animation-delay:1.18s}.mc dl div:nth-child(3){animation-delay:1.26s}.mc dl div:nth-child(4){animation-delay:1.34s}.mc dl div:nth-child(5){animation-delay:1.42s}.mc dl div:nth-child(6){animation-delay:1.5s}
+.mc dt{font:600 9.5px/1 var(--fb);letter-spacing:.22em;text-transform:uppercase;color:#A3A3A3}
+.mc dd{margin:5px 0 0;font:500 13.5px/1.2 var(--fb)}
+.mc::after{content:"";position:absolute;inset:-30%;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.14) 50%,transparent 58%);transform:translateX(-75%);animation:sheen 1.2s 1.6s var(--ease) both;pointer-events:none}
+
+/* follow-ups: the client's phone, and the timeline beside it */
+.fu{display:flex;gap:34px;align-items:flex-start;justify-content:center;margin-top:18px}
+.ph{position:relative;flex:none;width:calc(300px * var(--ps,1));height:calc(624px * var(--ps,1))}
+.phi{position:absolute;left:0;top:0;width:300px;height:624px;padding:10px;border-radius:50px;background:#0c0c0d;transform:scale(var(--ps,1));transform-origin:0 0;box-shadow:inset 0 0 0 1.5px #2b2b2d,inset 0 0 0 4px #161617,0 44px 70px -34px rgba(0,0,0,.6),0 12px 22px -12px rgba(0,0,0,.35)}
+.scr{position:relative;width:100%;height:100%;overflow:hidden;border-radius:40px;background:linear-gradient(168deg,#EFE8F4 0%,#F7EFE8 46%,#E5EEF0 100%)}
+.notch{position:absolute;left:50%;top:10px;z-index:6;width:90px;height:26px;margin-left:-45px;border-radius:20px;background:#000}
+.stb{position:absolute;left:0;right:0;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;height:46px;padding:2px 26px 0 32px;font:600 14px/1 var(--fb)}
+.stb .bat{position:relative;width:24px;height:12px;border:1.5px solid currentColor;border-radius:4px;opacity:.85}
+.stb .bat::before{content:"";position:absolute;left:1.5px;top:1.5px;bottom:1.5px;width:68%;border-radius:1.5px;background:currentColor}
+.stb .bat::after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:4px;border-radius:1px;background:currentColor}
+.stb .sg{display:flex;align-items:flex-end;gap:2px;margin-right:6px}
+.stb .sg i{width:3px;border-radius:1px;background:currentColor}
+.stb .r{display:flex;align-items:center}
+.lock{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:58px 12px 20px}
+.lock .ld{font:500 15px/1 var(--fb);color:rgba(17,17,17,.68)}
+.lock .lt{margin-top:6px;font:600 70px/1 var(--fb);letter-spacing:-.03em}
+.lock .lt.tick{animation:tick .5s var(--ease)}
+@keyframes tick{from{opacity:.2;transform:translateY(-8px)}}
+.nts{display:grid;gap:8px;width:100%;margin-top:20px}
+.nt{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:start;width:100%;padding:10px 12px 11px;border:0;border-radius:20px;background:rgba(255,255,255,.66);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);text-align:left;cursor:pointer;box-shadow:0 8px 18px -12px rgba(0,0,0,.35)}
+.nt.new{animation:drop .7s var(--spring) both}
+@keyframes drop{from{opacity:0;transform:translateY(-34px) scale(.92)}}
+.nt.old{opacity:.86;transform:scale(.97)}
+.ico{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;color:#fff}
+.ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ico.sms,.ti em.sms{background:var(--green)}.ico.mail,.ti em.mail{background:#3F6FD8}.ico.wal,.ico.app,.ti em.wal,.ti em.app{background:#111}
+.ico.wal svg,.ico.app svg{stroke:none}
+.nt .hd{display:flex;justify-content:space-between;gap:8px;font:600 10.5px/1.2 var(--fb);letter-spacing:.08em;text-transform:uppercase;color:rgba(17,17,17,.55)}
+.nt b{display:block;margin-top:2px;font:600 13px/1.25 var(--fb)}
+.nt .pv{display:-webkit-box;margin-top:1px;overflow:hidden;font:400 12.5px/1.3 var(--fb);color:rgba(17,17,17,.78);-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.more{font:500 11.5px/1 var(--fb);color:rgba(17,17,17,.5);text-align:center;margin-top:2px}
+.msg{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;padding-top:46px;background:#fff;transform:translateY(102%);transition:transform .5s var(--ease)}
+.msg.open{transform:none}
+.mh{display:flex;align-items:center;gap:8px;padding:6px 12px 10px;border-bottom:1px solid rgba(17,17,17,.08);font:600 14px/1.2 var(--fb)}
+.mh button{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:rgba(17,17,17,.05);cursor:pointer}
+.mh svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mh small{display:block;font:400 11.5px/1.2 var(--fb);color:var(--mut)}
+.mb{flex:1;overflow-y:auto;padding:12px 14px 22px;scrollbar-width:none;font-size:13.5px;line-height:1.45}
+.mb::-webkit-scrollbar{display:none}
+.ts{margin:4px 0 8px;font:500 11px/1 var(--fb);color:var(--mut);text-align:center}
+.bi,.bo{max-width:86%;margin:5px 0;padding:9px 12px;border-radius:18px 18px 18px 6px;background:#EDEDEF;animation:up .4s var(--ease) both}
+.bo{margin-left:auto;border-radius:18px 18px 6px 18px;background:var(--green);color:#fff}
+.mb .btn{margin-top:8px}
+.qr{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.qr button{min-height:34px;padding:0 13px;border:1px solid rgba(17,17,17,.15);border-radius:999px;background:#fff;font:500 13px/1 var(--fb);cursor:pointer}
+.em .ef{display:flex;align-items:center;gap:9px;padding-bottom:10px;border-bottom:1px solid rgba(17,17,17,.07)}
+.em .av{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:#111;color:#fff}
+.em .av svg{width:26px;height:14px}
+.em .ef b{display:block;font:600 13px/1.2 var(--fb)}.em .ef .to{font:400 11.5px/1.2 var(--fb);color:var(--mut)}
+.em .ef small{margin-left:auto;font:400 11.5px/1 var(--fb);color:var(--mut)}
+.em .es{margin:12px 0 10px;font:600 15px/1.3 var(--fb)}
+.eb{padding:16px 14px;border-radius:16px;background:linear-gradient(165deg,var(--t1,#F7F5F1),var(--t2,#EEEBE3))}
+.eb .mk{width:46px;height:25px}
+.eb h5{margin:10px 0 6px;font:400 26px/.95 var(--fh);text-transform:uppercase}
+.eb p{margin:6px 0;color:#333}
+.eb ul{margin:8px 0;padding-left:18px;color:#333}
+.eb.rc{background:#111;color:#F2F2F2}.eb.rc .mk{color:#F2F2F2}.eb.rc p,.eb.rc ul{color:#D4D4D4}.eb.rc .rows{background:rgba(255,255,255,.07)}.eb.rc .rows div{border-color:rgba(255,255,255,.08)}.eb.rc .rows span{color:#A3A3A3}.eb.rc.fd{background:#0D0606;box-shadow:inset 0 0 0 2px var(--red)}
+.eb li{margin:3px 0}
+.rows{margin:10px 0;padding:4px 12px;border-radius:12px;background:rgba(255,255,255,.75)}
+.rows div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid rgba(17,17,17,.06);font-size:12.5px}
+.rows div:first-child{border-top:0}
+.rows span{color:var(--mut)}.rows b{font-weight:600;text-align:right}
+.ea{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ea .btn{height:40px;padding:0 15px;font-size:13.5px}
+.efine{margin-top:12px;font-size:11.5px;color:var(--mut)}
+.pass{position:relative;display:flex;flex-direction:column;gap:10px;margin:6px auto 14px;width:100%;padding:16px;overflow:hidden;border:1px solid #333;border-radius:18px;background:#111;color:#F2F2F2;animation:mrise .9s var(--ease) both}
+.pass.fd{border:2px solid var(--red);background:#0D0606}
+.pass .tp{display:flex;justify-content:space-between;align-items:center}
+.pass .mk{width:52px;height:28px;color:#F2F2F2}
+.pass .pill{padding:6px 10px 5px;border-radius:999px;background:var(--red);color:#fff;font:600 10px/1 var(--fb);letter-spacing:.18em;text-transform:uppercase}
+.pass b{font:400 30px/1 var(--fh);text-transform:uppercase}
+.pass dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}
+.pass dt{font:600 9px/1 var(--fb);letter-spacing:.2em;text-transform:uppercase;color:#A3A3A3}
+.pass dd{margin:4px 0 0;font:500 12.5px/1.2 var(--fb)}
+.pass .code{height:52px;margin-top:4px;border-radius:8px;background:#fff;background-image:repeating-linear-gradient(90deg,#111 0 2px,transparent 2px 4px,#111 4px 5px,transparent 5px 8px,#111 8px 11px,transparent 11px 12px);background-size:100% 70%;background-position:center;background-repeat:no-repeat}
+.tl{flex:1;display:grid;align-content:start;gap:4px;max-width:440px}
+.tl>h3{margin:0 0 6px 12px;font:600 11.5px/1 var(--fb);letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
+.ti{display:grid;grid-template-columns:22px 1fr auto;gap:12px;align-items:center;width:100%;padding:10px 12px;border:0;border-radius:16px;background:none;text-align:left;cursor:pointer;transition:background .25s,box-shadow .25s,opacity .25s}
+.ti .dt{position:relative;width:10px;height:10px;margin-left:6px;border:1.5px solid #B9B9B5;border-radius:50%;background:var(--bg);transition:background .3s,border-color .3s}
+.ti.seen .dt{border-color:#111;background:#111}
+.ti b{display:block;font:600 14px/1.25 var(--fb);color:var(--ink)}
+.ti span{font:400 12.5px/1.3 var(--fb);color:var(--mut)}
+.ti em{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;font-style:normal;color:#fff}
+.ti em svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ti em.wal svg,.ti em.app svg{stroke:none}
+.ti:not(.seen){opacity:.55}
+.ti[aria-current=true]{opacity:1;background:rgba(255,255,255,.88);box-shadow:inset 0 0 0 1px rgba(17,17,17,.07),0 12px 24px -18px rgba(0,0,0,.4)}
+@media(hover:hover){.ti:hover{opacity:1}}
+@media(max-width:800px){.fu{flex-direction:column;align-items:center;gap:22px}.tl{width:100%;max-width:none}}
+
+/* his island, from the UPLIFT OS chat dock */
+.island{position:fixed;z-index:20;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;animation:isl .9s .2s var(--spring) both}
+@keyframes isl{from{opacity:0;transform:translate(-50%,calc(100% + 40px))}}
+.row{position:relative;display:flex;align-items:center;gap:12px}
+.ib{display:grid;place-items:center;flex:none;width:48px;height:48px;padding:0;border-radius:50%;cursor:pointer;transition:transform .2s var(--spring)}
+.ib:active{transform:scale(.92)}
+.ib svg{width:16px;height:16px;color:rgba(17,17,17,.8)}
+.spacer{flex:none;width:48px;height:48px}
+.mid{position:relative;flex:none;width:min(520px,calc(100vw - 136px))}
+.box{display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 6px 6px 16px;border-radius:22px}
+.bt{flex:1;display:grid}
+.bt b{font:600 14px/18px var(--fb);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt span{font:400 12.5px/16px var(--fb);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.swap{animation:swap .36s var(--ease)}
+@keyframes swap{from{opacity:.15;transform:translateY(5px)}}
+.cap{display:flex;align-items:center;gap:6px;font:400 11.5px/14px var(--fb);color:var(--mut)}
+.cap i{width:6px;height:6px;border-radius:50%;background:#B9B9BD}
+.cap i.on{background:var(--green)}
+.cell{position:absolute;right:-60px;bottom:4px;width:48px;height:48px;overflow:hidden;border-radius:24px;background:var(--coral);box-shadow:0 10px 15px rgba(255,111,89,.3);transition:right .5s var(--spring),bottom .5s var(--spring),width .5s var(--spring),height .5s var(--spring),border-radius .5s var(--spring)}
+.cell.open{right:-24px;bottom:calc(100% + 16px);width:240px;height:172px;border-radius:22px}
+.bub{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:radial-gradient(110% 90% at 30% 18%,rgba(255,255,255,.2),rgba(255,255,255,0) 60%);cursor:pointer}
+.bub:focus-visible{outline:2px solid var(--oncoral);outline-offset:-4px}
+.bico{position:absolute;right:0;top:0;display:grid;place-items:center;width:48px;height:48px;color:var(--oncoral);pointer-events:none}
+.bico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;transition:transform .45s var(--spring)}
+.cell.open .bico svg{transform:rotate(45deg)}
+.cb{position:absolute;left:0;top:0;display:flex;flex-direction:column;width:240px;height:172px;padding:15px 16px 14px;color:var(--oncoral);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s,visibility 0s .12s}
+.cell.open .cb{opacity:1;visibility:visible;transition:opacity .2s ease-in .25s}
+.cb>span{padding-right:30px;font:500 12.5px/16px var(--fb);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb>b{margin-top:3px;font:400 30px/1.05 var(--fh);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cba{display:grid;gap:8px;margin:auto -10px -8px;padding:8px;border-radius:17px;background:rgba(255,255,255,.93);box-shadow:0 1px 2px rgba(42,13,8,.14)}
+.cba .btn{width:100%;height:44px;padding:0 14px;font-size:14.5px;pointer-events:auto}
+@media(max-width:600px){.cell.open{right:-50px;width:220px}.cb{width:220px}}
+.veil{position:fixed;inset:0;z-index:15;background:rgba(247,247,245,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+.veil.on{opacity:1;visibility:visible;transition:opacity .25s}
+.launcher{position:absolute;left:0;bottom:calc(100% + 16px);display:grid;grid-template-columns:repeat(3,1fr);gap:8px 4px;width:272px;padding:14px 12px 12px;border-radius:22px;transform-origin:24px calc(100% + 44px);transform:translateY(12px) scale(.6);opacity:0;visibility:hidden;transition:transform .5s var(--spring),opacity .18s ease,visibility 0s .5s}
+.launcher.open{transform:none;opacity:1;visibility:visible;transition:transform .5s var(--spring),opacity .18s ease}
+.tile{display:grid;justify-items:center;gap:7px;padding:6px 0 4px;border:0;border-radius:14px;background:none;cursor:pointer}
+.mt{position:relative;display:block;width:54px;height:76px;border-radius:9px;background:linear-gradient(165deg,var(--t1),var(--t2));color:var(--ink);box-shadow:inset 0 0 0 1px rgba(17,17,17,.06),inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(48,36,24,.1),0 8px 14px -8px rgba(48,36,24,.3);transition:transform .25s var(--spring)}
+.mt.rc{background:#111;color:#F2F2F2;box-shadow:inset 0 0 0 1px #333,0 8px 14px -8px rgba(0,0,0,.5)}
+@media(hover:hover){.tile:hover .mt{transform:translateY(-2px) rotate(-2deg)}}
+.tile:active .mt{transform:scale(.94)}
+.mt svg{position:absolute;left:4px;top:4px;width:20px;height:11px}
+.tile span{font:500 12px/1.2 var(--fb)}
+.tile[aria-current=true] .mt{outline:1.5px solid var(--ink);outline-offset:3px}
+.toast{position:fixed;z-index:90;left:50%;bottom:calc(112px + env(safe-area-inset-bottom,0px));width:max-content;max-width:calc(100vw - 32px);padding:11px 18px;border-radius:22px;background:#111;color:#fff;font:500 14.5px/1.35 var(--fb);text-align:center;box-shadow:0 18px 40px -16px rgba(0,0,0,.55);opacity:0;transform:translate(-50%,12px);pointer-events:none;transition:opacity .2s,transform .35s var(--spring)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* the checkout: a familiar hosted card page, in UPLIFT's own neutral type. A mock: test cards only, nothing is sent */
+.co{position:fixed;inset:0;z-index:60;overflow-y:auto;overscroll-behavior:contain;background:#fff;color:#1A1A1A;opacity:0;transform:translateY(16px);transition:opacity .35s var(--ease),transform .45s var(--ease)}
+.co[hidden]{display:none}
+.co.in{opacity:1;transform:none}
+.cw{display:grid;grid-template-columns:1fr 1fr;min-height:100%}
+.cl{display:flex;justify-content:flex-end;padding:calc(44px + env(safe-area-inset-top,0px)) max(32px,5vw) 40px;background:#F5F5F3;border-right:1px solid #EBEBE8}
+.cr{display:flex;justify-content:flex-start;padding:calc(44px + env(safe-area-inset-top,0px)) max(32px,5vw) 40px}
+.ci{width:100%;max-width:400px}
+.ctop{display:flex;align-items:center;gap:10px;margin-bottom:28px}
+.cback{display:flex;align-items:center;gap:6px;height:36px;padding:0 8px 0 4px;border:0;border-radius:8px;background:none;color:#1A1A1A;cursor:pointer}
+.cback:hover{background:rgba(0,0,0,.05)}
+.cback svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cback .cm{width:58px;height:32px;stroke:none}
+.test{padding:4px 8px 3px;border-radius:6px;background:#FFF1C2;color:#7A5300;font:700 10.5px/1.2 var(--fb);letter-spacing:.08em;text-transform:uppercase}
+.cpay{font:500 15px/1.3 var(--fb);color:#6B6B68}
+.camt{margin-top:4px;font:600 36px/1.1 var(--fb);letter-spacing:-.02em}
+.cper{margin-top:4px;font-size:14px;color:#6B6B68}
+.citems{margin-top:26px;display:grid;gap:16px}
+.cit{display:grid;grid-template-columns:42px 1fr auto;gap:12px;align-items:center}
+.cit i{position:relative;width:42px;height:42px;border-radius:9px;background:linear-gradient(165deg,var(--t1),var(--t2));box-shadow:inset 0 0 0 1px rgba(17,17,17,.08)}
+.cit i.rc{background:#111;box-shadow:inset 0 0 0 1px #333}
+.cit i svg{position:absolute;left:5px;top:12px;width:32px;height:18px;color:#111}
+.cit i.rc svg{color:#F2F2F2}
+.cit b{display:block;font:500 14.5px/1.3 var(--fb);color:#1A1A1A}
+.cit span{font:400 13px/1.3 var(--fb);color:#6B6B68}
+.cit em{font:500 14.5px/1 var(--fb);font-style:normal}
+.ctot{margin-top:22px;padding-top:14px;border-top:1px solid #E3E3E0;display:grid;gap:10px;font-size:14px}
+.ctot div{display:flex;justify-content:space-between}
+.ctot span{color:#6B6B68}
+.ctot .tt{padding-top:10px;border-top:1px solid #E3E3E0;font-weight:600}
+.ctot .tt span{color:#1A1A1A}
+.cr h2{margin-bottom:18px;font:600 19px/1.2 var(--fb);outline:none}
+.cf{display:grid;gap:6px;margin-bottom:16px}
+.cf>span{font:500 13px/1.2 var(--fb);color:#4B4B48}
+.cin{width:100%;height:44px;padding:0 12px;border:1px solid #DCDCD8;border-radius:8px;outline:none;background:#fff;font:400 16px/1.2 var(--fb);color:#1A1A1A;box-shadow:0 1px 1px rgba(0,0,0,.03);transition:border-color .15s,box-shadow .15s}
+.cin:focus{position:relative;z-index:1;border-color:#111;box-shadow:0 0 0 3px rgba(17,17,17,.12)}
+.cin.bad{position:relative;z-index:1;border-color:#C9252C;box-shadow:0 0 0 3px rgba(201,37,44,.12)}
+select.cin{appearance:none;-webkit-appearance:none;padding-right:34px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23555' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center}
+.cgrp{display:grid}
+.cgrp .cin{border-radius:0;margin-top:-1px}
+.cgrp>:first-child,.cgrp>:first-child .cin{border-radius:8px 8px 0 0;margin-top:0}
+.cgrp>:last-child{border-radius:0 0 8px 8px}
+.crow{display:grid;grid-template-columns:1fr 1fr}
+.crow .cin:first-child{border-radius:0 0 0 8px}
+.crow .cin:last-child{margin-left:-1px;border-radius:0 0 8px 0}
+.cnum{position:relative}
+.cnum .cin{padding-right:104px}
+.brands{position:absolute;right:10px;top:50%;z-index:2;display:flex;gap:4px;transform:translateY(-50%);pointer-events:none}
+.brands b{width:26px;height:17px;border:1px solid #D4D4D0;border-radius:4px;background:linear-gradient(135deg,#F2F2EF,#E4E4E0)}
+.brands.on b{opacity:.35}
+.brands.on b:first-child{opacity:1;border-color:#111;background:#111}
+.cerr{min-height:0;font:400 13px/1.3 var(--fb);color:#C9252C}
+.cerr:empty{display:none}
+.ctest{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 18px}
+.ctest span{margin-right:2px;font:500 12px/1 var(--fb);color:#6B6B68}
+.ctest button{height:30px;padding:0 10px;border:1px dashed #C9C9C4;border-radius:7px;background:#FAFAF8;font:500 12px/1 var(--fb);color:#4B4B48;cursor:pointer}
+.ctest button:hover{border-color:#111;color:#111}
+.cdecl{margin:-6px 0 14px;padding:10px 12px;border-radius:8px;background:#FDECEC;color:#9F1D22;font:500 13.5px/1.35 var(--fb)}
+.cdecl:empty{display:none}
+.cpb{position:relative;display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:50px;border:0;border-radius:9px;background:#111;color:#fff;font:600 16px/1 var(--fb);cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.14);transition:background .3s,transform .12s}
+.cpb:active{transform:scale(.985)}
+.cpb svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cpb .spin{width:18px;height:18px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.cpb.ok{background:var(--green)}
+.cpb.ok svg{animation:pop .5s var(--spring) both}
+.cfine{margin-top:14px;font:400 12.5px/1.4 var(--fb);color:#6B6B68;text-align:center}
+.co.in .ci>*{animation:up .5s var(--ease) both}
+.co.in .ci>:nth-child(2){animation-delay:.04s}.co.in .ci>:nth-child(3){animation-delay:.08s}.co.in .ci>:nth-child(4){animation-delay:.12s}.co.in .ci>:nth-child(5){animation-delay:.16s}.co.in .ci>:nth-child(6){animation-delay:.2s}
+@media(max-width:820px){.cw{grid-template-columns:1fr}.cl,.cr{justify-content:center;padding:20px 20px 24px}.cl{padding-top:calc(16px + env(safe-area-inset-top,0px));border-right:0;border-bottom:1px solid #EBEBE8}.ctop{margin-bottom:16px}.citems{margin-top:16px}.cr{padding-bottom:44px}}
+
+@media(max-width:560px){.flows button{padding:0 11px;font-size:13px}.two{grid-template-columns:1fr}.picks{grid-template-columns:repeat(2,1fr);gap:16px 14px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<symbol id="mark" viewBox="0 0 220 120"><line x1="141" y1="4" x2="123.5" y2="36" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/><line x1="96.5" y1="84" x2="79" y2="116" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/><text x="110" y="75" text-anchor="middle" fill="currentColor" font-family="'Playfair Display', Georgia, serif" font-weight="900" font-size="42">UPLIFT</text></symbol>
+<symbol id="dots" viewBox="0 0 16 16"><g fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="8" cy="3" r="1.6"/><circle cx="13" cy="3" r="1.6"/><circle cx="3" cy="8" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="13" cy="8" r="1.6"/><circle cx="3" cy="13" r="1.6"/><circle cx="8" cy="13" r="1.6"/><circle cx="13" cy="13" r="1.6"/></g></symbol>
+<symbol id="chl" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="plus" viewBox="0 0 18 18"><path d="M9 3v12M3 9h12"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-sms" viewBox="0 0 24 24"><path d="M4.5 5.5h15a1 1 0 0 1 1 1v8.5a1 1 0 0 1-1 1H10l-4.5 3.5V16h-1a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1z"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5"/></symbol>
+<symbol id="i-wal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" fill="#fff"/><rect x="5.5" y="8" width="7" height="2.4" rx="1.2" fill="#E1251B"/><rect x="5.5" y="13.5" width="10" height="1.6" rx=".8" fill="#9A9A96"/></symbol>
+<symbol id="i-app" viewBox="0 0 24 24"><text x="12" y="16.5" text-anchor="middle" fill="#fff" font-family="'Playfair Display', Georgia, serif" font-weight="900" font-size="13">U</text></symbol>
+</svg>
+
+<div class="app" id="app">
+  <header class="bar wrap">
+    <svg class="logo" role="img" aria-label="UPLIFT"><use href="#mark"/></svg>
+    <div class="flows glassy" id="flows" role="tablist" aria-label="Booking journeys">
+      <button type="button" role="tab" id="tab-tattoo" data-flow="tattoo" aria-selected="true" aria-controls="view">Tattoo</button>
+      <button type="button" role="tab" id="tab-piercing" data-flow="piercing" aria-selected="false" aria-controls="view" tabindex="-1">Piercing</button>
+      <button type="button" role="tab" id="tab-racing" data-flow="racing" aria-selected="false" aria-controls="view" tabindex="-1">Racing</button><button type="button" role="tab" id="tab-checkout" data-flow="checkout" aria-selected="false" aria-controls="view" tabindex="-1">Checkout</button>
+    </div>
+  </header>
+  <div class="prog wrap" id="prog" aria-hidden="true"></div>
+  <main class="stage" id="stage">
+    <div class="wrap"><div class="view" id="view" role="tabpanel" aria-labelledby="tab-tattoo" tabindex="-1"></div></div>
+  </main>
+</div>
+
+<div class="veil" id="veil"></div>
+
+<nav class="island" id="island" aria-label="Booking dock">
+  <div class="row">
+    <button class="ib glassy" id="apps" type="button" aria-label="All cards" aria-expanded="false" aria-controls="launcher"><svg aria-hidden="true"><use href="#dots"/></svg></button>
+    <div class="mid">
+      <div class="box glassy">
+        <div class="bt" id="bt"><b id="boxT"></b><span id="boxN"></span></div>
+        <button class="btn lift xs" id="act" type="button">Continue</button>
+      </div>
+      <div class="cell" id="cell">
+        <button class="bub" id="bub" type="button" aria-expanded="false" aria-controls="cb" aria-label="Show what's due today"></button>
+        <span class="bico" aria-hidden="true"><svg><use href="#plus"/></svg></span>
+        <div class="cb" id="cb"><span id="cbT"></span><b id="cbP"></b><div class="cba"><button type="button" class="btn lift xs" id="cbA"></button><button type="button" class="btn glass xs" id="cbB">Start over</button></div></div>
+      </div>
+    </div>
+    <span class="spacer" aria-hidden="true"></span>
+    <div class="launcher glassy" id="launcher" role="group" aria-label="All cards"></div>
+  </div>
+  <p class="cap"><i id="capDot"></i><span id="capt"></span></p>
+</nav>
+
+<div class="co" id="co" hidden role="dialog" aria-modal="true" aria-labelledby="coH">
+  <div class="cw">
+    <section class="cl" aria-label="Order summary"><div class="ci">
+      <div class="ctop">
+        <button class="cback" id="coBack" type="button" aria-label="Back to UPLIFT"><svg aria-hidden="true"><use href="#chl"/></svg><svg class="cm" aria-hidden="true"><use href="#mark"/></svg></button>
+        <span class="test">Test mode</span>
+      </div>
+      <p class="cpay">Pay UPLIFT</p>
+      <p class="camt" id="coAmt"></p>
+      <p class="cper" id="coPer"></p>
+      <div class="citems" id="coItems"></div>
+      <div class="ctot" id="coTot"></div>
+    </div></section>
+    <section class="cr"><div class="ci">
+      <h2 id="coH">Pay with card</h2>
+      <label class="cf"><span>Email</span><input class="cin" id="coEm" type="email" autocomplete="off" spellcheck="false"></label>
+      <div class="cf">
+        <span id="cardL">Card information</span>
+        <div class="cgrp" role="group" aria-labelledby="cardL">
+          <div class="cnum"><input class="cin" id="coNum" type="text" inputmode="numeric" autocomplete="off" placeholder="1234 1234 1234 1234" aria-label="Card number" maxlength="19"><span class="brands" id="brands" aria-hidden="true"><b></b><b></b><b></b></span></div>
+          <div class="crow"><input class="cin" id="coExp" type="text" inputmode="numeric" autocomplete="off" placeholder="MM / YY" aria-label="Expiry date" maxlength="7"><input class="cin" id="coCvc" type="text" inputmode="numeric" autocomplete="off" placeholder="CVC" aria-label="Security code" maxlength="4"></div>
+        </div>
+        <p class="cerr" id="coErr" role="alert"></p>
+      </div>
+      <label class="cf"><span>Name on card</span><input class="cin" id="coName" type="text" autocomplete="off" spellcheck="false"></label>
+      <div class="cf">
+        <span id="regL">Country or region</span>
+        <div class="cgrp" role="group" aria-labelledby="regL">
+          <select class="cin" id="coCty" aria-label="Country or region"><option>United States</option><option>Canada</option><option>United Kingdom</option><option>Australia</option></select>
+          <input class="cin" id="coZip" type="text" inputmode="numeric" autocomplete="off" placeholder="ZIP" aria-label="ZIP" maxlength="10">
+        </div>
+      </div>
+      <div class="ctest"><span>Test cards</span><button type="button" data-tc="4242424242424242">4242 &middot; pays</button><button type="button" data-tc="4000000000000002">0002 &middot; declines</button></div>
+      <p class="cdecl" id="coDecl" role="alert"></p>
+      <button class="cpb" id="coPay" type="button"></button>
+      <p class="cfine">Test checkout. No card is charged and nothing leaves this page.</p>
+    </div></section>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<p class="vh" id="live" aria-live="polite"></p>
+<script>
+(()=>{
+'use strict';
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const use=(id,c)=>`<svg${c?` class="${c}"`:''} aria-hidden="true"><use href="#${id}"/></svg>`;
+const MK=use('mark','mk');
+const CK=`<span class="ck" aria-hidden="true">${use('check')}</span>`;
+const money=n=>'$'+n.toLocaleString('en-US');
+const moneyC=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const D=' · ';
+
+/* wall-clock times in New York, kept as UTC numbers so formatting never shifts them */
+const DAY=864e5,HR=36e5,MIN=6e4;
+function nyNow(){
+  const p={};
+  new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',hourCycle:'h23'})
+    .formatToParts(new Date()).forEach(x=>{p[x.type]=x.value});
+  return Date.UTC(+p.year,+p.month-1,+p.day,(+p.hour)%24,+p.minute);
+}
+const NOW=nyNow();
+const TODAY=Math.floor(NOW/DAY)*DAY;
+const F=o=>new Intl.DateTimeFormat('en-US',Object.assign({timeZone:'UTC'},o));
+const fWd=F({weekday:'short'}),fWdL=F({weekday:'long'}),fDay=F({day:'numeric'}),fMD=F({month:'short',day:'numeric'});
+const fShort=F({weekday:'short',month:'short',day:'numeric'}),fLong=F({weekday:'long',month:'long',day:'numeric'});
+const fTime=F({hour:'numeric',minute:'2-digit'}),fMY=F({month:'2-digit',year:'2-digit'}),fFull=F({month:'short',day:'numeric',year:'numeric'});
+const tm=t=>fTime.format(t);
+const clock=t=>tm(t).replace(/\s?[AP]M$/,'');
+const when=t=>`${fShort.format(t)} at ${tm(t)}`;
+const my=t=>fMY.format(t);
+const addY=(t,n)=>{const d=new Date(t);d.setUTCFullYear(d.getUTCFullYear()+n);return d.getTime();};
+const midnight=t=>Math.floor(t/DAY)*DAY;
+
+/* ---------- what the studio offers (from the homepage cards and the Racing plans) ---------- */
+const TAT=[
+  {id:'flash',nm:'Flash',pr:'From $199',sb:'Same day, walk in or book',tint:'butter',dep:100},
+  {id:'fine',nm:'Fine line',pr:'From $299',sb:'Precise linework, one free touch-up',tint:'blush',dep:100},
+  {id:'custom',nm:'Custom',pr:'$50 consultation',sb:'Counts toward your deposit',tint:'lilac',dep:50,consult:true}
+];
+const PIE=[
+  {id:'lobe',nm:'Lobe',pr:'From $50',sb:'Earlobe',tint:'sky'},
+  {id:'helix',nm:'Helix',pr:'From $50',sb:'Upper ear',tint:'mint'},
+  {id:'conch',nm:'Conch',pr:'From $50',sb:'Inner ear',tint:'sage'},
+  {id:'nostril',nm:'Nostril',pr:'From $50',sb:'Side of the nose',tint:'peach'},
+  {id:'septum',nm:'Septum',pr:'From $50',sb:'Center of the nose',tint:'rose'}
+];
+const METALS={titanium:{nm:'Titanium',price:50},gold:{nm:'Gold',price:99}};
+const RAC=[
+  {id:'solo',nm:'Solo',price:100,off:'10%',drivers:1,perks:['10% off track time','1 driver',"Members' garage unlocked"]},
+  {id:'buddies',nm:'Buddies',price:200,off:'15%',drivers:3,perks:['15% off track time','Up to 3 drivers','A driver card for each']},
+  {id:'founders',nm:'Founders',price:1000,off:'25%',drivers:1,fd:true,perks:['25% off track time','Every car, founders drops too','First look at new cars']}
+];
+const PLACES=['Wrist','Forearm','Inner arm','Ankle','Behind the ear','Collarbone','Ribs','Finger'];
+const SIZES=['Tiny','Small','Medium','Not sure'];
+const TSLOT=[[11,0],[12,30],[14,0],[15,30],[17,0]];
+const PSLOT=[];for(let h=11;h<19;h++){PSLOT.push([h,0],[h,30]);}
+const FLOWS={
+  tattoo:{nm:'Tattoo',steps:['pick','when','pay','booked','follow'],lab:['Style','Time','Confirm','Booked','Follow-ups']},
+  piercing:{nm:'Piercing',steps:['pick','when','pay','booked','follow'],lab:['Piercing','Time','Confirm','Booked','Follow-ups']},
+  racing:{nm:'Racing',steps:['plan','driver','pay','booked','follow'],lab:['Plan','Driver','Confirm','Welcome','Follow-ups']},
+  checkout:{nm:'Checkout',steps:['checkout'],lab:['In the studio']}
+};
+const CH={sms:'Text',mail:'Email',wal:'Wallet',app:'UPLIFT app'};
+const APP={sms:'Messages',mail:'Mail',wal:'Wallet',app:'UPLIFT'};
+const icon=ch=>use('i-'+ch);
+
+/* ---------- state ---------- */
+const who={name:'',email:'',phone:''};
+const fresh=f=>f==='tattoo'?{pick:null,place:null,size:null,idea:'',day:null,slot:null}
+  :f==='piercing'?{pick:null,metal:'titanium',day:null,slot:null}
+  :{pick:null,car:'911 GT3',num:'42',d2:'',d3:''};
+const S={flow:'tattoo',at:{tattoo:0,piercing:0,racing:0,checkout:0},
+  sel:{tattoo:fresh('tattoo'),piercing:fresh('piercing'),racing:fresh('racing'),checkout:{}},
+  paid:{tattoo:null,piercing:null,racing:null,checkout:null},fu:{tattoo:0,piercing:0,racing:0,checkout:0},seen:{},
+  ret:{tattoo:false,piercing:false,racing:false},editWho:false,busy:false,cd:{num:'',exp:'',cvc:'',zip:''}};
+const cur=()=>S.sel[S.flow];
+const stepId=(f=S.flow)=>FLOWS[f].steps[S.at[f]];
+const pickObj=(f=S.flow)=>{const id=S.sel[f].pick;return (f==='tattoo'?TAT:f==='piercing'?PIE:RAC).find(x=>x.id===id)||null;};
+function due(f=S.flow){if(f==='checkout')return coTotal().total;const p=pickObj(f);if(!p)return 0;if(f==='tattoo')return p.dep;if(f==='piercing')return METALS[S.sel[f].metal].price;return p.price;}
+function apptT(f=S.flow){const s=S.sel[f];if(s.day==null||s.slot==null)return null;const sl=(f==='tattoo'?TSLOT:PSLOT)[s.slot];return TODAY+s.day*DAY+sl[0]*HR+sl[1]*MIN;}
+const emailOk=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+const okWho=()=>who.name.trim().length>1&&emailOk(who.email)&&who.phone.replace(/\D/g,'').length>=7;
+function ready(){
+  const s=cur();
+  switch(stepId()){
+    case 'pay':return !payMiss();case 'pick':case 'plan':return !!s.pick;
+    case 'place':return !!(s.place&&s.size);
+    case 'time':case 'when':return s.day!=null&&s.slot!=null;
+    case 'you':return okWho();
+    case 'driver':return okWho()&&!!s.car.trim()&&!!s.num.trim();
+    default:return true;
+  }
+}
+const rnd=(set,n)=>{let o='';for(let i=0;i<n;i++)o+=set[Math.floor(Math.random()*set.length)];return o;};
+
+/* ---------- bits of markup ---------- */
+function top(){
+  const f=S.flow,i=S.at[f],L=FLOWS[f],can=i>0&&L.steps[i]!=='booked';
+  return `<div class="top"><button class="back glassy" type="button" data-go="back" aria-label="Back"${can?'':' disabled'}>${use('chl')}</button><small>${esc(L.nm)}${D}${i+1} of ${L.steps.length}${D}${esc(L.lab[i])}</small></div>`;
+}
+const card=(t,k,on)=>`<button type="button" class="pk p-${t.tint}" style="--k:${k}" data-pick="${t.id}" aria-pressed="${on}">${MK}${CK}<span class="nm">${esc(t.nm)}</span><span class="pr">${esc(t.pr)}</span><span class="sb">${esc(t.sb)}</span></button>`;
+const chip=(g,v,l,sm)=>`<button type="button" class="chip" data-grp="${g}" data-val="${esc(v)}" aria-pressed="${cur()[g]===v}">${esc(l)}${sm?`<small>${esc(sm)}</small>`:''}</button>`;
+const fld=(k,l,type,v,ph,extra)=>`<label class="fld"><span>${esc(l)}</span><input class="fi" data-f="${k}" type="${type}" value="${esc(v)}"${ph?` placeholder="${esc(ph)}"`:''} autocomplete="off" spellcheck="false"${extra||''}></label>`;
+const rowsH=r=>r.map(([a,b])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('');
+const btnH=b=>`<button class="btn ${b[2]||'glass'} xs" type="button" data-toast="${esc(b[1])}">${esc(b[0])}</button>`;
+
+function days(){
+  const s=cur();let h='';
+  for(let i=0;i<12;i++){const t=TODAY+i*DAY;h+=`<button type="button" class="day" data-day="${i}" aria-pressed="${s.day===i}" aria-label="${esc(fLong.format(t))}"><span>${i?esc(fWd.format(t)):'Today'}</span><b>${esc(fDay.format(t))}</b></button>`;}
+  return h;
+}
+function slots(){
+  const f=S.flow,s=cur();
+  if(s.day==null)return '<p class="note"><i></i>Pick a day to see open times.</p>';
+  const L=f==='tattoo'?TSLOT:PSLOT,base=TODAY+s.day*DAY;
+  return `<div class="slots" role="group" aria-label="Time">${L.map((sl,j)=>{
+    const t=base+sl[0]*HR+sl[1]*MIN;
+    const taken=t<NOW+HR||((s.day*7+j*3+(f==='piercing'?2:0))%5===0);
+    return `<button type="button" class="slot" data-slot="${j}" aria-pressed="${s.slot===j}"${taken?' disabled aria-label="'+esc(tm(t))+', taken"':''}>${esc(tm(t))}</button>`;
+  }).join('')}</div>`;
+}
+function memberCard(){
+  const s=S.sel.racing,p=pickObj('racing'),pd=S.paid.racing,last=who.name.trim().split(/\s+/).pop()||'UPLIFT';
+  return `<div class="mc${p.fd?' fd':''}"><span class="gh" aria-hidden="true">${esc(last)}</span><div class="tp">${MK}<span class="pill">${esc(p.nm)}</span></div><div class="mask"><b>${esc(who.name)}</b></div><div class="rl"></div><dl><div><dt>Car</dt><dd>${esc(s.car)}</dd></div><div><dt>Number</dt><dd>#${esc(s.num)}</dd></div><div><dt>Member no.</dt><dd>${esc(pd.member)}</dd></div><div><dt>Driver</dt><dd>1 of ${p.drivers}</dd></div><div><dt>Member since</dt><dd>${my(pd.at)}</dd></div><div><dt>Valid thru</dt><dd>${my(addY(pd.at,1))}</dd></div></dl></div>`;
+}
+
+/* ---------- three steps: tap a card, pick a time, confirm and pay ---------- */
+const SAMPLE={name:'Alex Rivera',email:'alex@example.com',phone:'(555) 010-0199'};
+const LASTV={tattoo:{pick:'fine',place:'Wrist',size:'Small'},piercing:{pick:'helix',metal:'titanium'},racing:{pick:'solo'}};
+function taken(f,day,j){const sl=(f==='tattoo'?TSLOT:PSLOT)[j],t=TODAY+day*DAY+sl[0]*HR+sl[1]*MIN;return t<NOW+HR||((day*7+j*3+(f==='piercing'?2:0))%5===0);}
+function firstOpen(f){const L=f==='tattoo'?TSLOT:PSLOT;for(let d=0;d<12;d++)for(let j=0;j<L.length;j++)if(!taken(f,d,j))return [d,j];return [null,null];}
+function setRet(on){
+  const f=S.flow;S.ret[f]=on;S.editWho=false;S.cd={num:'',exp:'',cvc:'',zip:''};
+  const s=S.sel[f]=fresh(f);
+  if(on){Object.assign(who,SAMPLE);Object.assign(s,LASTV[f]);if(f!=='racing'){const o=firstOpen(f);s.day=o[0];s.slot=o[1];}S.at[f]=FLOWS[f].steps.indexOf('pay');}
+  else{who.name='';who.email='';who.phone='';S.at[f]=0;}
+  render();toast(on?'Same as last time. Check it and pay.':'Starting a new booking.');
+}
+function ltText(){
+  const f=S.flow,p=pickObj();if(!p)return '';
+  if(f==='tattoo')return p.consult?'Consultation. It counts toward your deposit.':'Deposit. It counts toward your tattoo, and your artist confirms the price before you start.';
+  if(f==='piercing')return 'Starting price. Your piercer confirms the final price before you start.';
+  return `Then ${money(p.price)} a year. Renews ${fFull.format(addY(NOW,1))}.`;
+}
+function payMiss(){
+  const f=S.flow;
+  if(f!=='racing'){
+    if(who.name.trim().length<2)return ['name','Add your name.'];
+    if(!emailOk(who.email))return ['email','Add an email for your receipt.'];
+    if(who.phone.replace(/\D/g,'').length<7)return ['phone','Add your mobile.'];
+  }
+  if(S.ret[f])return null;
+  const c=S.cd,n=c.num.replace(/\D/g,'');
+  if(n.length<16)return ['num','Your card number is incomplete.'];
+  if(!OK_CARDS.includes(n)&&n!==DECLINE)return ['num','Use a test card: 4242 4242 4242 4242.'];
+  if(!expOk(c.exp.replace(/\D/g,'')))return ['exp',"Your card's expiry date isn't valid."];
+  if(c.cvc.replace(/\D/g,'').length<3)return ['cvc',"Your card's security code is incomplete."];
+  if(!c.zip.trim())return ['zip','Enter your ZIP code.'];
+  return null;
+}
+function fmtCard(el,c){
+  let v=el.value;
+  if(c==='num'){const d=v.replace(/\D/g,'').slice(0,16);v=d.replace(/(\d{4})(?=\d)/g,'$1 ');}
+  else if(c==='exp'){let d=v.replace(/\D/g,'').slice(0,4);if(d.length===1&&+d>1)d='0'+d;v=d.length>2?d.slice(0,2)+' / '+d.slice(2):d;}
+  else if(c==='cvc')v=v.replace(/\D/g,'').slice(0,4);
+  el.value=v;S.cd[c]=v;el.classList.remove('bad');
+  const e=$('#bkDecl');if(e)e.textContent='';
+  island();
+}
+function payNow(){
+  if(S.busy)return;
+  const miss=payMiss();
+  if(miss){const el=V.querySelector(`[data-f="${miss[0]}"],[data-c="${miss[0]}"]`);if(el){el.classList.add('bad');el.focus();}toast(miss[1]);return;}
+  const f=S.flow,s=cur(),n=S.ret[f]?'4242424242424242':S.cd.num.replace(/\D/g,'');
+  S.busy=true;ACT.textContent='Processing…';ACT.setAttribute('aria-busy','true');
+  setTimeout(()=>{
+    S.busy=false;ACT.removeAttribute('aria-busy');
+    if(n===DECLINE){
+      island();
+      const e=$('#bkDecl');if(e)e.textContent='Your card was declined. That test card always declines. Try 4242 4242 4242 4242.';
+      const ni=V.querySelector('[data-c="num"]');if(ni)ni.classList.add('bad');
+      return;
+    }
+    if(f==='tattoo'){s.place=s.place||'Not sure yet';s.size=s.size||'Not sure';}
+    S.paid[f]={amt:due(f),last4:n.slice(-4),at:nyNow(),code:'UP-'+rnd('ABCDEFGHJKMNPQRSTUVWXYZ23456789',4),member:'0001-'+rnd('0123456789',4)};
+    S.seen[f]=false;S.fu[f]=0;S.cd={num:'',exp:'',cvc:'',zip:''};
+    S.at[f]=FLOWS[f].steps.indexOf('booked');render();say(f==='racing'?'Paid. Welcome to UPLIFT Racing.':"Paid. You're booked.");
+  },RM.matches?300:1300);
+}
+
+/* ---------- the studio checkout card (a demo: nothing is charged) ---------- */
+const RATES=[300,350,400,450,500,600],DEPS=[100,200,300,500,1000],TIPS=[0,15,20,25],DESF=[100,200,300,500];
+const PLN={m3:'3 months',m6:'6 months',y1:'1 year'};
+const CK_S={mode:'post',dep:200,rate:400,hrs:3,tip:20,ac:false,tu:false,cd:false,design:200,plan:null,prices:{m3:100,m6:200,y1:300,ac:30},edit:false,paid:false,busy:false};
+const CK_DEP=100;
+function coTotal(){
+  const c=CK_S,L=[];let total=0;
+  if(c.mode==='deposit'){L.push(['Deposit',money(c.dep)]);total=c.dep;}
+  else{
+    const work=c.rate*c.hrs;
+    L.push([`Tattoo, ${c.hrs} h at ${money(c.rate)} an hour`,money(work)]);total=work;
+    if(c.cd){L.push(['Custom design',money(c.design)]);total+=c.design;}
+    if(c.ac){const pr=c.prices.ac||0;L.push(['Aftercare kit',money(pr)]);total+=pr;}
+    if(c.tu&&c.plan){const pr=c.prices[c.plan]||0;L.push([`Touch-up plan, ${PLN[c.plan]}`,money(pr)]);total+=pr;}
+    if(c.mode==='post'){
+      L.push(['Deposit paid at booking','−'+money(CK_DEP)]);total-=CK_DEP;
+      const tip=Math.round(work*c.tip/100);if(tip){L.push([`Tip, ${c.tip}%`,money(tip)]);total+=tip;}
+    }
+  }
+  return {L,total:Math.max(0,total)};
+}
+function sumH(){const t=coTotal();return `<div class="sorows">${t.L.map(([a,b])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div><div class="sot"><span>Total</span><b>${money(t.total)}</b></div>`;}
+function ckPayBtn(){const t=coTotal();return CK_S.paid?`<button class="cpb ok" type="button" data-ck="pay">${use('check')}<span>Paid</span></button>`:`<button class="cpb" type="button" data-ck="pay">${use('lock')}<span>Pay ${moneyC(t.total)}</span></button>`;}
+function ckRender(){const y=STAGE.scrollTop;V.classList.remove('in');V.innerHTML=VIEWS.checkout();STAGE.scrollTop=y;island();}
+function ckPrice(el){
+  const v=parseInt(el.value.replace(/\D/g,''),10)||0,k=el.dataset.ckp;
+  if(k==='rate')CK_S.rate=v;else if(k==='design')CK_S.design=v;else CK_S.prices[k]=v;
+  CK_S.paid=false;
+  const s=$('#soSum');if(s)s.innerHTML=sumH();
+  const b=$('#soPay');if(b)b.innerHTML=ckPayBtn();
+  island();
+}
+function ckTap(k,v){
+  const c=CK_S;
+  if(k==='pay')return ckPay();
+  if(k==='touch')return toast('This opens touch-up booking on the live site.');
+  if(k==='mode')c.mode=v;
+  else if(k==='dep')c.dep=+v;
+  else if(k==='depd')c.dep=Math.max(100,c.dep+(+v));
+  else if(k==='rate')c.rate=+v;
+  else if(k==='hrs')c.hrs=Math.min(10,Math.max(1,c.hrs+(+v)));
+  else if(k==='tip')c.tip=+v;
+  else if(k==='add')c[v]=!c[v];
+  else if(k==='des')c.design=+v;
+  else if(k==='desd')c.design=Math.max(100,c.design+(+v));
+  else if(k==='plan')c.plan=c.plan===v?null:v;
+  else if(k==='edit')c.edit=!c.edit;
+  if(k!=='edit')c.paid=false;
+  ckRender();
+}
+function ckPay(){
+  const c=CK_S;if(c.paid||c.busy)return;
+  c.busy=true;ACT.textContent='Processing…';
+  const b=$('#soPay .cpb');if(b)b.innerHTML='<span class="spin" aria-hidden="true"></span><span>Processing…</span>';
+  setTimeout(()=>{c.busy=false;c.paid=true;ckRender();toast('Paid. A demo, nothing was charged.');say('Paid.');},RM.matches?300:1100);
+}
+
+/* ---------- the steps ---------- */
+let FU=null;
+const VIEWS={
+  when(){
+    const f=S.flow,s=cur(),p=pickObj();
+    if(s.day==null){const o=firstOpen(f);if(o[0]!=null)s.day=o[0];}
+    return top()+`<div class="qk"><h1 class="h">Pick a time</h1><p class="lede">${esc(p.nm)}. Open daily 11 AM to 7 PM in SoHo, New York.</p><div class="grp"><h3>Day</h3><div class="days" role="group" aria-label="Day">${days()}</div></div><div class="grp" id="slotsG"><h3>Time</h3>${slots()}</div>${f==='tattoo'?`<div class="grp"><h3>Placement<small>optional</small></h3><div class="chips" role="group" aria-label="Placement">${PLACES.map(x=>chip('place',x,x)).join('')}</div></div><div class="grp"><h3>Size<small>optional</small></h3><div class="chips" role="group" aria-label="Size">${SIZES.map(x=>chip('size',x,x)).join('')}</div></div>`:''}</div>`;
+  },
+  pay(){
+    const f=S.flow,s=cur(),p=pickObj(),rc=f==='racing',ret=S.ret[f],open=!ret||S.editWho,t=apptT();
+    const nm=rc?p.nm+' membership':f==='tattoo'&&p.consult?'Custom consultation':p.nm;
+    const sub=rc?[`${p.off} off track time`,`${who.name}${D}${s.car} #${s.num}`]
+      :f==='tattoo'?[[s.place,s.size&&s.size.toLowerCase()].filter(Boolean).join(', ')||'Placement and size with your artist',when(t)]
+      :[`${METALS[s.metal].nm}${D}lifetime jewelry warranty`,when(t)];
+    const first=who.name.trim().split(/\s+/)[0];
+    const c=S.cd,ci=(k,ph,lab,ml)=>`<input class="cin" data-c="${k}" type="text" inputmode="numeric" autocomplete="off" placeholder="${ph}" aria-label="${lab}" maxlength="${ml}" value="${esc(c[k])}">`;
+    const wi=(k,ty,ph)=>`<input class="cin" data-f="${k}" type="${ty}" autocomplete="off" spellcheck="false" placeholder="${ph}" aria-label="${ph}" value="${esc(who[k])}">`;
+    const contact=rc?'':open
+      ?`<div class="cgrp" role="group" aria-label="Your details">${wi('name','text','Full name')}<div class="crow">${wi('email','email','Email')}${wi('phone','tel','Mobile')}</div></div>`
+      :`<div class="bkv"><span>${esc(who.name)}<small>${esc(who.email)}${D}${esc(who.phone)}</small></span><button type="button" class="btn glass xs" data-edit="1">Edit</button></div>`;
+    const card=ret
+      ?`<div class="bkv"><span>Card ending 4242<small>On file from the last visit</small></span></div>`
+      :`<div class="cgrp" role="group" aria-label="Card information">${ci('num','Card number','Card number',19)}<div class="crow c3">${ci('exp','MM / YY','Expiry date',7)}${ci('cvc','CVC','Security code',4)}${ci('zip','ZIP','ZIP',10)}</div></div><div class="ctest"><span>Test cards</span><button type="button" data-tc="4242424242424242">4242${D}pays</button><button type="button" data-tc="4000000000000002">0002${D}declines</button></div>`;
+    return top()+`<h1 class="h">${ret?'Welcome back'+(first?', '+esc(first):''):'Confirm and pay'}</h1>${ret?`<p class="lede">Same as last time${rc?'':', with the first open time picked'}. Sample client for now. <button type="button" class="lk" data-ret="0">Not you?</button></p>`:''}<div class="cfm ${rc?'rc'+(p.fd?' fd':''):'p-'+p.tint}">${MK}<div class="cfm-t"><b>${esc(nm)}</b>${sub.map(x=>`<span>${esc(x)}</span>`).join('')}</div><div class="cfm-d"><span>Due today</span><b>${money(due())}</b></div><p class="cfm-l">${esc(ltText())}</p></div><div class="pf">${contact}${card}<p class="cdecl" id="bkDecl" role="alert"></p></div><p class="cfine">Test checkout. No card is charged and nothing leaves this page.${rc?'':' Consent forms are done in the studio at check-in, after your artist talks you through risks, aftercare and touch-ups.'}</p>`;
+  },
+  checkout(){
+    const c=CK_S,post=c.mode==='post',dep=c.mode==='deposit';
+    const ch=(k,v,l,on)=>`<button type="button" class="chip" data-ck="${k}" data-v="${v}" aria-pressed="${on}">${l}</button>`;
+    const sec=(t,b,sm)=>`<section class="sos"><h3>${esc(t)}${sm?`<small>${esc(sm)}</small>`:''}</h3>${b}</section>`;
+    let h=sec('Paying for',`<div class="chips" role="group" aria-label="Paying for">${ch('mode','deposit','Deposit',dep)}${ch('mode','full','Full, before',c.mode==='full')}${ch('mode','post','After the tattoo',post)}</div>`);
+    if(dep){
+      h+=sec('Deposit',`<div class="chips" role="group" aria-label="Deposit">${DEPS.map(x=>ch('dep',x,money(x),c.dep===x)).join('')}</div><div class="sorow" style="margin-top:10px"><span class="stp"><button type="button" data-ck="depd" data-v="-100" aria-label="$100 less"${c.dep<=100?' disabled':''}>−</button><b>${money(c.dep)}</b><button type="button" data-ck="depd" data-v="100" aria-label="$100 more">+</button></span></div>`,'or pick in $100 steps');
+    }else{
+      h+=sec('Hourly rate',`<div class="chips" role="group" aria-label="Hourly rate">${RATES.map(x=>ch('rate',x,money(x),c.rate===x)).join('')}</div>`,'set by the artist');
+      h+=sec('Hours',`<div class="sorow"><span class="stp"><button type="button" data-ck="hrs" data-v="-1" aria-label="One hour less"${c.hrs<=1?' disabled':''}>−</button><b>${c.hrs} ${c.hrs===1?'hour':'hours'}</b><button type="button" data-ck="hrs" data-v="1" aria-label="One hour more"${c.hrs>=10?' disabled':''}>+</button></span></div>`,'1 to 10');
+      let ad=`<div class="chips" role="group" aria-label="Add-ons">${ch('add','ac',`Aftercare<small>${money(c.prices.ac||0)}</small>`,c.ac)}${ch('add','tu','Touch-up',c.tu)}${ch('add','cd','Custom design',c.cd)}</div>`;
+      if(c.cd)ad+=`<div class="soad"><div class="chips" role="group" aria-label="Custom design fee">${DESF.map(x=>ch('des',x,money(x),c.design===x)).join('')}</div><div class="sorow"><span class="stp"><button type="button" data-ck="desd" data-v="-100" aria-label="$100 less"${c.design<=100?' disabled':''}>−</button><b>${money(c.design)}</b><button type="button" data-ck="desd" data-v="100" aria-label="$100 more">+</button></span><label class="fld"><span>Any amount</span><input class="fi" data-ckp="design" inputmode="numeric" value="${c.design}"></label></div></div>`;
+      if(c.tu)ad+=`<div class="soad"><div class="chips" role="group" aria-label="Touch-up plan">${Object.keys(PLN).map(k=>ch('plan',k,`${PLN[k]}<small>${money(c.prices[k]||0)}</small>`,c.plan===k)).join('')}</div><p class="sofine">Touch-up plan: touch-ups covered for the time picked. Example prices, each artist sets their own. The name and terms need a legal check before it's sold.</p></div>`;
+      h+=sec('Add-ons',ad,'optional');
+      if(post)h+=sec('Tip',`<div class="chips" role="group" aria-label="Tip">${TIPS.map(x=>ch('tip',x,x?x+'%':'No tip',c.tip===x)).join('')}</div>`);
+    }
+    h+=`<div id="soSum">${sumH()}</div><div id="soPay">${ckPayBtn()}</div><p class="sofine">A demo checkout. Nothing is charged. Consent forms are signed here at check-in, after the artist talks through risks, aftercare and touch-ups.</p>`;
+    if(post)h+=sec('Aftercare',`<ul class="soac"><li>Keep the wrap on as long as your artist said</li><li>Wash gently with lukewarm water and unscented soap</li><li>A thin layer of the aftercare your artist recommended</li><li>No pools, baths or sun while it heals</li></ul><div class="sorow" style="margin-top:12px"><button type="button" class="btn go xs" data-ck="touch">Book a touch-up</button></div>`);
+    if(c.edit)h+=sec('Artist prices',`<div class="soed"><label class="fld"><span>Your rate</span><input class="fi" data-ckp="rate" inputmode="numeric" value="${c.rate}"></label>${Object.keys(PLN).map(k=>`<label class="fld"><span>${PLN[k]} plan</span><input class="fi" data-ckp="${k}" inputmode="numeric" value="${c.prices[k]||0}"></label>`).join('')}<label class="fld"><span>Aftercare kit</span><input class="fi" data-ckp="ac" inputmode="numeric" value="${c.prices.ac||0}"></label></div>`);
+    h+=`<div class="sorow" style="margin-top:12px"><button type="button" class="btn glass xs" data-ck="edit">${c.edit?'Done editing':'Artist: edit prices'}</button></div>`;
+    return top()+`<h1 class="h">Checkout</h1><p class="lede">In the studio, at the end of the visit. Sample client.</p><div class="so p-sand"><div class="soh">${MK}<div><b>Alex Rivera</b><span>Fine line${D}wrist, small</span></div>${c.paid?'<em>Paid</em>':''}</div>${h}</div>`;
+  },
+  pick(){
+    const s=cur();
+    if(S.flow==='tattoo')return top()+`<h1 class="h">Pick your style</h1><p class="lede">A $100 deposit holds your spot. Custom starts with a $50 consultation that counts toward your deposit.</p><div class="picks" role="group" aria-label="Styles">${TAT.map((t,k)=>card(t,k,s.pick===t.id)).join('')}</div>`;
+    return top()+`<h1 class="h">Pick your piercing</h1><p class="lede">Titanium from $50, gold from $99. Every piece has a lifetime jewelry warranty.</p><div class="picks" role="group" aria-label="Piercings">${PIE.map((t,k)=>card(t,k,s.pick===t.id)).join('')}</div><div class="grp"><h3>Metal</h3><div class="chips" role="group" aria-label="Metal">${chip('metal','titanium','Titanium','from $50')}${chip('metal','gold','Gold','from $99')}</div></div>`;
+  },
+  place(){
+    const s=cur(),p=pickObj();
+    return top()+`<h1 class="h">Where and how big</h1><p class="lede">${esc(p.nm)}. Your artist goes over placement and size with you before you start.</p>
+<div class="grp"><h3>Placement</h3><div class="chips" role="group" aria-label="Placement">${PLACES.map(x=>chip('place',x,x)).join('')}</div></div>
+<div class="grp"><h3>Size</h3><div class="chips" role="group" aria-label="Size">${SIZES.map(x=>chip('size',x,x)).join('')}</div></div>
+<div class="form"><label class="fld"><span>Your idea</span><textarea class="fi" data-f="idea" rows="3" placeholder="A few words, like a single line wave" spellcheck="false">${esc(s.idea)}</textarea></label></div>`;
+  },
+  time(){
+    return top()+`<h1 class="h">Pick a time</h1><p class="lede">Open daily 11 AM to 7 PM in SoHo, New York.</p><div class="grp"><h3>Day</h3><div class="days" role="group" aria-label="Day">${days()}</div></div><div class="grp" id="slotsG"><h3>Time</h3>${slots()}</div>`;
+  },
+  you(){
+    return top()+`<h1 class="h">Your details</h1><p class="lede">Your confirmation and reminders go here.</p><div class="form">${fld('name','Full name','text',who.name)}<div class="two">${fld('email','Email','email',who.email)}${fld('phone','Mobile','tel',who.phone)}</div></div><p class="note"><i></i>Bring photo ID. You must be 18 or over.</p>`;
+  },
+  plan(){
+    const s=cur();
+    return top()+`<h1 class="h">Pick your membership</h1><p class="lede">UPLIFT Racing, billed once a year, with money off every track session.</p><div class="rks" role="group" aria-label="Memberships">${RAC.map((r,k)=>`<button type="button" class="rk${r.fd?' fd':''}" style="--k:${k}" data-pick="${r.id}" aria-pressed="${s.pick===r.id}">${MK}${CK}<span class="lb">${esc(r.off)} off track time</span><span class="pl">${esc(r.nm)}</span><span class="pr">${money(r.price)}<small>/yr</small></span><ul>${r.perks.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></button>`).join('')}</div>`;
+  },
+  driver(){
+    const s=cur(),p=pickObj(),many=p.drivers>1;
+    return top()+`<h1 class="h">Driver details</h1><p class="lede">This goes on your ${esc(p.nm)} member card.</p><div class="form">${fld('name','Driver name','text',who.name)}<div class="two">${fld('car','Car','text',s.car,'Your car')}${fld('num','Race number','text',s.num,'00',' inputmode="numeric" maxlength="3"')}</div><div class="two">${fld('email','Email','email',who.email)}${fld('phone','Mobile','tel',who.phone)}</div>${many?`<div class="two">${fld('d2','Driver 2 of 3','text',s.d2,'Name')}${fld('d3','Driver 3 of 3','text',s.d3,'Name')}</div>`:''}</div>${many?'<p class="note"><i></i>Drivers 2 and 3 can be added later. Each one gets their own card.</p>':''}`;
+  },
+  review(){
+    const f=S.flow,s=cur(),p=pickObj(),d=due();let rows,lt;
+    if(f==='tattoo'){
+      rows=[['Style',p.consult?'Custom consultation':p.nm],['Placement',`${s.place}, ${s.size.toLowerCase()}`],['When',when(apptT())],['Name',who.name]];
+      if(s.idea.trim())rows.splice(2,0,['Idea',s.idea.trim()]);
+      lt=p.consult?'Consultation. It counts toward your deposit.':'Deposit. It counts toward your tattoo, and your artist confirms the price before you start.';
+    }else if(f==='piercing'){
+      rows=[['Piercing',p.nm],['Metal',METALS[s.metal].nm],['When',when(apptT())],['Name',who.name]];
+      lt='Starting price. Your piercer confirms the final price before you start.';
+    }else{
+      rows=[['Plan',p.nm+' membership'],['Driver',who.name],['Car',s.car],['Race number','#'+s.num]];
+      if(p.drivers>1)rows.push(['Drivers',`${1+(s.d2.trim()?1:0)+(s.d3.trim()?1:0)} of 3 added`]);
+      lt=`Then ${money(p.price)} a year. Renews ${fFull.format(addY(NOW,1))}.`;
+    }
+    return top()+`<h1 class="h">Review and pay</h1><p class="lede">Check the details, then pay on the next screen.</p><div class="sum">${rowsH(rows)}<div class="tot"><span>Due today</span><b>${money(d)}</b></div><div class="lt"><span>${esc(lt)}</span></div></div>`;
+  },
+  booked(){
+    const f=S.flow,s=cur(),p=pickObj(),pd=S.paid[f];
+    if(f==='racing')return top()+`<div class="done">${memberCard()}<h1 class="h">Welcome to UPLIFT Racing</h1><p class="lede">Your ${esc(p.nm)} membership is live. Your welcome email and member card are on the way.</p><div class="acts"><button class="btn glass xs" type="button" data-toast="This adds your member card to your phone's wallet on the live site.">Add to wallet</button><button class="btn lift xs arrow" type="button" data-go="next">See follow-ups</button></div></div>`;
+    const t=apptT(),consult=f==='tattoo'&&p.consult,nm=consult?'Custom consult':p.nm;
+    const rows=[['Date',fShort.format(t)],['Time',tm(t)],f==='tattoo'?['Placement',s.place]:['Metal',METALS[s.metal].nm],['Paid',money(pd.amt)+(f==='tattoo'?(consult?' consult':' deposit'):'')],['Booking',pd.code]];
+    return top()+`<div class="done"><div class="tk p-${p.tint}">${MK}<span class="stamp">Booked</span><span class="nm">${esc(nm)}</span><dl>${rows.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></div><h1 class="h">${consult?'Consultation booked':"You're booked"}</h1><p class="lede">${esc(nm)} on ${esc(when(t))}. A text and an email are on their way.</p><div class="acts"><button class="btn glass xs" type="button" data-toast="This adds the booking to your calendar on the live site.">Add to calendar</button><button class="btn lift xs arrow" type="button" data-go="next">See follow-ups</button></div></div>`;
+  },
+  follow(){
+    const f=S.flow,items=buildItems(f);FU={f,items};
+    const first=who.name.trim().split(/\s+/)[0]||'your client';
+    return top()+`<h1 class="h">Every follow-up</h1><p class="lede">What ${esc(first)} gets after booking, in order. Tap any one to open it.</p>
+<div class="fu"><div class="ph" id="ph"><div class="phi"><div class="scr">
+<div class="notch"></div>
+<div class="stb"><span id="sbT"></span><span class="r"><span class="sg"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px"></i></span><span class="bat"></span></span></div>
+<div class="lock"><p class="ld" id="ldD"></p><p class="lt" id="ldT"></p><div class="nts" id="nts"></div></div>
+<div class="msg" id="msg" aria-hidden="true"><div class="mh"><button type="button" id="msgX" aria-label="Back to lock screen">${use('chl')}</button><div><span id="msgFrom">UPLIFT</span><small id="msgSub"></small></div></div><div class="mb" id="mb"></div></div>
+</div></div></div>
+<div class="tl" role="group" aria-label="Follow-up timeline"><h3>Timeline</h3>${items.map((it,i)=>`<button type="button" class="ti" data-ti="${i}"><span class="dt"></span><span><b>${esc(it.tl)}</b><span>${esc(CH[it.ch])}${D}${esc(it.rel)}</span></span><em class="${it.ch}">${icon(it.ch)}</em></button>`).join('')}</div></div>`;
+  }
+};
+
+/* ---------- every follow-up, timed from the booking ---------- */
+function buildItems(f){
+  const s=S.sel[f],p=pickObj(f),pd=S.paid[f],B=pd.at,L=[],end4=`card ending ${pd.last4}`;
+  const add=o=>{o.nb=o.nb||(o.mail?o.mail.subj:'UPLIFT');o.pv=o.pv||(o.mail?(o.mail.ps||[o.mail.h])[0]:o.sms[0]);L.push(o);};
+  const qCR=(what)=>[['C','Confirmed. See you tomorrow!'],['R','No problem. Pick a new time here.',['Pick a new time','This opens rescheduling on the live site.']]];
+  if(f==='racing'){
+    const R=addY(B,1),day0=midnight(B),sess=day0+9*DAY+10*HR,rc={rc:true,fd:!!p.fd};
+    add({ch:'mail',t:B+MIN,rel:'Right away',tl:'Welcome email',mail:Object.assign({subj:'Welcome to UPLIFT Racing',h:"You're in",ps:[`Your ${p.nm} membership is live.`],ul:p.perks,rows:[['Plan',`${p.nm}, ${money(p.price)} a year`],['Paid',`${moneyC(p.price)}, ${end4}`],['Member no.',pd.member],['Renews',fFull.format(R)]],btns:[["Open members' garage","This opens the members' garage on the live site.",'glass']],fine:'Keep this email as your receipt.'},rc)});
+    add({ch:'wal',t:B+3*MIN,rel:'Right away',tl:'Member card',nb:'Your member card is ready',pv:'Add it to your wallet and keep it handy for track days.'});
+    if(p.drivers>1)add({ch:'mail',t:B+10*MIN,rel:'Right away',tl:'Driver cards',mail:Object.assign({subj:'Send your driver cards',h:'Driver cards',ps:['Your plan covers up to 3 drivers. Each one gets their own card.'],rows:[['Driver 1 of 3',who.name],['Driver 2 of 3',s.d2.trim()||'Not added yet'],['Driver 3 of 3',s.d3.trim()||'Not added yet']],btns:[['Send driver cards','This sends the driver cards on the live site.','glass']]},rc)});
+    add({ch:'app',t:day0+2*DAY+10*HR,rel:'Day 2',tl:'Book your first session',nb:'Book your first track session',pv:`Your ${p.off} member discount applies at checkout.`,mail:Object.assign({subj:'Book your first track session',h:'First session',ps:[`Pick a track day. Your ${p.off} member discount applies at checkout.`],btns:[['Book track time','This opens track booking on the live site.','go']]},rc)});
+    add({ch:'sms',t:sess-DAY+8*HR,rel:'Day before a session',tl:'Session reminder',sms:[`Your track session is tomorrow at ${tm(sess)}. Your ${p.off} member discount is applied.`,'Reply C to confirm or R to reschedule.'],qr:qCR()});
+    add({ch:'mail',t:day0+21*DAY+10*HR,rel:'Week 3',tl:p.fd?'First look at new cars':"Members' garage",mail:Object.assign(p.fd?{subj:'First look: new cars',h:'First look',ps:['As a Founder, you see new cars before anyone else, founders drops included.'],btns:[['Take a look','This opens the garage on the live site.','glass']]}:{subj:"New in the members' garage",h:'New in the garage',ps:["New cars just landed in the members' garage."],btns:[['Take a look','This opens the garage on the live site.','glass']]},rc)});
+    add({ch:'mail',t:midnight(R)-30*DAY+10*HR,rel:'30 days before renewal',tl:'Renewal reminder',mail:Object.assign({subj:'Your membership renews in 30 days',h:'Renewing soon',ps:[`Your ${p.nm} membership renews on ${fFull.format(R)}.`],rows:[['Plan',p.nm],['Amount',moneyC(p.price)],['Card',`Ending ${pd.last4}`],['Renews',fFull.format(R)]],btns:[['Manage membership','This opens your membership on the live site.','glass']]},rc)});
+    add({ch:'mail',t:midnight(R)+9*HR,rel:'Renewal day',tl:'Renewal receipt',mail:Object.assign({subj:'Renewed for another year',h:'Renewed',ps:['Thanks for another year of UPLIFT Racing.'],rows:[['Paid',`${moneyC(p.price)}, ${end4}`],['Plan',p.nm],['Valid thru',my(addY(R,1))]],btns:[["Open members' garage","This opens the members' garage on the live site.",'glass']],fine:'Keep this email as your receipt.'},rc)});
+    return L.sort((a,b)=>a.t-b.t);
+  }
+  const A=apptT(f),dA=midnight(A),at=(d,h,m)=>dA+d*DAY+h*HR+(m||0)*MIN;
+  const isT=f==='tattoo',consult=isT&&!!p.consult,fine=isT&&p.id==='fine';
+  const what=isT?(consult?'custom consultation':`${p.nm.toLowerCase()} tattoo`):`${p.nm.toLowerCase()} piercing`;
+  const pro=isT?'artist':'piercer',metal=f==='piercing'?METALS[s.metal].nm:'';
+  const tint=p.tint,doc="Spreading redness, heat or a fever mean it's time to see a doctor.";
+  const cal=['Add to calendar','This adds the booking to your calendar on the live site.','glass'];
+  const book=['Book again','This opens booking on the live site.','lift'];
+
+  add({ch:'sms',t:B+MIN,rel:'Right away',tl:'Booking text',
+    sms:[consult?`Your custom consultation at UPLIFT is booked for ${when(A)}. Your $50 counts toward your deposit.`
+      :isT?`You're booked at UPLIFT for your ${what} on ${when(A)}. Your ${money(pd.amt)} deposit is in.`
+      :`You're booked at UPLIFT for your ${what} on ${when(A)}. See you in SoHo.`],
+    qr:[['Thanks!',"You're welcome. We'll text you the day before."]]});
+  add({ch:'mail',t:B+2*MIN,rel:'Right away',tl:'Confirmation and receipt',mail:{tint,
+    subj:consult?'Your consultation is booked':`You're booked for ${fShort.format(A)}`,h:consult?'Consultation booked':"You're booked",
+    ps:[`Here's everything for your ${what}.`],
+    rows:isT?[['Date',fLong.format(A)],['Time',tm(A)],['Placement',`${s.place}, ${s.size.toLowerCase()}`],[consult?'Consultation':'Deposit paid',`${moneyC(pd.amt)}, ${end4}`],[consult?'Counts toward':'Balance',consult?'Your deposit':'Confirmed by your artist'],['Booking',pd.code]]
+      :[['Date',fLong.format(A)],['Time',tm(A)],['Piercing',`${p.nm}, ${metal.toLowerCase()}`],['Paid',`${moneyC(pd.amt)}, ${end4}`],['Final price','Confirmed by your piercer'],['Booking',pd.code]],
+    ps2:isT?[]:['Every piece of jewelry comes with a lifetime warranty.'],
+    btns:[['Manage booking','This opens your booking on the live site.','lift'],cal],
+    fine:'Bring photo ID. You must be 18 or over.'}});
+  if(isT)add({ch:'mail',t:at(-3,10),rel:'3 days before',tl:consult?'Bring your ideas':'Getting ready',mail:consult
+    ?{tint,subj:'Bring your ideas',h:'Bring your ideas',ps:['A little prep makes your consultation count.'],ul:['Save reference photos on your phone','Think about size and placement','Note anything you want to avoid','Bring photo ID']}
+    :{tint,subj:`Getting ready for ${fWdL.format(A)}`,h:'Getting ready',ps:['A few small things make a big difference.'],ul:['Get a good night of sleep','Eat a real meal before you come in','Drink plenty of water the day before','Skip alcohol the night before','Wear clothes that keep the spot easy to reach','Bring photo ID'],ps2:['Changed your idea? Reply to this email and your artist will see it.']}});
+  add({ch:'sms',t:at(-1,18),rel:'Day before, 6 PM',tl:'Reminder',sms:[`See you tomorrow at ${tm(A)} for your ${what}. Reply C to confirm or R to reschedule.`],qr:qCR()});
+  add({ch:'sms',t:A-90*MIN,rel:'Day of',tl:'On your way',sms:[`Today's the day. Your ${what} is at ${tm(A)}.`,'Eat something before you come in, and bring photo ID. Running late? Just reply here.'],
+    btns:[['Directions','This opens directions to the studio on the live site.','glass']],qr:[['Running late',`Thanks for the heads-up. We'll let your ${pro} know.`]]});
+  if(consult){
+    add({ch:'mail',t:A+3*HR,rel:'After your consultation',tl:'Next steps for your design',mail:{tint,subj:'Next steps for your design',h:'Next steps',ps:['Thanks for coming in. Your artist is working on your sketch now.'],rows:[['Your idea',s.idea.trim()||'From your consultation'],['Placement',`${s.place}, ${s.size.toLowerCase()}`],['Paid so far',`${moneyC(50)}, toward your deposit`]],ps2:["We'll email you the moment your sketch is ready."]}});
+    add({ch:'mail',t:at(7,10),rel:'Week 1',tl:'Your sketch is ready',mail:{tint,subj:'Your sketch is ready',h:'Your sketch is ready',ps:['Take a look, ask for changes, and book your session when it feels right.','Your $50 consultation counts toward your deposit.'],btns:[['See your sketch','This opens your sketch on the live site.','lift'],['Book your session','This opens booking on the live site.','go']]}});
+  }else if(isT){
+    add({ch:'mail',t:A+3*HR,rel:'After your session',tl:'Aftercare',mail:{tint,subj:'Taking care of your new tattoo',h:'Aftercare',ps:["Your artist's instructions come first. Here's the short version to keep handy."],ul:['Keep the wrap on as long as your artist said','Wash gently with lukewarm water and unscented soap','Pat dry with a clean paper towel','Put on a thin layer of the aftercare your artist recommended','No pools, baths or ocean while it heals','Keep it out of direct sun',"Let it itch. Don't pick or scratch"],ps2:[doc],btns:[['Reply with a photo','This opens a reply on the live site.','glass']]}});
+    add({ch:'sms',t:at(3,11),rel:'Day 3',tl:'Healing check-in',sms:[`How's your ${p.nm.toLowerCase()} healing? Some redness and itching is normal this week.`,'Reply with a photo if anything looks off.'],qr:[['All good','Love to hear it. Keep up the aftercare.'],['Send a photo','Send it over and your artist will take a look.']]});
+    add({ch:'mail',t:at(28,10),rel:'Week 4',tl:'Healed photo and review',mail:{tint,subj:'How did it heal?',h:'Show us how it healed',ps:["Four weeks in, it should be fully settled. We'd love to see it."],btns:[['Share a healed photo','This opens photo upload on the live site.','lift'],['Leave a review','This opens reviews on the live site.','glass']]}});
+    if(fine)add({ch:'mail',t:at(42,10),rel:'Week 6',tl:'Free touch-up',mail:{tint,subj:'Your free touch-up',h:'One free touch-up',ps:['Fine line comes with one free touch-up. If any line healed light, book a quick session and your artist will tidy it up.'],btns:[['Book touch-up','This opens booking on the live site.','go']]}});
+    add({ch:'mail',t:at(90,10),rel:'Month 3',tl:'Next piece',mail:{tint:'butter',subj:'Ready for the next one?',h:'Next piece?',ps:['Flash from $199, fine line from $299, or start a custom design with a $50 consultation.','Bringing friends? Matching tattoos work for groups of 2 to 10.'],btns:[book]}});
+  }else{
+    add({ch:'mail',t:A+2*HR,rel:'After your piercing',tl:'Aftercare',mail:{tint,subj:'Taking care of your new piercing',h:'Aftercare',ps:["Your piercer's instructions come first. Here's the short version to keep handy."],ul:['Clean with sterile saline twice a day',"Don't twist or turn the jewelry",'Only touch it with freshly washed hands','No pools, hot tubs or lakes while it heals','Sleep on the other side',"Keep your starter jewelry in until your piercer says it's ready"],ps2:[doc],btns:[['Reply with a photo','This opens a reply on the live site.','glass']]}});
+    add({ch:'sms',t:at(7,11),rel:'Week 1',tl:'Check-in',sms:[`One week in. How's your ${p.nm.toLowerCase()} feeling? A little tenderness is normal.`],qr:[['All good','Great. Keep up the saline.'],["It's sore","Reply with a photo and your piercer will take a look. If it's hot, spreading or you feel unwell, see a doctor."]]});
+    add({ch:'mail',t:at(42,10),rel:'Week 6',tl:'Downsize check',mail:{tint,subj:'Time to check the fit',h:'Downsize check',ps:['Swelling has usually settled by now. Your piercer can swap in a shorter post so it sits flush.'],btns:[['Book a check','This opens booking on the live site.','lift']]}});
+    add({ch:'mail',t:at(56,10),rel:'Week 8',tl:'Review',mail:{tint,subj:"How's it healing?",h:"How's it healing?",ps:["We'd love to hear how your piercing is doing."],btns:[['Leave a review','This opens reviews on the live site.','lift']]}});
+    add({ch:'mail',t:at(120,10),rel:'Month 4',tl:s.metal==='gold'?'Another piercing':'Gold upgrade',mail:s.metal==='gold'
+      ?{tint:'butter',subj:'Ready for another?',h:'Next piercing?',ps:['Add another piercing. Titanium from $50, gold from $99.'],btns:[book]}
+      :{tint:'butter',subj:'Ready for gold?',h:'Go gold',ps:['Upgrade to gold jewelry from $99.','Every piece has a lifetime jewelry warranty.'],btns:[['See gold jewelry','This opens jewelry on the live site.','lift']]}});
+  }
+  return L.filter(x=>x.t>=B).sort((a,b)=>a.t-b.t);
+}
+
+/* ---------- render ---------- */
+const V=$('#view'),STAGE=$('#stage'),ACT=$('#act');
+let playT=null,booted=false;
+function render(keepScroll){
+  stopPlay();
+  const f=S.flow,id=stepId(),focusLost=!document.activeElement||document.activeElement===document.body||V.contains(document.activeElement);
+  if(id!=='follow')FU=null;
+  V.className='view';
+  V.innerHTML=VIEWS[id]();if(id==='pick'||id==='plan')V.insertAdjacentHTML('beforeend','<div class="retc"><button type="button" class="chip" data-ret="1">Returning client? Skip to confirm</button></div>');
+  V.setAttribute('aria-labelledby','tab-'+f);
+  void V.offsetWidth;V.classList.add('in');
+  if(!keepScroll)STAGE.scrollTop=0;
+  prog();tabs();island();cap();
+  if(id==='follow')fuInit();
+  if(focusLost&&booted){const b=V.querySelector('.back:not(:disabled)');(b||V).focus({preventScroll:true});}
+  booted=true;
+}
+function prog(){const f=S.flow,i=S.at[f];$('#prog').innerHTML=FLOWS[f].steps.map((_,k)=>`<i class="${k<i?'d':k===i?'n':''}"></i>`).join('');}
+function tabs(){$$('[role=tab]').forEach(b=>{const on=b.dataset.flow===S.flow;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;});}
+function go(d){const f=S.flow,n=FLOWS[f].steps.length;S.at[f]=Math.max(0,Math.min(n-1,S.at[f]+d));render();say(`${FLOWS[f].lab[S.at[f]]}, step ${S.at[f]+1} of ${n}`);}
+function back(){if(stepId()==='follow')closeMsg();go(-1);}
+function cap(){
+  const mins=(NOW-TODAY)/MIN,open=mins>=11*60&&mins<19*60;
+  $('#capDot').className=(open||S.flow==='racing')?'on':'';
+  $('#capt').textContent=S.flow==='racing'?'UPLIFT Racing, billed once a year':open?'Open now until 7 PM in SoHo':'Open daily 11 AM to 7 PM in SoHo';
+}
+
+/* ---------- the island ---------- */
+function island(){
+  const f=S.flow,id=stepId(),i=S.at[f],L=FLOWS[f],p=pickObj(),s=cur(),pd=S.paid[f];
+  let T='',N=`Step ${i+1} of ${L.steps.length}${D}${L.lab[i]}`,A='Continue',cls='lift';
+  switch(id){
+    case 'pick':case 'plan':
+      T=p?(f==='racing'?`${p.nm}, ${money(p.price)} a year`:f==='piercing'?`${p.nm}, ${METALS[s.metal].nm.toLowerCase()} from ${money(METALS[s.metal].price)}`:`${p.nm}, ${p.pr.charAt(0).toLowerCase()+p.pr.slice(1)}`)
+        :(f==='racing'?'Pick a membership':f==='tattoo'?'Pick a style':'Pick a piercing');break;
+    case 'place':T=s.place?`${p.nm}${D}${s.place}${s.size?', '+s.size.toLowerCase():''}`:'Pick a placement and size';break;
+    case 'time':case 'when':T=apptT()?when(apptT()):'Pick a day and time';break;
+    case 'you':case 'driver':T=okWho()?who.name:'Add your details';break;
+    case 'checkout':{const t=coTotal();T=CK_S.paid?'Paid':`Total ${money(t.total)}`;N=({deposit:'Deposit',full:'Full, before',post:'After the tattoo'})[CK_S.mode]+D+'demo';A=CK_S.paid?'Paid':'Pay '+money(t.total);cls='go';break;}
+    case 'review':case 'pay':T=`Due today ${money(due())}`;A=`Pay ${money(due())}`;cls='go';break;
+    case 'booked':T=f==='racing'?`${p.nm} member`:`Booked ${fShort.format(apptT())}`;N=`Paid ${money(pd.amt)}${D}card ending ${pd.last4}`;A='Follow-ups';break;
+    case 'follow':{
+      if(FU){const k=S.fu[f],it=FU.items[k];T=`${k+1} of ${FU.items.length}${D}${it.tl}`;N=`${CH[it.ch]}${D}${it.rel}`;
+        const end=k>=FU.items.length-1;A=playT?'Pause':end?'Replay':RM.matches?'Next':'Play';}
+      break;}
+  }
+  const bt=$('#bt');
+  if($('#boxT').textContent!==T||$('#boxN').textContent!==N){$('#boxT').textContent=T;$('#boxN').textContent=N;bt.classList.remove('swap');void bt.offsetWidth;bt.classList.add('swap');}
+  ACT.textContent=A;ACT.className='btn xs '+cls;
+  const off=!ready();
+  if(off)ACT.setAttribute('aria-disabled','true');else ACT.removeAttribute('aria-disabled');
+  /* the coral bubble: what's due today */
+  $('#cbT').textContent=pd?`Paid, card ending ${pd.last4}`:'Due today';
+  $('#cbP').textContent=money(pd?pd.amt:due());
+  const cA=$('#cbA');cA.textContent=A==='Pause'||A==='Play'||A==='Next'||A==='Replay'?'Timeline':A;
+  cA.className='btn xs '+cls;
+  $$('.tile').forEach(t=>{const [tf,tp]=TILES[+t.dataset.tile];t.setAttribute('aria-current',tf===f&&tp===s.pick&&!pd?'true':'false');});
+}
+function nudge(){
+  const s=cur(),id=stepId();let m='';
+  if(id==='pick')m=S.flow==='tattoo'?'Pick a style first.':'Pick a piercing first.';
+  else if(id==='plan')m='Pick a membership first.';
+  else if(id==='place')m=!s.place?'Pick a placement first.':'Pick a size first.';
+  else if(id==='time'||id==='when')m=s.day==null?'Pick a day first.':'Pick a time first.';
+  else{
+    const bad=[];
+    if(who.name.trim().length<2)bad.push('name');
+    if(!emailOk(who.email))bad.push('email');
+    if(who.phone.replace(/\D/g,'').length<7)bad.push('phone');
+    if(id==='driver'){if(!s.car.trim())bad.push('car');if(!s.num.trim())bad.push('num');}
+    bad.forEach(k=>{const el=V.querySelector(`[data-f="${k}"]`);if(el)el.classList.add('bad');});
+    const el=V.querySelector(`[data-f="${bad[0]}"]`);if(el)el.focus();
+    m='Check the highlighted details.';
+  }
+  toast(m);
+}
+ACT.addEventListener('click',()=>{const id=stepId();if(id==='pay')return payNow();if(id==='checkout')return ckPay();if(id==='review')return openCo();if(id==='follow')return fuAct();if(ready())go(1);else nudge();});
+
+/* launcher: each tile brings its own card up front */
+const TILES=[['tattoo','flash','Flash','butter'],['tattoo','fine','Fine line','blush'],['tattoo','custom','Custom','lilac'],['piercing','helix','Helix','mint'],['piercing','lobe','Lobe','sky'],['piercing','nostril','Nostril','peach'],['racing','solo','Solo',''],['racing','buddies','Buddies',''],['racing','founders','Founders','']];
+const LA=$('#launcher'),CELL=$('#cell'),VEIL=$('#veil');
+LA.innerHTML=TILES.map((t,k)=>`<button class="tile" type="button" data-tile="${k}" aria-current="false"><span class="mt ${t[3]?'p-'+t[3]:'rc'}">${use('mark')}</span><span>${esc(t[2])}</span></button>`).join('');
+function setVeil(){VEIL.classList.toggle('on',LA.classList.contains('open')||CELL.classList.contains('open'));}
+function launcher(on){LA.classList.toggle('open',on);$('#apps').setAttribute('aria-expanded',on);if(on)cell(false);setVeil();}
+function cell(on){CELL.classList.toggle('open',on);$('#bub').setAttribute('aria-expanded',on);if(on)launcher(false);setVeil();}
+$('#apps').addEventListener('click',()=>launcher(!LA.classList.contains('open')));
+$('#bub').addEventListener('click',()=>cell(!CELL.classList.contains('open')));
+VEIL.addEventListener('click',()=>{launcher(false);cell(false);});
+LA.addEventListener('click',e=>{
+  const b=e.target.closest('.tile');if(!b)return;
+  const [f,id]=TILES[+b.dataset.tile];
+  S.flow=f;
+  if(S.paid[f]){S.sel[f]=fresh(f);S.paid[f]=null;S.fu[f]=0;S.seen[f]=false;}
+  S.sel[f].pick=id;S.at[f]=0;
+  launcher(false);render();
+  const c=V.querySelector(`[data-pick="${id}"]`);if(c)setTimeout(()=>c.scrollIntoView({block:'nearest',behavior:RM.matches?'auto':'smooth'}),60);
+});
+$('#cbA').addEventListener('click',()=>{cell(false);const id=stepId();if(id==='follow'){const t=V.querySelector('.tl');if(t)t.scrollIntoView({block:'start',behavior:RM.matches?'auto':'smooth'});return;}ACT.click();});
+$('#cbB').addEventListener('click',()=>{const f=S.flow;S.sel[f]=fresh(f);S.paid[f]=null;S.at[f]=0;S.fu[f]=0;S.seen[f]=false;cell(false);render();toast(`${FLOWS[f].nm} started over.`);});
+
+/* flow tabs */
+$('#flows').addEventListener('click',e=>{const b=e.target.closest('[role=tab]');if(!b||b.dataset.flow===S.flow)return;S.flow=b.dataset.flow;render();});
+$('#flows').addEventListener('keydown',e=>{
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+  const k=Object.keys(FLOWS),i=k.indexOf(S.flow),n=k[(i+(e.key==='ArrowRight'?1:-1)+k.length)%k.length];
+  e.preventDefault();S.flow=n;render();$('#tab-'+n).focus();
+});
+
+/* ---------- the step itself ---------- */
+V.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!V.contains(b)||b.disabled)return;
+  const d=b.dataset,s=cur();
+  if(d.go==='back')return back();
+  if(d.go==='next')return go(1);
+  if(d.ret!=null){setRet(d.ret==='1');return;}
+  if(d.edit){S.editWho=true;render(true);return;}
+  if(d.tc){S.cd={num:d.tc.replace(/(\d{4})(?=\d)/g,'$1 '),exp:'12 / 34',cvc:'123',zip:'10001'};V.querySelectorAll('[data-c]').forEach(x=>{x.value=S.cd[x.dataset.c]||'';x.classList.remove('bad');});const dl=$('#bkDecl');if(dl)dl.textContent='';island();return;}
+  if(d.ck){ckTap(d.ck,d.v);return;}
+  if(d.toast)return toast(d.toast);
+  if(d.pick){s.pick=d.pick;$$('[data-pick]',V).forEach(x=>x.setAttribute('aria-pressed',x===b));island();return;}
+  if(d.grp){s[d.grp]=d.val;$$(`[data-grp="${d.grp}"]`,V).forEach(x=>x.setAttribute('aria-pressed',x===b));island();return;}
+  if(d.day!=null){s.day=+d.day;s.slot=null;$$('[data-day]',V).forEach(x=>x.setAttribute('aria-pressed',x===b));$('#slotsG').innerHTML='<h3>Time</h3>'+slots();island();return;}
+  if(d.slot!=null){s.slot=+d.slot;$$('[data-slot]',V).forEach(x=>x.setAttribute('aria-pressed',x===b));island();return;}
+  if(d.ti!=null){openMsg(+d.ti,true);return;}
+  if(d.ni!=null){openMsg(+d.ni,false);return;}
+  if(d.qr!=null){quick(b);return;}
+  if(b.id==='msgX'){closeMsg();return;}
+});
+V.addEventListener('input',e=>{
+  const el=e.target;if(el.dataset&&el.dataset.c){fmtCard(el,el.dataset.c);return;}if(el.dataset&&el.dataset.ckp){ckPrice(el);return;}const k=el.dataset&&el.dataset.f;if(!k)return;
+  if(k==='num')el.value=el.value.replace(/\D/g,'').slice(0,3);
+  if(k in who)who[k]=el.value;else cur()[k]=el.value;
+  el.classList.remove('bad');island();
+});
+V.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input.fi')){e.preventDefault();ACT.click();}});
+
+/* ---------- follow-ups on the phone ---------- */
+function fit(){const ph=$('#ph');if(!ph)return;const ps=Math.max(.56,Math.min(1,(STAGE.clientHeight-132-28)/624,(innerWidth-36)/300));ph.style.setProperty('--ps',ps.toFixed(3));}
+function fuInit(){
+  const f=FU.f;fit();$('#msg').inert=true;
+  if(!S.seen[f]){S.seen[f]=true;S.fu[f]=0;fuShow(0);if(!RM.matches)setTimeout(()=>{if(FU&&FU.f===f&&stepId(f)==='follow'&&S.flow===f)startPlay();},900);}
+  else fuShow(Math.min(S.fu[f],FU.items.length-1));
+}
+function notif(it,k,isNew){
+  return `<button type="button" class="nt ${isNew?'new':'old'}" data-ni="${k}" aria-label="${esc(APP[it.ch])}: ${esc(it.nb)}"><span class="ico ${it.ch}">${icon(it.ch)}</span><span><span class="hd"><span>${esc(APP[it.ch])}</span><span>${isNew?'now':esc(fMD.format(it.t))}</span></span><b>${esc(it.nb)}</b><span class="pv">${esc(it.pv)}</span></span></button>`;
+}
+function fuShow(i){
+  if(!FU)return;
+  const it=FU.items[i];S.fu[FU.f]=i;
+  $('#ldD').textContent=fLong.format(it.t);
+  const lt=$('#ldT');lt.textContent=clock(it.t);lt.classList.remove('tick');void lt.offsetWidth;lt.classList.add('tick');
+  $('#sbT').textContent=clock(it.t);
+  let h='';for(let k=i,j=0;k>=0&&j<3;k--,j++)h+=notif(FU.items[k],k,j===0);
+  if(i>2)h+=`<p class="more">${i-2} earlier</p>`;
+  $('#nts').innerHTML=h;
+  $$('.ti',V).forEach((x,k)=>{x.classList.toggle('seen',k<=i);if(k===i)x.setAttribute('aria-current','true');else x.removeAttribute('aria-current');});
+  island();
+}
+function startPlay(){
+  if(!FU)return;stopPlay();
+  if(S.fu[FU.f]>=FU.items.length-1)fuShow(0);
+  playT=setInterval(()=>{
+    if(!FU){stopPlay();return;}
+    const n=S.fu[FU.f]+1;
+    if(n>=FU.items.length){stopPlay();island();return;}
+    if(n>=FU.items.length-1)stopPlay();
+    fuShow(n);
+  },2600);
+  island();
+}
+function stopPlay(){if(playT){clearInterval(playT);playT=null;}}
+function fuAct(){
+  if(!FU)return;closeMsg();
+  const end=S.fu[FU.f]>=FU.items.length-1;
+  if(RM.matches){fuShow(end?0:S.fu[FU.f]+1);return;}
+  if(playT){stopPlay();island();return;}
+  if(end)fuShow(0);
+  startPlay();
+}
+function mailH(it){
+  const m=it.mail,cls=m.rc?'rc'+(m.fd?' fd':''):'p-'+(m.tint||'sand');
+  return `<div class="em"><div class="ef"><span class="av">${use('mark')}</span><span><b>${it.ch==='app'?'UPLIFT app':'UPLIFT'}</b>${it.ch==='app'?'':'<span class="to">to me</span>'}</span><small>${esc(fMD.format(it.t))}</small></div><p class="es">${esc(m.subj)}</p><div class="eb ${cls}">${MK}<h5>${esc(m.h)}</h5>${(m.ps||[]).map(x=>`<p>${esc(x)}</p>`).join('')}${m.ul?`<ul>${m.ul.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${m.rows?`<div class="rows">${rowsH(m.rows)}</div>`:''}${(m.ps2||[]).map(x=>`<p>${esc(x)}</p>`).join('')}${m.btns?`<div class="ea">${m.btns.map(btnH).join('')}</div>`:''}</div>${m.fine?`<p class="efine">${esc(m.fine)}</p>`:''}</div>`;
+}
+function passH(it){
+  const s=S.sel.racing,p=pickObj('racing'),pd=S.paid.racing;
+  return `<p class="ts">${esc(fShort.format(it.t))}, ${esc(tm(it.t))}</p><div class="pass${p.fd?' fd':''}"><div class="tp">${MK}<span class="pill">${esc(p.nm)}</span></div><b>${esc(who.name)}</b><dl><div><dt>Car</dt><dd>${esc(s.car)}</dd></div><div><dt>Number</dt><dd>#${esc(s.num)}</dd></div><div><dt>Member no.</dt><dd>${esc(pd.member)}</dd></div><div><dt>Valid thru</dt><dd>${my(addY(pd.at,1))}</dd></div></dl><div class="code" aria-hidden="true"></div></div><div class="bi">Your ${esc(p.nm)} member card is ready. Keep it handy for track days.</div><button class="btn lift xs" type="button" data-toast="This adds your member card to your phone's wallet on the live site.">Add to wallet</button>`;
+}
+function msgBody(it){
+  if(it.ch==='sms')return `<p class="ts">${esc(fShort.format(it.t))}, ${esc(tm(it.t))}</p>${it.sms.map(x=>`<div class="bi">${esc(x)}</div>`).join('')}${(it.btns||[]).map(btnH).join('')}${it.qr?`<div class="qr">${it.qr.map((q,j)=>`<button type="button" data-qr="${j}">${esc(q[0])}</button>`).join('')}</div>`:''}`;
+  if(it.ch==='wal')return passH(it);
+  return mailH(it);
+}
+function openMsg(i,fromList){
+  if(!FU)return;stopPlay();fuShow(i);
+  const it=FU.items[i],m=$('#msg'),mb=$('#mb');
+  $('#msgFrom').textContent=it.ch==='wal'?'Wallet':'UPLIFT';
+  $('#msgSub').textContent=`${CH[it.ch]}${D}${fShort.format(it.t)}, ${tm(it.t)}`;
+  mb.innerHTML=msgBody(it);mb.scrollTop=0;
+  m.inert=false;m.setAttribute('aria-hidden','false');m.classList.add('open');
+  if(fromList&&innerWidth<=800)$('#ph').scrollIntoView({block:'nearest',behavior:RM.matches?'auto':'smooth'});
+  $('#msgX').focus({preventScroll:true});
+}
+function closeMsg(){const m=$('#msg');if(!m||!m.classList.contains('open'))return;m.classList.remove('open');m.setAttribute('aria-hidden','true');m.inert=true;const c=V.querySelector('.ti[aria-current=true]');if(c)c.focus({preventScroll:true});}
+function quick(b){
+  const it=FU.items[S.fu[FU.f]],q=it.qr[+b.dataset.qr],mb=$('#mb');
+  b.parentNode.remove();
+  mb.insertAdjacentHTML('beforeend',`<div class="bo">${esc(q[0])}</div>`);mb.scrollTop=mb.scrollHeight;
+  setTimeout(()=>{mb.insertAdjacentHTML('beforeend',`<div class="bi">${esc(q[1])}</div>${q[2]?btnH([q[2][0],q[2][1],'glass']):''}`);mb.scrollTop=mb.scrollHeight;},RM.matches?0:700);
+}
+
+/* ---------- the checkout: a mock, test cards only, nothing leaves the page ---------- */
+const CO=$('#co'),NUM=$('#coNum'),EXP=$('#coExp'),CVC=$('#coCvc'),PAY=$('#coPay');
+const OK_CARDS=['4242424242424242','5555555555554444'],DECLINE='4000000000000002';
+let coBusy=false,coLast=null;
+$('#coH').tabIndex=-1;
+function payLabel(){PAY.className='cpb';PAY.removeAttribute('aria-busy');PAY.innerHTML=`${use('lock')}<span>Pay ${moneyC(due())}</span>`;}
+function openCo(){
+  const f=S.flow,p=pickObj(),s=cur(),d=due();
+  $('#coAmt').textContent=moneyC(d);
+  let item,per;
+  if(f==='tattoo'){const t=apptT();item=[p.tint,p.consult?'Custom consultation':`${p.nm} tattoo deposit`,`${s.place}, ${s.size.toLowerCase()}${D}${fShort.format(t)}, ${tm(t)}`];per=p.consult?'Counts toward your deposit.':'Deposit. It counts toward your tattoo.';}
+  else if(f==='piercing'){const t=apptT();item=[p.tint,`${p.nm} piercing`,`${METALS[s.metal].nm} starting price${D}${fShort.format(t)}, ${tm(t)}`];per='Your piercer confirms the final price.';}
+  else{item=['',`${p.nm} membership`,'UPLIFT Racing, billed yearly'];per='per year';}
+  $('#coPer').textContent=per;
+  $('#coItems').innerHTML=`<div class="cit"><i class="${item[0]?'p-'+item[0]:'rc'}">${use('mark')}</i><span><b>${esc(item[1])}</b><span>${esc(item[2])}</span></span><em>${moneyC(d)}</em></div>`;
+  $('#coTot').innerHTML=`<div><span>Subtotal</span><span>${moneyC(d)}</span></div>${f==='racing'?`<div><span>Renews</span><span>${esc(fFull.format(addY(NOW,1)))}</span></div>`:''}<div class="tt"><span>Total due today</span><span>${moneyC(d)}</span></div>`;
+  $('#coEm').value=who.email;$('#coName').value='';NUM.value='';EXP.value='';CVC.value='';$('#coZip').value='';
+  $('#brands').classList.remove('on');clearErr();payLabel();
+  coLast=document.activeElement;
+  launcher(false);cell(false);
+  $('#app').inert=true;$('#island').inert=true;
+  CO.hidden=false;CO.scrollTop=0;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>CO.classList.add('in')));
+  setTimeout(()=>$('#coH').focus({preventScroll:true}),RM.matches?0:120);
+}
+function closeCo(){
+  CO.classList.remove('in');
+  $('#app').inert=false;$('#island').inert=false;
+  setTimeout(()=>{CO.hidden=true;NUM.value='';EXP.value='';CVC.value='';},RM.matches?0:360);
+  if(coLast&&document.contains(coLast))coLast.focus({preventScroll:true});
+}
+function clearErr(){$$('.cin.bad',CO).forEach(x=>x.classList.remove('bad'));$('#coErr').textContent='';$('#coDecl').textContent='';}
+function expOk(e){if(e.length<4)return false;const m=+e.slice(0,2),y=2000+ +e.slice(2);if(m<1||m>12)return false;const now=new Date(NOW);return y>now.getUTCFullYear()||(y===now.getUTCFullYear()&&m>=now.getUTCMonth()+1);}
+NUM.addEventListener('input',()=>{const d=NUM.value.replace(/\D/g,'').slice(0,16);NUM.value=d.replace(/(\d{4})(?=\d)/g,'$1 ');$('#brands').classList.toggle('on',d.length>0);clearErr();});
+EXP.addEventListener('input',()=>{let d=EXP.value.replace(/\D/g,'').slice(0,4);if(d.length===1&&+d>1)d='0'+d;EXP.value=d.length>2?d.slice(0,2)+' / '+d.slice(2):d;clearErr();});
+CVC.addEventListener('input',()=>{CVC.value=CVC.value.replace(/\D/g,'').slice(0,4);clearErr();});
+['coEm','coName','coZip'].forEach(id=>$('#'+id).addEventListener('input',clearErr));
+$('.ctest').addEventListener('click',e=>{
+  const b=e.target.closest('[data-tc]');if(!b||coBusy)return;
+  const n=b.dataset.tc,y=String((new Date(NOW).getUTCFullYear()+3)%100).padStart(2,'0');
+  NUM.value=n.replace(/(\d{4})(?=\d)/g,'$1 ');EXP.value='12 / '+y;CVC.value='123';$('#coZip').value='12345';
+  if(!$('#coName').value.trim())$('#coName').value=who.name;
+  if(!emailOk($('#coEm').value))$('#coEm').value=who.email;
+  $('#brands').classList.add('on');clearErr();
+});
+PAY.addEventListener('click',()=>{
+  if(coBusy)return;clearErr();
+  const em=$('#coEm').value,n=NUM.value.replace(/\D/g,''),e=EXP.value.replace(/\D/g,''),c=CVC.value.replace(/\D/g,''),nm=$('#coName').value.trim(),z=$('#coZip').value.trim();
+  let first=null;const mark=(el,msg)=>{el.classList.add('bad');if(!first)first={el,msg};};
+  if(!emailOk(em))mark($('#coEm'),'Enter an email for your receipt.');
+  if(n.length<16)mark(NUM,'Your card number is incomplete.');
+  else if(!OK_CARDS.includes(n)&&n!==DECLINE)mark(NUM,'Use a test card: 4242 4242 4242 4242.');
+  if(!expOk(e))mark(EXP,e.length<4?"Your card's expiry date is incomplete.":"Your card's expiry date isn't valid.");
+  if(c.length<3)mark(CVC,"Your card's security code is incomplete.");
+  if(!nm)mark($('#coName'),'Enter the name on the card.');
+  if(!z)mark($('#coZip'),'Enter your ZIP code.');
+  if(first){$('#coErr').textContent=first.msg;first.el.focus();return;}
+  coBusy=true;PAY.setAttribute('aria-busy','true');PAY.innerHTML='<span class="spin" aria-hidden="true"></span><span>Processing…</span>';
+  setTimeout(()=>{
+    if(n===DECLINE){coBusy=false;payLabel();NUM.classList.add('bad');$('#coDecl').textContent='Your card was declined. That test card always declines. Try 4242 4242 4242 4242.';return;}
+    PAY.classList.add('ok');PAY.innerHTML=`${use('check')}<span>Paid</span>`;
+    const f=S.flow;
+    S.paid[f]={amt:due(f),last4:n.slice(-4),at:nyNow(),code:'UP-'+rnd('ABCDEFGHJKMNPQRSTUVWXYZ23456789',4),member:'0001-'+rnd('0123456789',4)};
+    S.seen[f]=false;S.fu[f]=0;
+    setTimeout(()=>{closeCo();coBusy=false;S.at[f]=FLOWS[f].steps.indexOf('booked');render();say(f==='racing'?'Paid. Welcome to UPLIFT Racing.':"Paid. You're booked.");},RM.matches?300:950);
+  },RM.matches?400:1500);
+});
+$('#coBack').addEventListener('click',()=>{if(!coBusy)closeCo();});
+CO.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!coBusy){e.preventDefault();closeCo();return;}
+  if(e.key!=='Tab')return;
+  const f=$$('button:not([disabled]),input,select',CO).filter(x=>x.offsetParent!==null);
+  if(!f.length)return;
+  const a=f[0],z=f[f.length-1];
+  if(e.shiftKey&&(document.activeElement===a||document.activeElement===$('#coH'))){e.preventDefault();z.focus();}
+  else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}
+});
+
+/* ---------- small things ---------- */
+let tT=0;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2600);}
+function say(m){const l=$('#live');l.textContent='';setTimeout(()=>{l.textContent=m;},40);}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||!CO.hidden)return;
+  if(LA.classList.contains('open')){launcher(false);$('#apps').focus();}
+  else if(CELL.classList.contains('open')){cell(false);$('#bub').focus();}
+  else closeMsg();
+});
+addEventListener('resize',()=>fit());
+const fromHash=()=>{const h=location.hash.slice(1).toLowerCase();return FLOWS[h]?h:null;};
+addEventListener('hashchange',()=>{const h=fromHash();if(h&&h!==S.flow){S.flow=h;render();}});
+S.flow=fromHash()||'tattoo';
+render();
+})();
+</script>
+</body>
+</html>

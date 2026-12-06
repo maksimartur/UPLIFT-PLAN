@@ -1,8 +1,34 @@
 # Handoff for Codex: review, then deploy
 
-This repo holds the UPLIFT work built in Claude on Dec 4 to 5, 2026. The plan is for you (Codex) to review it, fix what doesn't build, and deploy the new findings. Nothing here has been deployed. No part of this repo has a deploy config yet, so ask Maksim where each part should go before you ship anything.
+This repo holds the UPLIFT work built in Claude on Dec 4 to 6, 2026. The plan is for you (Codex) to review it, fix what doesn't build, and deploy the new findings. Nothing here has been deployed. No part of this repo has a deploy config yet, so ask Maksim where each part should go before you ship anything.
 
 Everything in this repo is sample data: names, balances, member details, habits and budget figures. No button in any of these builds sends, charges, calls, connects or deploys anything.
+
+## New on Dec 6: the uplifttattoo.com one-screen homepage
+
+This is the main new finding to build and deploy. It lives in `uplift-widget-lab/homepage/`.
+
+**Start with `uplift-widget-lab/homepage/cloudflare-build-prompt.md`.** It is the full brief for building the site on Cloudflare: the deck, the island, the booking screen with all three flows (Tattoo, Piercing, Racing), the checkout, every follow-up message, the Cloudflare services to use, and how to work. It names two reference pages, both in this repo:
+- `uplift-widget-lab/homepage/versions/combined/index.html` ("UPLIFT Home · combined"): the card deck. Use it as `/reference/combined.html`.
+- `uplift-widget-lab/homepage/journeys/index.html` ("UPLIFT Booking journeys"): every booking step, the test checkout and every follow-up. Use it as `/reference/journeys.html`.
+
+Decisions Maksim made, to keep unless he says otherwise:
+- **One screen:** no scrolling page. Everything is a card in a tilted, overlapping 3D deck.
+- **Headline:** "Fineline Tattoos in SoHo", with no other filler text on the first screen.
+- **Cards:** off-white with a 10% pastel tint each, and a very subtle sheen.
+- **Island:** his UPLIFT island is the dock, floating glass at the bottom like the iPhone dock, with a 3x3 menu, a live open-now line and the Book button.
+- **Intro:** Holiday Deals opens first, as a dark full-screen intro with hairline ornaments drawn in.
+- **Links:** every link, tab and menu tile brings its own card forward, and each card has its own URL.
+- **Buttons:** Lift, Glass, Go and Arrow, from the UPLIFT UI Builder in `uplift-widget-lab/ui-builder/`.
+
+What's mock:
+- **Checkout:** a test checkout. Card ending 4242 pays and 0002 declines; no money moves. The brief keeps live payments behind a `PAYMENTS_LIVE` flag, off, until Maksim picks a provider.
+- **Follow-ups:** the texts, emails, wallet card and app notifications are simulated on the page. Nothing is sent. The brief has them write to an outbox behind a `SEND_LIVE` flag, off.
+- **Data:** the client is fictional (Alex Rivera, alex@example.com, (555) 010-0199), and availability, prices and hours are sample data.
+
+The rest of the folder:
+- `versions/` holds the design rounds that led to the combined page: `baseline/` (hand-built, hairline method, the same file as `homepage/index.html`), `landing-page/` (with `DESIGN.md`), `frontend-design/`, `design-critique/` (with `CRITIQUE.md`) and `combined/`, the pick. `versions/SPEC.md` is the brief every round was built against. Its file paths point at the machines the rounds were built on, not this repo, and its headline was later changed to "Fineline Tattoos in SoHo".
+- `journeys/src/` is the source of an earlier build of the journeys page: `head.html`, `body.html`, then `app.js` in a script tag. `journeys/index.html` is the newer published page, with later changes such as the returning-client path, the card form, the aftercare kit and artist price editing, so treat it as the reference. `node src/smoke.js src/app.js` renders every step and follow-up of the src build and passes; it doesn't fit the newer page.
 
 ## Folder map
 
@@ -11,7 +37,8 @@ Everything in this repo is sample data: names, balances, member details, habits 
 | `uplift-os/` | UPLIFT OS: a native SwiftUI app for iPhone, iPad, Mac (Catalyst) and Apple Watch, with Home Screen widgets, a Live Activity and Watch complications. The Xcode project is generated with XcodeGen from `project.yml`. | Never compiled. Expect compile fixes on the first build. |
 | `uplift-racing-cards/` | Animated UPLIFT Racing membership cards (Solo, Buddies, Founders, All plans) in Remotion 4. `web/` is a browser preview built from the same components. | Type check and preview bundle passed. Videos never rendered. |
 | `uplift-widget-lab/card-deck/` | Card deck page: swipeable card stack, island, balance pill, ID scan. `index.html` is the latest; `v1.html` is the first take. | Single HTML file. Never opened in a real browser. |
-| `uplift-widget-lab/ui-builder/` | Simple UI builder: one phone; add heading, text, button and switch; pick styles; copy CSS. | Single HTML file. Never opened in a real browser. |
+| `uplift-widget-lab/ui-builder/` | Simple UI builder: one phone; add heading, text, button and switch; pick styles; copy CSS. Its button styles now include Lift, Glass, Go and Arrow, which the homepage uses. | Single HTML file. Never opened in a real browser. |
+| `uplift-widget-lab/homepage/` | The uplifttattoo.com one-screen homepage: design rounds, the combined deck, the booking journeys page and the Cloudflare build brief. See the section above. | Concept pages, not built on Cloudflare yet. |
 | `pages/` | Copies of 21 pages published in Claude: the uplifttattoo.com redesign rounds, the UPLIFT OS 10.0 mockup, logo intros, card options, the life spreadsheet and the habit board. The README lists each one. | Static. Fine to open as files. |
 | `docs/` | `UPLIFT OS 10 builder notes.md` (the spec the native app was built from) and `UPLIFT Fable prompt library.md`. | Reference only. |
 | `uplift-os-web/` | The Fable run's web app: the UPLIFT OS front desk (Today, Calendar, Inbox, Review, and SYSTEM for the owner), UPLIFT AI, and the website, booking page (with the prepaid cards) and artist calendar, all on one demo studio. Zero-dependency TypeScript, built into one HTML file, `dist/uplift-os.html`. | Under review. See below. |
@@ -62,6 +89,8 @@ Open any `index.html` in a browser, or serve the folder with any static server (
 
 Two exceptions: `pages/uplift-redesign-5-versions/` and `pages/uplift-winter-holidays-campaign/` hold Claude design canvas sources (`project/*.dc.html` and `canvas.json`). They need Claude's design canvas runtime and won't render as plain HTML. Treat them as source, not as pages to deploy.
 
+The homepage pages in `uplift-widget-lab/homepage/` are single files too, so open them the same way. The Cloudflare build itself follows `cloudflare-build-prompt.md`, which says how to set it up.
+
 ### `uplift-os-web/` (one HTML file)
 
 To look at it, open `dist/uplift-os.html` in Chrome straight from disk. It makes no network requests, and the font is embedded.
@@ -86,6 +115,7 @@ npm run handoff     # all of the above, then rebuilds the file with the results 
 
 - **Finished as designs:** the 21 published pages and the two widget lab pages. They are complete as mockups but use sample data throughout.
 - **Placeholder:** all member data on the racing cards; the studio phone numbers in `pages/uplift-redesign-5-versions/` were replaced with `000-000-0000` style placeholders; the life spreadsheet CSVs and habit board are sample templates.
+- **Homepage concept:** the combined deck and the booking journeys page are the reference for the Cloudflare build. Their checkout and follow-ups are mock, as above. These pages haven't been checked in a browser from here.
 - **Untested:** the Xcode project (never compiled or run), the Remotion videos (never rendered), and the widget lab pages (never opened in a real browser).
 - **Under review:** `uplift-os-web/`, the Fable web app. Every integration in it is labelled DEMO or BLOCKED; nothing claims CONNECTED. The live website, booking page and artist.uplifttattoo.app are not read, changed or connected. Payments and every outbound action (send, charge, reschedule, restart, reconnect) are not built.
 
@@ -110,6 +140,8 @@ npm run handoff     # all of the above, then rebuilds the file with the results 
 - [ ] `uplift-racing-cards`: `npm install`, `npm run typecheck` and `npm run render`; watch each MP4 and check the tall videos keep content between y 220 and y 1690.
 - [ ] Widget lab and pages: open them in Safari and Chrome, on desktop and at phone width; note anything broken.
 - [ ] `uplift-os-web`: `npm run handoff`; open `dist/uplift-os.html` in Chrome at desktop and phone width, and walk the first slice: a photo arrives, open it, brief, labelled draft, edit and queue, Review, then the source in SYSTEM as owner.
+- [ ] Homepage: open `versions/combined/index.html` and `journeys/index.html` at 390×750 and 1440×800. Check one screen with no scroll, the Holiday Deals intro, each link bringing its card forward, and each booking flow through the test checkout and its follow-ups.
+- [ ] Homepage build: plan first and show Maksim the plan, then build on Cloudflare as `cloudflare-build-prompt.md` says, and deploy to a preview URL only.
 - [ ] Confirm or flag each of the eight settled questions above.
 - [ ] Scan the repo for secrets and personal data before anything new is committed. It is public.
 - [ ] Confirm all sample data is replaced before any real use.
@@ -118,4 +150,5 @@ npm run handoff     # all of the above, then rebuilds the file with the results 
 
 - This repo is public, so never commit keys, tokens, customer data or real phone numbers.
 - Maksim's earlier rules for these builds: don't change the live Squarespace site or the Acuity booking, and don't buy anything. Check with him before deploying anything that touches them, and before any App Store or TestFlight upload.
-- Ask Maksim where each part should deploy. Nothing here names a host yet.
+- The homepage is meant for Cloudflare, but deploy it only to a preview URL. Ask Maksim before taking live payments, sending real texts or emails, pointing uplifttattoo.com at it, or touching Squarespace, Acuity or any other existing booking or site service.
+- Ask Maksim where each other part should deploy. Nothing else here names a host yet.
