@@ -136,7 +136,11 @@ const BT=[
  ['pill','Pill','@ .btn{border-radius:999px}'],
  ['round','Rounded','@ .btn{border-radius:14px}'],
  ['square','Square','@ .btn{border-radius:0;letter-spacing:.06em;text-transform:uppercase}'],
- ['outline','Outline','@ .btn{border-radius:999px;background:transparent;color:#111;box-shadow:inset 0 0 0 1.5px #111}']
+ ['outline','Outline','@ .btn{border-radius:999px;background:transparent;color:#111;box-shadow:inset 0 0 0 1.5px #111}'],
+ ['lift','Lift','@ .btn{border-radius:999px;background:linear-gradient(180deg,#2A2A2C,#111);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 22px -10px rgba(17,17,17,.6);transition:transform .15s,box-shadow .15s}@ .btn:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 26px -10px rgba(17,17,17,.65)}@ .btn:active{transform:translateY(1px) scale(.97);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 10px -6px rgba(17,17,17,.6)}'],
+ ['glass','Glass','@ .btn{border-radius:999px;background:rgba(255,255,255,.65);color:#111;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px rgba(17,17,17,.12),0 8px 20px -12px rgba(0,0,0,.35)}'],
+ ['go','Go','@ .btn{border-radius:999px;background:#1E9E55;color:#fff;box-shadow:0 8px 20px -10px rgba(30,158,85,.8)}'],
+ ['arrow','Arrow','@ .btn{border-radius:999px;gap:10px}@ .btn::after{content:"\\2192";font-weight:500;transition:transform .2s}@ .btn:hover::after{transform:translateX(4px)}']
 ];
 const FT=[
  ['uplift','UPLIFT',"'Playfair Display',Georgia,serif",900,'Jost,system-ui,sans-serif','family=Playfair+Display:wght@900&family=Jost:wght@400;500;600'],
@@ -153,7 +157,7 @@ $('#t-bt').innerHTML=BT.map(x=>tile('bt',x[0],x[1],'<span class="mini" data-bt="
 $('#t-ft').innerHTML=FT.map(x=>tile('ft',x[0],x[1],'<span class="mini aa" style="font-family:'+esc(x[2])+';font-weight:'+x[3]+'">Aa</span>')).join('');
 
 /* what you've built */
-const DEF={sw:'ink',bt:'pill',ft:'uplift'};
+const DEF={sw:'ink',bt:'pill',ft:'bold'};
 const NEW={h:'Heading',p:'Write something here.',b:'Book a visit',s:'Reminders'};
 const PH={h:'Heading',p:'Text',b:'Button',s:'Label'};
 let st={...DEF,...store.get('picks',{})};

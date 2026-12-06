@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; img-src data:">
+<meta name="theme-color" content="#F7F7F5">
+<title>UPLIFT Home · frontend-design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600&family=Jost:wght@400;500&family=Playfair+Display:wght@900&display=swap">
+<style>
+/* Direction (frontend-design pass)
+   SUBJECT   UPLIFT, fine line tattoos and piercing in SoHo. The homepage is one fan of printed card stock.
+   SIGNATURE one hairline at the exact angle of the UPLIFT slash runs behind the deck, through the front card's
+             centre, so the whole page reads as the mark: slash above, the deck where the word sits, slash below.
+             It draws itself once, when the intro card lands.
+   TYPE      Anton for the sign-like headline (one full-measure line on laptops, two lines on phones, fitted by JS),
+             Jost for everything printed on the cards, Inter only in the island (his app's face), Playfair only in the mark.
+   COLOUR    page #F7F7F5, ink #111, nine 10% pastels with a deeper tone each for the faint outlined name,
+             coral #FF6F59 only on the island bubble, green #1E9E55 only for open.
+   MOTION    one intro (carousel in, spin up, land, settle, line draws), then motion that answers a touch,
+             plus a slow idle sway on the front card. */
+:root{color-scheme:light;--bg:#F7F7F5;--ink:#111;--mut:#686864;--soft:#9A9A96;--green:#1E9E55;--coral:#FF6F59;--oncoral:#2A0D08;
+  --fh:Anton,Impact,'Arial Narrow',sans-serif;--fb:Inter,system-ui,-apple-system,sans-serif;--fc:Jost,Futura,'Century Gothic',system-ui,sans-serif;
+  --cw:220px;--ch:308px;--cr:20px;--px:.45px;--pad:max(20px,4vw);--spring:cubic-bezier(.34,1.42,.64,1)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--fb);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;touch-action:manipulation}
+p{margin:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+
+/* his UI Builder buttons: Lift, Glass, Go and Arrow */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:48px;padding:0 22px;border:0;border-radius:999px;background:#111;color:#fff;font:600 16px/1 var(--fb);white-space:nowrap;cursor:pointer;transition:transform .12s}
+.btn:active{transform:scale(.96)}
+.lift{background:linear-gradient(180deg,#2A2A2C,#111);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 22px -10px rgba(17,17,17,.6);transition:transform .15s,box-shadow .15s}
+.lift:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 26px -10px rgba(17,17,17,.65)}
+.lift:active{transform:translateY(1px) scale(.97);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 10px -6px rgba(17,17,17,.6)}
+.glass{background:rgba(255,255,255,.65);color:#111;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px rgba(17,17,17,.12),0 8px 20px -12px rgba(0,0,0,.35)}
+.go{background:#1E9E55;color:#fff;box-shadow:0 8px 20px -10px rgba(30,158,85,.8)}
+.arrow::after{content:"\2192";font-weight:500;transition:transform .2s}
+.arrow:hover::after{transform:translateX(4px)}
+.btn.xs{height:40px;padding:0 18px;font-size:15px}
+
+/* one screen */
+.app{position:relative;display:flex;flex-direction:column;height:100vh;height:100svh;background:radial-gradient(62% 46% at 50% 56%,rgba(255,255,255,.75) 0%,rgba(255,255,255,0) 72%) var(--bg)}
+.wrap{width:100%;max-width:1320px;margin:0 auto;padding-left:max(var(--pad),env(safe-area-inset-left,0px));padding-right:max(var(--pad),env(safe-area-inset-right,0px))}
+.bar{display:flex;flex:none;align-items:center;justify-content:space-between;gap:12px;height:calc(58px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px)}
+.logo{display:block;width:74px;height:40px;margin-left:-9px;color:var(--ink)}
+.tag{font:400 11px/1 var(--fb);color:var(--mut)}
+.hd{flex:none;margin:0;font:400 clamp(36px,5.6vw,88px)/.9 var(--fh);text-transform:uppercase;letter-spacing:.004em}
+.hx{display:inline-block;white-space:nowrap}
+.hsp{width:.24em}
+.hd:not(.one) .hx{display:block}
+.hd:not(.one) .hsp{display:none}
+
+/* the fine line: the slash of the mark, scaled to the page, passing behind the deck */
+.fl{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.fl path{fill:none;stroke:var(--ink);stroke-width:1;stroke-linecap:round;opacity:.7;stroke-dasharray:100 101;stroke-dashoffset:100}
+.fl.on path{stroke-dashoffset:0;transition:stroke-dashoffset 1.25s cubic-bezier(.6,0,.2,1)}
+
+/* the deck */
+.stage{position:relative;z-index:1;flex:1 1 0;min-height:200px}
+.floor{position:absolute;left:50%;top:calc(50% + var(--ch) * .5 - 4px);width:calc(var(--cw) * 1.2);height:calc(var(--cw) * .12 + 10px);margin-top:calc(var(--cw) * -.06 - 5px);transform:translateX(-50%);background:radial-gradient(closest-side,rgba(48,36,24,.24),rgba(48,36,24,.08) 58%,rgba(48,36,24,0));pointer-events:none}
+.deck{position:absolute;left:50%;top:50%;width:0;height:0}
+.deck.wait{visibility:hidden}
+.rail{position:absolute;inset:0;z-index:2;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;cursor:grab;outline:none}
+.rail::-webkit-scrollbar{display:none}
+.rail>*{flex:none;height:100%}
+.rail>b{scroll-snap-align:center}
+.rail.dragging{scroll-snap-type:none;cursor:grabbing}
+
+.card{position:absolute;left:calc(var(--cw) / -2);top:calc(var(--ch) / -2);width:var(--cw);height:var(--ch);transform-style:preserve-3d;will-change:transform;
+  --sh:inset 0 0 0 1px rgba(17,17,17,.05),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(60,45,30,.05),0 1px 1px rgba(48,36,24,.07),0 4px 8px -3px rgba(48,36,24,.09),0 20px 30px -16px rgba(48,36,24,.24),0 46px 70px -38px rgba(48,36,24,.3)}
+.card.cur{--sh:inset 0 0 0 1px rgba(17,17,17,.05),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(60,45,30,.06),0 1px 2px rgba(48,36,24,.12),0 6px 12px -4px rgba(48,36,24,.12),0 28px 44px -20px rgba(48,36,24,.32),0 66px 96px -44px rgba(48,36,24,.4)}
+.flip{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .75s cubic-bezier(.3,1.25,.4,1)}
+.card.flipped .flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:var(--cr);background:var(--fbg);color:var(--ink);overflow:hidden;-webkit-backface-visibility:hidden;backface-visibility:hidden;box-shadow:var(--sh);transition:box-shadow .45s ease}
+.face::before{content:"";position:absolute;inset:0;border-radius:inherit;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");pointer-events:none}
+.face::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#2A2018;opacity:var(--dim,0);pointer-events:none}
+.stage:has(.rail:focus-visible) .card.cur .face{outline:2px solid var(--ink);outline-offset:5px}
+.p-butter{--fbg:linear-gradient(165deg,#FAF7EC,#F3EEDC);--tone:#D3C083}
+.p-blush{--fbg:linear-gradient(165deg,#FAF2F1,#F2E7E3);--tone:#D9B2A9}
+.p-lilac{--fbg:linear-gradient(165deg,#F4F2F8,#EAE7ED);--tone:#C1B9D2}
+.p-sky{--fbg:linear-gradient(165deg,#F1F5F7,#E5EBED);--tone:#AFC3CD}
+.p-sage{--fbg:linear-gradient(165deg,#F2F6F1,#E7EDE4);--tone:#B0C5A9}
+.p-peach{--fbg:linear-gradient(165deg,#FAF4EF,#F3EAE0);--tone:#DBBC9C}
+.p-mint{--fbg:linear-gradient(165deg,#F0F7F4,#E3EFE8);--tone:#A2CAB6}
+.p-sand{--fbg:linear-gradient(165deg,#F7F5F1,#EEEBE3);--tone:#CBC1AA}
+.p-rose{--fbg:linear-gradient(165deg,#F9F2F4,#F1E6E8);--tone:#D9B3BD}
+
+/* the printed face: logo, name, NYC; a giant outlined name drifts up the edge in the card's own tone */
+.big{position:absolute;top:0;right:calc(var(--cw) * -.07);writing-mode:vertical-rl;font:400 calc(var(--cw) * .46)/1 var(--fh);letter-spacing:.01em;white-space:nowrap;color:transparent;-webkit-text-stroke:1px var(--tone);opacity:.8;transform:translateY(5%);pointer-events:none}
+.card.cur .big{animation:drift 18s linear infinite alternate}
+@keyframes drift{from{transform:translateY(5%)}to{transform:translateY(-34%)}}
+.mini{position:absolute;left:6%;top:5%;width:31%;height:auto;aspect-ratio:220/120;color:var(--ink)}
+.rule{position:absolute;left:8%;right:8%;bottom:calc(7% + var(--cw) * .105);height:1px;background:rgba(17,17,17,.13);transform-origin:0 50%}
+.nm{position:absolute;left:8%;right:8%;bottom:7%;display:flex;justify-content:space-between;align-items:baseline;gap:6px;font:500 max(12px,calc(var(--cw) * .062))/1.15 var(--fc);letter-spacing:.17em;transform:translateX(var(--lx,0px))}
+.mk{display:block;overflow:hidden;padding-top:2px}
+.mk>span{display:block}
+.nm small{font:400 max(11px,calc(var(--cw) * .05))/1 var(--fc);letter-spacing:.1em;opacity:.55}
+.gl{position:absolute;top:0;bottom:0;left:-50%;width:200%;background:linear-gradient(105deg,rgba(255,255,255,0) 40%,rgba(255,255,255,.16) 47%,rgba(255,255,255,0) 54%);opacity:var(--go,0);transform:translateX(var(--g,0px));pointer-events:none}
+.pill{position:absolute;right:6.5%;top:6%;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 9px;border-radius:999px;background:rgba(17,17,17,.06);font:500 max(11px,calc(var(--cw) * .047))/1.35 var(--fc);letter-spacing:.02em}
+.pill i{width:7px;height:7px;border-radius:50%;background:#9A9AA0}
+.pill em{font-style:normal}
+.pill.on i{background:var(--green);box-shadow:0 0 0 3px rgba(30,158,85,.2)}
+.bk{transform:rotateY(180deg);display:flex;flex-direction:column;padding:9% 8%}
+.bk>b{font:400 max(18px,calc(var(--cw) * .1))/1 var(--fh);letter-spacing:.02em}
+.bk ul{list-style:none;margin:auto 0;padding:0}
+.bk li{padding:calc(var(--cw) * .034) 0;border-top:1px solid rgba(17,17,17,.12);font:400 max(13px,calc(var(--cw) * .062))/1.3 var(--fc)}
+.bk>small{font:400 max(11px,calc(var(--cw) * .047))/1.2 var(--fc);opacity:.55}
+
+/* member card build: every time a card arrives at the front */
+.card.pre .mini,.card.pre .pill,.card.pre .nm small{opacity:0}
+.card.pre .mk>span{transform:translateY(115%)}
+.card.pre .rule{transform:scaleX(0)}
+.card.build .mini{animation:bLogo .62s cubic-bezier(.2,.8,.2,1) both}
+.card.build .pill{animation:bPill .6s cubic-bezier(.34,1.8,.5,1) .14s both}
+.card.build .mk>span{animation:bRise .62s cubic-bezier(.2,.8,.2,1) .22s both}
+.card.build .nm small{animation:bFade .5s ease .42s both}
+.card.build .rule{animation:bRule .75s cubic-bezier(.6,0,.2,1) .34s both}
+@keyframes bLogo{from{opacity:0;transform:translateX(-16px)}}
+@keyframes bPill{from{opacity:0;transform:scale(.3)}}
+@keyframes bRise{from{transform:translateY(115%)}}
+@keyframes bFade{from{opacity:0}}
+@keyframes bRule{from{transform:scaleX(0)}}
+
+/* the holiday card: drawn in hairline when it opens */
+.inside{--fbg:linear-gradient(165deg,#FFFDF8,#F2F0E8);padding:0}
+.hl{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.hl path{stroke-dasharray:100 120;stroke-dashoffset:101}
+.hl .guide{stroke:var(--soft);stroke-width:calc(var(--px) * .7);opacity:.6}
+.hl .sil{stroke:var(--soft);stroke-width:calc(var(--px) * 1.1)}
+.hl .ink{stroke:var(--ink);stroke-width:calc(var(--px) * 1.3)}
+.hl .hi{stroke:var(--ink);stroke-width:calc(var(--px) * 2)}
+.hl .lg{stroke:var(--ink);stroke-width:calc(var(--px) * 1.05 / .058)}
+.hl .fi{stroke:none;opacity:0}
+.hl text{stroke:none;fill:var(--ink);opacity:0;font:500 4.1px var(--fc);letter-spacing:1.05px;text-anchor:middle}
+.hl.draw path{animation:draw var(--t,1.4s) cubic-bezier(.6,0,.2,1) calc(var(--n) * 90ms + .45s) forwards}
+.hl.draw .guide{--t:1s}
+.hl.draw .lg{--t:2.2s}
+.hl.draw .fi{animation:fade 1s ease 3.6s forwards}
+.hl.draw text{animation:fade .9s ease 4.8s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes fade{to{opacity:1}}
+
+/* his island, from the UPLIFT OS chat dock */
+.dock{flex:none;height:calc(108px + env(safe-area-inset-bottom,0px))}
+.island{position:fixed;z-index:20;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px}
+.row{position:relative;display:flex;align-items:center;gap:12px}
+.glassy{background:rgba(255,255,255,.7);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);border:1px solid rgba(0,0,0,.1);box-shadow:0 10px 15px rgba(0,0,0,.08)}
+.ib{display:grid;place-items:center;flex:none;width:48px;height:48px;padding:0;border-radius:50%;cursor:pointer;transition:transform .15s}
+.ib:active{transform:scale(.93)}
+.ib svg{width:16px;height:16px;color:rgba(17,17,17,.8)}
+.spacer{flex:none;width:48px;height:48px}
+.mid{position:relative;flex:none;width:min(520px,calc(100vw - 136px))}
+.box{display:flex;align-items:center;gap:10px;min-height:56px;padding:7px 7px 7px 16px;border-radius:22px}
+.bt{flex:1;display:grid}
+.bt b{font:600 14px/18px var(--fb);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt span{font:400 12.5px/16px var(--fb);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.swap{animation:swap .36s cubic-bezier(.2,.8,.2,1)}
+@keyframes swap{from{opacity:.15;transform:translateY(5px)}}
+.cap{font:400 11.5px/14px var(--fb);color:var(--mut)}
+
+/* the coral bubble springs open into the price card above the box's right corner */
+.cell{position:absolute;right:-60px;bottom:4px;width:48px;height:48px;border-radius:24px;background:var(--coral);box-shadow:0 10px 15px rgba(255,111,89,.3);overflow:hidden;transition:right .5s var(--spring),bottom .5s var(--spring),width .5s var(--spring),height .5s var(--spring),border-radius .5s var(--spring)}
+.cell.open{right:-24px;bottom:calc(100% + 16px);width:240px;height:184px;border-radius:22px}
+.bub{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:radial-gradient(110% 90% at 30% 18%,rgba(255,255,255,.2),rgba(255,255,255,0) 60%);cursor:pointer}
+.bub:focus-visible{outline:2px solid var(--oncoral);outline-offset:-4px}
+.cb{position:absolute;left:0;top:0;width:240px;height:184px;padding:15px 16px 14px;display:flex;flex-direction:column;color:var(--oncoral);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s,visibility 0s .12s}
+.cell.open .cb{opacity:1;visibility:visible;transition:opacity .2s ease-in .25s}
+.cb>span{font:500 12.5px/16px var(--fb);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb>b{margin-top:3px;font:400 30px/1.05 var(--fh);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cba{display:grid;gap:8px;margin-top:auto}
+.cba .btn{width:100%;height:40px;padding:0 14px;font-size:14.5px;pointer-events:auto}
+@media(max-width:600px){.cell.open{right:-50px;width:220px}.cb{width:220px}}
+
+/* the launcher: nine dots, nine cards */
+.launcher{position:absolute;left:0;bottom:calc(100% + 16px);width:272px;padding:14px 12px 12px;border-radius:22px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px 4px;transform-origin:24px calc(100% + 44px);transform:translateY(12px) scale(.6);opacity:0;visibility:hidden;transition:transform .5s var(--spring),opacity .18s ease,visibility 0s .5s}
+.launcher.open{transform:none;opacity:1;visibility:visible;transition:transform .5s var(--spring),opacity .18s ease}
+.tile{display:grid;justify-items:center;gap:7px;padding:6px 0 4px;border:0;border-radius:14px;background:none;cursor:pointer}
+.mc{position:relative;display:block;width:54px;height:76px;border-radius:9px;background:var(--fbg);box-shadow:inset 0 0 0 1px rgba(17,17,17,.06),inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(48,36,24,.1),0 8px 14px -8px rgba(48,36,24,.3);transition:transform .15s}
+.tile:active .mc{transform:scale(.94)}
+.mc svg{position:absolute;left:4px;top:4px;width:20px;height:11px;color:var(--ink)}
+.mc .ld{position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:#9A9AA0}
+.mc .ld.on{background:var(--green)}
+.tile span{font:500 12px/1.2 var(--fb)}
+.tile[aria-current=true] .mc{outline:1.5px solid var(--ink);outline-offset:3px}
+
+.toast{position:fixed;z-index:40;left:50%;bottom:calc(112px + env(safe-area-inset-bottom,0px));width:max-content;max-width:calc(100vw - 32px);padding:11px 18px;border-radius:22px;background:#111;color:#fff;font:500 14.5px/1.35 var(--fb);text-align:center;box-shadow:0 18px 40px -16px rgba(0,0,0,.55);opacity:0;transform:translate(-50%,12px);pointer-events:none;transition:opacity .2s,transform .35s var(--spring)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.hl path,.fl path{stroke-dashoffset:0}.hl .fi,.hl text{opacity:1}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="mark" viewBox="0 0 220 120"><line x1="141" y1="4" x2="123.5" y2="36" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/><line x1="96.5" y1="84" x2="79" y2="116" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/><text x="110" y="75" text-anchor="middle" fill="currentColor" font-family="'Playfair Display', Georgia, serif" font-weight="900" font-size="42">UPLIFT</text></symbol>
+<symbol id="dots" viewBox="0 0 16 16"><g fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="8" cy="3" r="1.6"/><circle cx="13" cy="3" r="1.6"/><circle cx="3" cy="8" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="13" cy="8" r="1.6"/><circle cx="3" cy="13" r="1.6"/><circle cx="8" cy="13" r="1.6"/><circle cx="13" cy="13" r="1.6"/></g></symbol>
+</svg>
+
+<div class="app" id="app">
+  <header class="wrap bar">
+    <svg class="logo" viewBox="0 0 220 120" role="img" aria-label="UPLIFT"><use href="#mark"/></svg>
+    <span class="tag">frontend-design</span>
+  </header>
+  <h1 class="wrap hd" id="hd"><span class="hx">Fineline Tattoos</span><span class="hx hsp"> </span><span class="hx">in SoHo</span></h1>
+  <svg class="fl" id="fl" aria-hidden="true"><path id="flp" pathLength="100" d="M0 0"/></svg>
+  <main class="stage" id="stage">
+    <div class="floor" id="floor"></div>
+    <div class="deck wait" id="deck"></div>
+    <div class="rail" id="rail" tabindex="0" role="region" aria-roledescription="carousel" aria-label="UPLIFT cards. Swipe or use the arrow keys. Tap the front card to turn it over."></div>
+  </main>
+  <div class="dock" aria-hidden="true"></div>
+</div>
+
+<nav class="island" aria-label="Studio dock">
+  <div class="row" id="row">
+    <button class="ib glassy" id="apps" type="button" aria-label="All cards" aria-expanded="false" aria-controls="launcher"><svg aria-hidden="true"><use href="#dots"/></svg></button>
+    <div class="mid">
+      <div class="box glassy">
+        <div class="bt" id="bt"><b id="boxT"></b><span id="boxN"></span></div>
+        <button class="btn lift xs" id="book" type="button" data-go="tattoo booking">Book</button>
+      </div>
+      <div class="cell" id="cell">
+        <button class="bub" id="bub" type="button" aria-expanded="false" aria-controls="cb" aria-label="Show price and options"></button>
+        <div class="cb" id="cb"><span id="cbT"></span><b id="cbP"></b><div class="cba"><button type="button" id="cbA"></button><button type="button" id="cbB"></button></div></div>
+      </div>
+    </div>
+    <span class="spacer" aria-hidden="true"></span>
+    <div class="launcher glassy" id="launcher" role="group" aria-label="All cards"></div>
+  </div>
+  <p class="cap" id="capt"></p>
+</nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<p class="vh" id="live" aria-live="polite"></p>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const f2 = n => n.toFixed(2);
+const eo = p => 1 - Math.pow(1 - p, 3);
+const eio = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const eback = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2);
+const win = (t, t0, d) => clamp((t - t0) / d, 0, 1);
+
+/* open now, by New York time: daily 11 AM to 7 PM */
+let isOpen = false;
+const nyHour = () => { try { return +new Intl.DateTimeFormat('en-US', {hour: 'numeric', hourCycle: 'h23', timeZone: 'America/New_York'}).format(new Date()); } catch (e) { return -1; } };
+
+/* the holiday card, drawn with the UPLIFT hairline method: guides, a soft pass, then ink, then the hairline logo */
+const LOGO = ["MerhgowCeufgomevigoeexdgngCezpglzfbfgkkfckgiaCfdcggqfdjgfwfdsgehCferfzxfesfzefesflwCfesffafetfalfevezvCffbexiffkewjfggevkCfgueuufhfeunfiieucCfjketrfjletqfjletfCfjjesrfjeesqfhrestCfgzesufegesufbpesuCewiessewmessewmetgCewmetoewuetwexbetwCexeetwexuetzeykeudCfaoeurfbpevkfciewvCfdeeyofdgezvfdjfmlCfdlfyofdigaefckgdvCfaxgjsexygmnessgmwCendgnhekhglfejiggeCeixgdyeixgcoeiyfmgCeiyevkeixewoejnevkCekaeuoeleeubenaetxCenzetveohetreohetiCeohestepdesueckesuCdvzesudqresvdqqeswCdqpesxdqnetbdqnetfCdqketqdqretvdrnetxCdtpeucduseutduyewaCdvaewhdvcewsdveewzCdvgexidvhfbidvjfkzCdvkftodvlfyudvnfzjCdvpfzvdvrgardvtgbgCdvxgcydwkgfmdwtggkCdxxgjldzwglpecxgnbCeezgobegmgomejggovCejygoxekpgozeksgpaCekwgpaembgpbenlgpbCeplgpbeqdgpberhgowZ", "MftfgoaCfxegnxgergnygjvgocCgmigodgmkgodgmkgnmCgmkgmygmegmuglogmuCgkrgmugiggmmghrgmhCggoglygftglfgflgkgCgezgixgeygiegeygblCgeyfwjgeyfvbgfbfuzCgfdfuwgfwfuvghvfuuCgojfuqgseftugvwfrrCgzffpthbdfnohckfkfChdhfhyhdifebhcnfbtChchfbchbkeznhaxeywCgykevrgueetpgosesyCgmeesrgjzesqgcqessCfycesuftzesufrgessCfoqesrfmxesrfmuessCfmpesvfmoetnfmsetqCfmuetrfngettfnsetvCfpweudfqreutfrdewjCfrhexbfrlfmufrkgajCfrjgjpfrjgjwfregknCfqyglgfqmglyfqagmgCfpqgmmfosgmufnwgmwCfnagmyfmugncfmrgnnCfmqgnrfmrgnufmwgnzCfncgoffndgogfocgoeCfoqgodfqygobftfgoaZMgfcftlCgexftggewftdgewfimCgewexcgexewsgfievjCgfreuiggpetugieetsCgkbetpglneudgmpevhCgnjewcgnnewkgodeybCgoxfafgpcfbygpcfgjCgpdfjrgpbfkmgorfmkCgoofncgnsfpkgnjfqeCgmtfrjglofslgkfftaCgixftqgfnftwgfcftlZ", "MhoignxChvygnuinbgnuiqlgnyCishgnzitcgnzitggnxCitmgnuitlgnditfgkcCitdgjjitcgfyitcgclCitbfvnitcfvyismfvyCirzfvyirtfwgirpfxbCirifypiqfgbnipegdlCimtghxijlglhigkgmjCifqgmqifpgmqidigmqCibjgmqiaygmpiangmlChzrgmehzgglphzagknChywgjrhyueyjhyyexfChzheuqiaceuaidmetqCiedetoiejetiiehesxCieeesmidzeslicgesnChznesrholesshkoesqChglesnhgmesnhgmetcChgmetmhgretohhketrChkeeubhkueuqhldewyChlieyghlkgiqhlfgjwChkxglxhkggmlhhtgmuChgugmxhgognbhgpgnnChgqgoahgxgodhhugobChidgoahlcgnzhoignxZ", "MjccgnvCjgwgnsjndgnsjqvgnvCjuegnyjuegnzjuegnkCjuegmyjtxgmujsugmqCjqigmgjprglnjplgivCjpighjjpiexwjplewtCjpreupjqnetxjtdetoCjtxetmjubetjjubesyCjubeskjueeskjpoesnCjkjesqjeaesqjafesnCixieslixieslixdesqCiwtetdixbetnixyetpCiywetsizzeubjakeuiCjbfeuxjbnevqjbrexkCjbueyojbwghbjbugisCjbqgkwjbgglsjafgmfCizrgmliyggmuixsgmuCixkgmuixcgncixcgnlCixcgnwixkgobiyagnzCiyignyjadgnwjccgnvZ", "MkdngnvCkgsgnsktqgntkwmgnwCkxygnykycgnxkycgngCkycgmpkxzgmokwlgmmCksygmhkrtglskrdgjyCkqqgimkqqgigkqpfzfCkqpfpokqmfqokrqfqoCkvafqokybfspkztfvzClacfwslalfxplapfyeClatfytlaxfzdlbbfzgClbhfzllbufzllcbfzhClcgfzdlcffyklbzfvgClbyfuolbxfqzlbxfnjClbyfiglbxfgslbufgpClbofghlaofgnlaofgyClaofhekzofjokzffkfCkyrfldkxkfmskwqfnjCkvbforktofphkrrfpiCkqlfpjkqofqmkqpffmCkqpewvkqqevzkquevoCkqzeuxkrleuhkrveucCkshetwktpetrkuyetrCkyjetqlaseuplddexbClejeyjlfeeznlgcfbpClgxfdklhcfdxlhoffvClibfhrlicfhxligfibClimfigliyfihljffieLljkfibLljlfcnCljlezmljnewkljoevqCljuetfljuesqljresmCljoesiljbesildyeskCkxbesnkigesokcteslCjygesijyhesijyhesyCjyhetjjyletmjzcetnCkaaetqkbjeuakbteuhCkcleuukcwevxkdaexqCkdbeykkdcffkkdbfriCkdbgmakdcgkhkcjgljCkbwgmckbhgmjjzqgmqCjypgmujyjgmyjykgnlCjylgnxjysgobjzpgnzCjzygnykbsgnwkdngnvZ", "MmjqgnrCmnzgnrmsugnsmujgnsCmxlgntmxmgntmxmgngCmxmgmtmxhgmqmvngmoCmrugmjmqoglnmqdgizCmqagicmpzgfympyfnyCmpweunmpwetxmqbetsCmqletjmswetxmufeurCmycewwnasfaxncwficCnddfjbndlfjyndmfjzCndqfkeneffkgnelfkcCneqfjzneqfjxnerfecCnerezwnesexsnevewgCneyevenezetwnezetjCnfaescnfdesdnckesgCnabesilxlesklrhesiClodesilnmesilnjeslClngesolngeszlnkevpClnmexllnofawlnpfeiClnqfkplnpfkiloefkiCloufkiloxfkdlpffiwClpnfhslqqfeklrefdfCltjeyblwheuzlzyetyCmbeetombwetnmcdettLmcietxLmcjfogLmckgipLmcegjjCmboglsmapgmilxagmpClvigmslvcgmtluzgneCluygnhluzgnmlvcgnpLlvggnvLlyngntCmaignsmfignrmjqgnrZ"];
+const SLASH = 'M653.9 268.6 L759.5 100.5 M398 673 L511 493.6';
+const dec = s => s.replace(/[a-z]{3}/g, t => ' ' + ((t.charCodeAt(0) - 97) * 676 + (t.charCodeAt(1) - 97) * 26 + t.charCodeAt(2) - 97) / 10 + ' ');
+function holidayInside() {
+  let n = 0;
+  const P = (cls, d, extra) => '<path pathLength="100" class="' + cls + '" style="--n:' + (n++) + '" d="' + d + '"' + (extra || '') + '/>';
+  const ring = (cx, cy, r) => 'M' + f2(cx - r) + ' ' + cy + 'a' + r + ' ' + r + ' 0 1 0 ' + f2(2 * r) + ' 0a' + r + ' ' + r + ' 0 1 0 ' + f2(-2 * r) + ' 0';
+  const sparkle = (x, y, r) => 'M' + x + ' ' + f2(y - r) + 'Q' + x + ' ' + y + ' ' + f2(x + r) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + f2(y + r) + 'Q' + x + ' ' + y + ' ' + f2(x - r) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + f2(y - r) + 'Z';
+  const star = (cx, cy, R, r) => { let d = ''; for (let k = 0; k < 10; k++) { const a = Math.PI * k / 5 - Math.PI / 2, q = k % 2 ? r : R; d += (k ? 'L' : 'M') + f2(cx + q * Math.cos(a)) + ' ' + f2(cy + q * Math.sin(a)); } return d + 'Z'; };
+  /* garland: two quadratic swags; strings hang from points found on the curve */
+  const sw = [[-2, 18, 25, 34, 50, 22], [50, 22, 75, 34, 102, 18]];
+  const yAt = x => { const [x0, y0, cx, cy, x1, y1] = x <= 50 ? sw[0] : sw[1]; let lo = 0, hi = 1; for (let i = 0; i < 30; i++) { const t = (lo + hi) / 2, xt = (1 - t) ** 2 * x0 + 2 * t * (1 - t) * cx + t * t * x1; if (xt < x) lo = t; else hi = t; } const t = lo; return (1 - t) ** 2 * y0 + 2 * t * (1 - t) * cy + t * t * y1; };
+  const garland = 'M-2 18Q25 34 50 22Q75 34 102 18';
+  const A = {x: 24, y: 52, r: 9}, B = {x: 50, y: 64, r: 11.5};
+  const drop = 'M76 40C85 47 85 60 76 72C67 60 67 47 76 40Z';
+  let s = '<svg class="hl" viewBox="0 0 100 140" aria-hidden="true">';
+  /* pastel fills that settle in after the lines */
+  s += '<path class="fi" fill="#F4D3CE" d="' + ring(A.x, A.y, A.r) + '"/><path class="fi" fill="#F5E6B9" d="' + ring(B.x, B.y, B.r) + '"/><path class="fi" fill="#D3E3F0" d="' + drop + '"/>';
+  /* 1. guides */
+  s += P('guide', 'M8 18H92') + P('guide', 'M50 6V134') + P('guide', 'M8 99H92') + P('guide', 'M32 131.5H68');
+  /* 2. soft pass, a hair offset like an engraving */
+  s += '<g transform="translate(.6 .6)">' + P('sil', garland) + P('sil', ring(A.x, A.y, A.r)) + P('sil', ring(B.x, B.y, B.r)) + P('sil', drop) + '</g>';
+  /* 3. ink pass */
+  s += P('ink', garland);
+  s += P('ink', 'M' + A.x + ' ' + f2(yAt(A.x)) + 'V40.6') + P('ink', 'M' + B.x + ' ' + f2(yAt(B.x)) + 'V50') + P('ink', 'M76 ' + f2(yAt(76)) + 'V37.6');
+  s += P('ink', 'M21.6 40.6h4.8v2.4h-4.8Z') + P('ink', 'M47.4 50h5.2v2.5h-5.2Z') + P('ink', 'M74 37.6h4v2.4h-4Z');
+  s += P('ink', ring(A.x, A.y, A.r)) + P('ink', ring(B.x, B.y, B.r)) + P('ink', drop);
+  s += P('hi', star(50, 10, 4.6, 1.9));
+  s += P('ink', 'M15 52l3-2.6l3 2.6l3-2.6l3 2.6l3-2.6l3 2.6');
+  s += P('ink', 'M39.1 60.5Q50 64 60.9 60.5') + P('ink', 'M39.1 67.5Q50 71 60.9 67.5');
+  s += P('ink', ring(44.5, 64.2, .8)) + P('ink', ring(50, 65, .8)) + P('ink', ring(55.5, 64.2, .8));
+  s += P('ink', 'M76 44C80 50 72 56 76 62C79 66 77 69 76 70');
+  s += P('ink', sparkle(36, 34, 2.2)) + P('ink', sparkle(64, 38, 1.8)) + P('ink', sparkle(90, 58, 1.7)) + P('ink', sparkle(10, 72, 1.6));
+  /* 4. the UPLIFT hairline logo */
+  s += '<g transform="translate(50 99) scale(.058) translate(-568.7 -386.75)">' + LOGO.map(g => P('lg', dec(g))).join('') + P('lg', SLASH) + '</g>';
+  s += '<text x="50" y="128.4">HAPPY HOLIDAYS</text>';
+  return s + '</svg>';
+}
+
+/* every part of the homepage is a card; facts only from the studio's existing card data */
+const mini = '<svg class="mini" viewBox="0 0 220 120" aria-hidden="true"><use href="#mark"/></svg>';
+const ul = a => '<ul>' + a.map(x => '<li>' + x + '</li>').join('') + '</ul>';
+const CARDS = [
+  {id: 'flash', nm: 'FLASH', tile: 'Flash', fin: 'butter', back: ['Same day', 'Walk in or book', 'From $199'],
+   t: 'New York flash', p: 'From $199', n: 'Same day, walk in or book', bk: 'New York flash booking',
+   a: ['go', 'Book flash', 'New York flash booking'], b: ['glass', 'See designs', 'flash designs']},
+  {id: 'fine', nm: 'FINE LINE', tile: 'Fine line', fin: 'blush', back: ['Precise linework', 'Clean healing', 'One free touch-up'],
+   t: 'Fine line', p: 'From $299', n: 'Precise linework, one free touch-up', bk: 'tattoo booking',
+   a: ['lift', 'Book a tattoo', 'tattoo booking'], b: ['glass', 'See the work', 'the fine line page']},
+  {id: 'custom', nm: 'CUSTOM', tile: 'Custom', fin: 'lilac', back: ['$50 consultation', 'Counts toward your deposit', 'Drawn with you'],
+   t: 'Custom design', p: '$50 consult', n: '$50 consultation, counts toward your deposit', bk: 'custom booking',
+   a: ['lift', 'Start a request', 'custom booking'], b: ['glass', 'See designs', 'custom designs']},
+  {id: 'piercing', nm: 'PIERCING', tile: 'Piercing', fin: 'sky', back: ['Gold from $99', 'Titanium from $50', 'Lifetime jewelry warranty'],
+   t: 'Piercing', p: 'From $50', n: 'Gold from $99, titanium from $50', bk: 'piercing booking',
+   a: ['lift', 'Book a piercing', 'piercing booking'], b: ['glass', 'Price list', 'the piercing price list']},
+  {id: 'holiday', nm: 'HOLIDAYS', tile: 'Holidays', fin: 'sage', holiday: true,
+   t: 'Happy holidays', p: 'Gift cards', n: "Gift cards for the tattoo they've talked about all year", bk: 'tattoo booking',
+   a: ['lift', 'Buy a gift card', 'gift cards'], b: ['glass', 'Open the card', null]},
+  {id: 'matching', nm: 'MATCHING', tile: 'Matching', fin: 'peach', back: ['Groups of 2 to 10', 'One booking', 'Flash or custom'],
+   t: 'Matching tattoos', p: '2 to 10 people', n: 'Groups of 2 to 10, one booking', bk: 'group booking',
+   a: ['lift', 'Book a group', 'group booking'], b: ['glass', 'Get ideas', 'a text about group ideas']},
+  {id: 'walkin', nm: 'WALK-INS', tile: 'Walk-ins', fin: 'mint', live: true, back: ['Open daily, 11 AM to 7 PM', 'SoHo, New York', 'Fine line since 2020'],
+   t: 'Walk-ins welcome', p: 'Opens 11 AM', n: 'Open daily, 11 AM to 7 PM', bk: 'tattoo booking',
+   a: ['go', 'Ask to walk in', 'a text asking about walk-ins'], b: ['arrow', 'Our artists', 'the team page']},
+  {id: 'prices', nm: 'PRICES', tile: 'Prices', fin: 'sand', back: ['Flash from $199', 'Custom from $299', 'Lettering from $399', 'Piercing from $50'],
+   t: 'Clear prices', p: 'Flash from $199', n: 'Confirmed by your artist before you start', bk: 'tattoo booking',
+   a: ['lift', 'Book a tattoo', 'tattoo booking'], b: ['arrow', 'Full list', 'the full price list']},
+  {id: 'book', nm: 'BOOKING', tile: 'Booking', fin: 'rose', back: ['Choose online or text us', '$100 deposit holds your spot', 'Photo ID, 18 and over'],
+   t: 'How booking works', p: '$100 deposit', n: '$100 deposit holds your spot', bk: 'tattoo booking',
+   a: ['lift', 'Book a tattoo', 'tattoo booking'], b: ['glass', 'Book a piercing', 'piercing booking']}
+];
+const START = CARDS.findIndex(c => c.holiday);
+
+/* toast: the buttons book nothing here */
+const toastEl = $('#toast');
+let tt = 0;
+const toast = m => { toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove('show'), 2600); };
+
+/* build the deck and the launcher */
+const app = $('#app'), stage = $('#stage'), deck = $('#deck'), rail = $('#rail'), floor = $('#floor'), hd = $('#hd'), row = $('#row');
+const flEl = $('#fl'), flp = $('#flp'), live = $('#live'), R = document.documentElement.style;
+deck.innerHTML = CARDS.map(c => {
+  const pill = c.live ? '<span class="pill" data-live><i></i><em>Closed</em></span>' : c.holiday ? '<span class="pill">Tap to open</span>' : '';
+  const back = c.holiday ? '<div class="face bk inside">' + holidayInside() + '</div>' : '<div class="face bk"><b>' + c.nm + '</b>' + ul(c.back) + '<small>Tap to turn back</small></div>';
+  return '<div class="card p-' + c.fin + '"><div class="flip"><div class="face fr"><span class="big" aria-hidden="true">' + c.nm + '</span>' + mini + pill +
+    '<i class="rule"></i><div class="nm"><span class="mk"><span>' + c.nm + '</span></span><small>' + (c.holiday ? '2026' : 'NYC') + '</small></div><div class="gl"></div></div>' + back + '</div></div>';
+}).join('');
+const launcher = $('#launcher');
+launcher.innerHTML = CARDS.map((c, i) => '<button class="tile" type="button" data-i="' + i + '" aria-label="' + c.t + '"><i class="mc p-' + c.fin + '"><svg viewBox="0 0 220 120" aria-hidden="true"><use href="#mark"/></svg>' + (c.live ? '<b class="ld"></b>' : '') + '</i><span>' + c.tile + '</span></button>').join('');
+const els = [...deck.children], tiles = [...launcher.children], hlSvg = deck.querySelector('.hl');
+const buildAt = els.map(() => -1e9);
+
+let W = 220, H = 308, step = 132, wide = 0, pos = START, lastP = START, lean = 0, press = 0, pressT = 0, cur = -1, raf = 0, still = 0;
+let drag = null, suppress = false, lastK = '', bTimer = 0, T0 = 0, SW0 = 0, introOn = !reduce, built0 = reduce, lineOn = false, started = false;
+const RAISE = 6, INTRO = 4700;
+
+/* the headline is a sign: one full-measure line where it fits, two lines on a phone */
+function fitHead() {
+  const cs = getComputedStyle(hd), avail = hd.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const parts = hd.children;
+  hd.classList.add('one');
+  hd.style.fontSize = '100px';
+  const w1 = parts[0].getBoundingClientRect().width, ws = parts[1].getBoundingClientRect().width, w2 = parts[2].getBoundingClientRect().width;
+  const vh = innerHeight, F1 = 100 * avail / (w1 + ws + w2), F2 = 100 * avail / Math.max(w1, w2);
+  const one = F1 >= 46 && innerWidth >= 640;
+  const F = one ? Math.min(F1, vh * .11, 120) : Math.min(F2, vh * .068, 72);
+  hd.classList.toggle('one', one);
+  hd.style.fontSize = Math.max(24, Math.floor(F * 10) / 10 - .3) + 'px';
+}
+
+function measure() {
+  const sw = stage.clientWidth, sh = stage.clientHeight;
+  wide = clamp((sw - 420) / 800, 0, 1);
+  W = Math.round(Math.max(130, Math.min(sw * .56, 320, (sh - 110 - 50 * wide) / 1.4)));
+  H = Math.round(W * 1.4);
+  R.setProperty('--cw', W + 'px');
+  R.setProperty('--ch', H + 'px');
+  R.setProperty('--cr', Math.round(W * .09) + 'px');
+  R.setProperty('--px', (100 / W).toFixed(4) + 'px');
+  step = Math.round(W * .6);
+}
+function buildRail() {
+  const P = Math.max(0, (rail.clientWidth - step) / 2), f = document.createDocumentFragment();
+  const add = (tag, w) => { const e = document.createElement(tag); e.style.width = w + 'px'; f.appendChild(e); };
+  add('i', P); CARDS.forEach(() => add('b', step)); add('i', P);
+  rail.replaceChildren(f);
+  const at = cur < 0 ? START : cur;
+  rail.scrollLeft = at * step;
+  pos = at;
+}
+/* the slash of the mark at page scale: through the front card's centre, from under the headline to over the island */
+function placeLine() {
+  const ar = app.getBoundingClientRect(), sr = stage.getBoundingClientRect(), hr = hd.getBoundingClientRect(), ir = row.getBoundingClientRect();
+  flEl.setAttribute('viewBox', '0 0 ' + f2(ar.width) + ' ' + f2(ar.height));
+  const cx = sr.left - ar.left + sr.width / 2, cy = sr.top - ar.top + sr.height / 2 - RAISE, k = 17.5 / 32;
+  const top = hr.bottom - ar.top + 14, bot = Math.min(ar.height, ir.top - ar.top) - 14;
+  flp.setAttribute('d', 'M' + f2(cx + (cy - top) * k) + ' ' + f2(top) + 'L' + f2(cx - (bot - cy) * k) + ' ' + f2(bot));
+}
+
+/* one frame of the deck: position, intro, idle sway, lean, press, sheen */
+function paint(now, t, intro, S) {
+  const near0 = W * (.66 + .2 * wide), far0 = W * (.14 + .26 * wide), fade = 2.6 + wide * .8;
+  let spin = 0, lift = 0;
+  if (intro) {
+    spin = 1440 * eo(win(t, 1500, 1600));
+    if (t > 3100) { const q = (t - 3100) / 500; spin += 10 * Math.exp(-6 * q) * Math.sin(q * Math.PI * 2); }
+    lift = eo(win(t, 1300, 380)) * (1 - eio(win(t, 2680, 440)));
+  }
+  const fadeIn = intro ? eo(win(t, 0, 500)) : 1;
+  const amp = reduce ? 0 : intro ? eio(win(t, 3600, 1500)) : 1;
+  const s = (now - SW0) / 1000;
+  const swY = amp * 4 * Math.sin(s * 2 * Math.PI / 6.4), swX = amp * 2 * Math.sin(s * 2 * Math.PI / 8.6 + .9);
+  for (let i = 0; i < els.length; i++) {
+    const el = els[i], d = i - pos + S, a = Math.abs(d), sg = Math.sign(d), c = clamp(d, -1, 1);
+    const near = Math.min(a, 1), far = clamp(a - 1, 0, 3), front = 1 - near;
+    const tl = intro ? eback(win(t, 2950 + Math.max(0, a - 1) * 110, 700)) : 1;
+    const x = sg * (near0 * near + far0 * far);
+    let y = 7 * far - RAISE * front;
+    let z = -90 * near - 50 * far + 30 * front + Math.abs(lean) * 2 * front;
+    let sc = (1 - .1 * near - .05 * far) * (1 - .045 * press * front);
+    let ry = -18 * c * tl - lean * (1 - .5 * near) + swY * front;
+    const rx = swX * front, rz = -2 * front * tl + lean * .08;
+    let zi = 1000 - Math.round(a * 100);
+    if (intro && i === START && spin + lift > 0) { ry += spin; y -= H * .07 * lift; z += 70 * lift; sc *= 1 + .06 * lift; zi = 2000; }
+    el.style.transform = 'perspective(1100px) translate3d(' + f2(x) + 'px,' + f2(y) + 'px,' + f2(z) + 'px) rotateX(' + f2(rx) + 'deg) rotateY(' + f2(ry) + 'deg) rotateZ(' + f2(rz) + 'deg) scale(' + sc.toFixed(4) + ')';
+    el.style.zIndex = zi;
+    const op = (a > fade ? Math.max(0, 1 - (a - fade)) : 1) * fadeIn;
+    el.style.opacity = op < 1 ? op.toFixed(3) : '';
+    el.style.visibility = op <= 0 ? 'hidden' : '';
+    /* sheen: rides the sway on the front card, makes one pass when a card arrives, catches the side cards' tilt */
+    let gF = (swY / 4) * W * .1 + lean * 3, goF = .5;
+    const bt = now - buildAt[i];
+    if (!reduce && bt >= 0 && bt < 1650) {
+      if (bt < 450) goF = .5 * (1 - bt / 450);
+      else if (bt < 1350) { const p = (bt - 450) / 900; gF = W * (-1.1 + 2.2 * eio(p)); goF = Math.sin(Math.PI * p); }
+      else goF = .5 * Math.min(1, (bt - 1350) / 300);
+    }
+    const gS = c * W * .35 + lean * 3, goS = Math.min(.8, a * 1.1 + Math.abs(lean) * .06);
+    el.style.setProperty('--g', (front * gF + (1 - front) * gS).toFixed(1) + 'px');
+    el.style.setProperty('--go', (front * goF + (1 - front) * goS).toFixed(3));
+    el.style.setProperty('--dim', Math.min(.12, a * .05).toFixed(3));
+    el.style.setProperty('--lx', (c * W * .1).toFixed(1) + 'px');
+  }
+  /* floor shadow narrows with |cos| while the card spins and softens while it is lifted */
+  const fx = intro ? .3 + .7 * Math.abs(Math.cos(spin * Math.PI / 180)) : 1;
+  floor.style.transform = 'translateX(-50%) scale(' + (fx * (1 + .22 * lift)).toFixed(3) + ',' + (1 + .35 * lift).toFixed(3) + ')';
+  floor.style.opacity = (fadeIn * (1 - .5 * lift)).toFixed(3);
+  const r = clamp(Math.round(pos), 0, els.length - 1);
+  if (r !== cur) setCur(r);
+}
+function frame(now) {
+  raf = 0;
+  const t = now - T0, intro = introOn && t < INTRO;
+  if (introOn && !intro) introOn = false;
+  if (!built0 && t >= 3150) { built0 = true; els[START].classList.remove('pre'); if (cur === START) build(START); }
+  if (!lineOn && (reduce || t >= 3250)) { lineOn = true; flEl.classList.add('on'); }
+  const S = intro ? 6 * (1 - eo(win(t, 0, 1500))) : 0;
+  const P = pos - S, v = P - lastP;
+  lastP = P;
+  const tgt = reduce ? 0 : clamp(v * 5, -1, 1) * 8;
+  lean += (tgt - lean) * .2;
+  if (tgt === 0 && Math.abs(lean) < .02) lean = 0;
+  press += (pressT - press) * .3;
+  if (Math.abs(press - pressT) < .003) press = pressT;
+  paint(now, t, intro, S);
+  if (!reduce) raf = requestAnimationFrame(frame);
+  else { still = (v !== 0 || press !== pressT) ? 0 : still + 1; if (still < 2) raf = requestAnimationFrame(frame); }
+}
+const kick = () => { still = 0; if (started && !raf) raf = requestAnimationFrame(frame); };
+const endIntro = () => { if (introOn) T0 = performance.now() - INTRO; };
+
+/* member card build: logo slides in, pill springs, name rises, hairline draws, one sheen pass */
+function build(i) {
+  if (reduce) return;
+  const el = els[i];
+  el.classList.remove('pre', 'build');
+  void el.offsetWidth;
+  el.classList.add('build');
+  buildAt[i] = performance.now();
+}
+
+/* turning a card over; the holiday card draws itself each time it opens */
+const cbA = $('#cbA'), cbB = $('#cbB');
+function setFlip(i, on) {
+  const el = els[i];
+  if (el.classList.contains('flipped') === on) return;
+  el.classList.toggle('flipped', on);
+  if (CARDS[i].holiday) {
+    hlSvg.classList.remove('draw');
+    if (on) { void hlSvg.getBoundingClientRect(); hlSvg.classList.add('draw'); }
+    if (i === cur) cbB.textContent = on ? 'Close the card' : 'Open the card';
+  }
+}
+const flipFront = () => setFlip(cur, !els[cur].classList.contains('flipped'));
+
+/* the island follows the front card */
+const boxT = $('#boxT'), boxN = $('#boxN'), bt = $('#bt'), book = $('#book'), cbT = $('#cbT'), cbP = $('#cbP');
+function fillCell(c) {
+  cbT.textContent = c.t;
+  cbP.textContent = c.p;
+  cbA.className = 'btn ' + (c.a[0] === 'go' ? 'lift' : c.a[0]);
+  cbA.textContent = c.a[1];
+  cbA.dataset.go = c.a[2];
+  cbB.className = 'btn ' + (c.b[0] === 'arrow' ? 'glass arrow' : c.b[0]);
+  cbB.textContent = c.holiday ? (els[cur] && els[cur].classList.contains('flipped') ? 'Close the card' : 'Open the card') : c.b[1];
+  if (c.b[2]) cbB.dataset.go = c.b[2]; else delete cbB.dataset.go;
+}
+function setCur(i) {
+  const first = cur === -1;
+  els.forEach((el, k) => { if (k !== i) setFlip(k, false); el.classList.toggle('cur', k === i); });
+  cur = i;
+  const c = CARDS[i];
+  boxT.textContent = c.t;
+  boxN.textContent = c.n;
+  book.dataset.go = c.bk;
+  fillCell(c);
+  tiles.forEach((b, k) => b.setAttribute('aria-current', k === i ? 'true' : 'false'));
+  if (first) return;
+  live.textContent = c.t + '. ' + c.n;
+  if (!reduce) { bt.classList.remove('swap'); void bt.offsetWidth; bt.classList.add('swap'); }
+  clearTimeout(bTimer);
+  bTimer = setTimeout(() => { if (cur === i && built0) build(i); }, 60);
+}
+
+/* open now: the walk-in pill, the launcher dot, the island caption */
+const capt = $('#capt'), ldot = launcher.querySelector('.ld');
+function updateOpen() {
+  const h = nyHour();
+  isOpen = h >= 11 && h < 19;
+  const w = CARDS.find(c => c.live);
+  w.p = isOpen ? 'Open until 7 PM' : 'Opens 11 AM';
+  capt.textContent = isOpen ? 'Open now until 7 PM' : 'Opens 11 AM';
+  deck.querySelectorAll('[data-live]').forEach(p => { p.classList.toggle('on', isOpen); p.querySelector('em').textContent = isOpen ? 'Open now' : 'Closed'; });
+  if (ldot) ldot.classList.toggle('on', isOpen);
+  if (cur >= 0 && CARDS[cur].live) fillCell(CARDS[cur]);
+}
+
+/* swiping, dragging, tapping, keys, wheel */
+const go = i => { i = clamp(i, 0, els.length - 1); rail.scrollTo({left: i * step, behavior: reduce ? 'auto' : 'smooth'}); };
+const cardAt = (x, y) => els.indexOf(document.elementsFromPoint(x, y).map(n => n.closest && n.closest('.card')).find(Boolean));
+rail.addEventListener('scroll', () => { pos = rail.scrollLeft / step; kick(); }, {passive: true});
+rail.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  endIntro();
+  if (cardAt(e.clientX, e.clientY) === cur) { pressT = 1; kick(); }
+  if (e.pointerType === 'mouse') {
+    drag = {x0: e.clientX, s0: rail.scrollLeft, lx: e.clientX, lt: performance.now(), v: 0, moved: false};
+    rail.setPointerCapture(e.pointerId);
+    rail.classList.add('dragging');
+  }
+});
+rail.addEventListener('pointermove', e => {
+  if (!drag) { if (pressT && e.pointerType !== 'mouse') { pressT = 0; kick(); } return; }
+  const dx = e.clientX - drag.x0, now = performance.now(), dt = now - drag.lt;
+  if (Math.abs(dx) > 4) { drag.moved = true; if (pressT) { pressT = 0; kick(); } }
+  if (drag.moved) rail.scrollLeft = drag.s0 - dx;
+  if (dt > 0) { drag.v = .7 * (e.clientX - drag.lx) / dt + .3 * drag.v; drag.lx = e.clientX; drag.lt = now; }
+});
+const endDrag = () => {
+  if (pressT) { pressT = 0; kick(); }
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  if (!d.moved) { rail.classList.remove('dragging'); return; }
+  suppress = true;
+  setTimeout(() => { suppress = false; }, 60);
+  go(Math.round((rail.scrollLeft - d.v * 180) / step));
+  setTimeout(() => rail.classList.remove('dragging'), 520);
+};
+rail.addEventListener('pointerup', endDrag);
+rail.addEventListener('pointercancel', endDrag);
+rail.addEventListener('click', e => {
+  if (suppress) { suppress = false; return; }
+  const i = cardAt(e.clientX, e.clientY);
+  if (i < 0) return;
+  if (i !== cur) go(i); else flipFront();
+});
+rail.addEventListener('keydown', e => {
+  const k = e.key;
+  if (k === 'ArrowRight' || k === 'ArrowLeft' || k === 'Home' || k === 'End' || k === 'Enter' || k === ' ') { e.preventDefault(); endIntro(); }
+  if (k === 'ArrowRight') go(cur + 1);
+  else if (k === 'ArrowLeft') go(cur - 1);
+  else if (k === 'Home') go(0);
+  else if (k === 'End') go(els.length - 1);
+  else if (k === 'Enter' || k === ' ') flipFront();
+});
+let wheelT = 0;
+rail.addEventListener('wheel', e => {
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  e.preventDefault();
+  const now = performance.now();
+  if (now - wheelT < 380 || Math.abs(e.deltaY) < 4) return;
+  wheelT = now;
+  endIntro();
+  go(cur + Math.sign(e.deltaY));
+}, {passive: false});
+
+/* island: launcher on the left, the coral bubble on the right */
+const apps = $('#apps'), cell = $('#cell'), bub = $('#bub');
+function setCell(on) {
+  cell.classList.toggle('open', on);
+  bub.setAttribute('aria-expanded', on ? 'true' : 'false');
+  bub.setAttribute('aria-label', on ? 'Close price card' : 'Show price and options');
+  if (on) setLauncher(false);
+}
+function setLauncher(on) {
+  launcher.classList.toggle('open', on);
+  apps.setAttribute('aria-expanded', on ? 'true' : 'false');
+  if (on) {
+    setCell(false);
+    const t = launcher.querySelector('[aria-current=true]') || tiles[0];
+    setTimeout(() => t.focus({preventScroll: true}), reduce ? 0 : 80);
+  }
+}
+apps.addEventListener('click', () => setLauncher(!launcher.classList.contains('open')));
+launcher.addEventListener('click', e => {
+  const b = e.target.closest('.tile');
+  if (!b) return;
+  endIntro();
+  go(+b.dataset.i);
+  setLauncher(false);
+  apps.focus({preventScroll: true});
+});
+bub.addEventListener('click', () => setCell(!cell.classList.contains('open')));
+cbB.addEventListener('click', () => { if (CARDS[cur].holiday) { setCell(false); endIntro(); flipFront(); } });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go]');
+  if (!b) return;
+  toast('This opens ' + b.dataset.go + ' on the live site.');
+  if (b.closest('#cell')) setCell(false);
+});
+document.addEventListener('pointerdown', e => {
+  if (launcher.classList.contains('open') && !e.target.closest('#launcher,#apps')) setLauncher(false);
+  if (cell.classList.contains('open') && !e.target.closest('#cell')) setCell(false);
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (launcher.classList.contains('open')) { setLauncher(false); apps.focus({preventScroll: true}); }
+  if (cell.classList.contains('open')) { setCell(false); bub.focus({preventScroll: true}); }
+});
+
+/* layout: the deck takes whatever height the screen leaves */
+const layout = () => {
+  const k = stage.clientWidth + 'x' + stage.clientHeight;
+  if (k !== lastK) { lastK = k; measure(); buildRail(); }
+  placeLine();
+  if (started) { const now = performance.now(); paint(now, now - T0, introOn && now - T0 < INTRO, 0); }
+};
+let rz = 0;
+addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { fitHead(); layout(); }); });
+updateOpen();
+setInterval(updateOpen, 60000);
+if (!reduce) els[START].classList.add('pre');
+setCur(START);
+fitHead();
+layout();
+new ResizeObserver(layout).observe(stage);
+
+/* start once the headline face is in, so the sign doesn't jump during the spin */
+const start = () => {
+  if (started) return;
+  fitHead();
+  layout();
+  started = true;
+  T0 = SW0 = performance.now();
+  deck.classList.remove('wait');
+  raf = requestAnimationFrame(frame);
+};
+if (reduce) start();
+else {
+  const fontsIn = document.fonts && document.fonts.load ? Promise.all([document.fonts.load("400 40px Anton"), document.fonts.load("500 14px Jost")]) : Promise.resolve();
+  Promise.race([fontsIn, new Promise(r => setTimeout(r, 1200))]).then(start, start);
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitHead(); layout(); });
+}
+</script>
+</body>
+</html>
