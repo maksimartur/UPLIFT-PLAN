@@ -6,7 +6,8 @@
  *   uplift-os.html?view=app&surface=artist      the artist calendar alone (also: website, booking)
  *
  * Preview parameters for ?view=app: surface, scenario, role, ai, aiDelay, arrival (auto|manual), artist,
- * and for the booking page open=request (open the visit request) and service (open it with that service chosen).
+ * and for the booking page open=request (open the visit request), service (open it with that service chosen)
+ * and open=message (open the message form).
  */
 import type { Role } from './core/types.ts';
 import type { ProviderStatus } from './seams/ai.ts';
@@ -40,16 +41,18 @@ function fillWindow(rootEl: HTMLElement): void {
 
 /**
  * Same file, different surface: keeps the scenario. Local navigation only. With `request`, the
- * booking page opens on the visit request (with its service chosen when one is given); without
- * it, the page opens as it is, on the cards.
+ * booking page opens on the visit request (with its service chosen when one is given); with
+ * 'message', on the message form; without either, the page opens as it is, on the cards.
  */
-function goToSurface(kind: SurfaceKind, params: URLSearchParams, request?: { service?: string }): void {
+function goToSurface(kind: SurfaceKind, params: URLSearchParams, request?: { service?: string } | 'message'): void {
   const next = new URLSearchParams(params);
   next.set('view', 'app');
   next.set('surface', kind);
   next.delete('open');
   next.delete('service');
-  if (request) {
+  if (request === 'message') {
+    next.set('open', 'message');
+  } else if (request) {
     next.set('open', 'request');
     if (request.service) next.set('service', request.service);
   }
@@ -92,7 +95,9 @@ function boot(): void {
       artist: params.get('artist') ?? undefined,
       onBook: (serviceId) => goToSurface('booking', params, { service: serviceId }),
       onCards: () => goToSurface('booking', params),
+      onMessage: () => goToSurface('booking', params, 'message'),
       service: requestedService(params),
+      message: params.get('open') === 'message',
       onClose: () => goToSurface('website', params),
     });
     window.__surface = { kind: surface, world, mounted };

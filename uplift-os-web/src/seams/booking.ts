@@ -41,7 +41,22 @@ export interface Service {
   price: string;
   /** Artists who do this service. */
   artistIds: string[];
+  /**
+   * Set when the studio takes this service without a booking: customers come by during open
+   * hours. It names the studio decision in Brain that says so. The website and the booking page
+   * read only this flag, from the booking app's own service list, never Brain: they offer no BOOK,
+   * no times and no request for it, and point to a message instead. Null for a booked service.
+   */
+  walkIn: WalkIn | null;
 }
+
+export interface WalkIn {
+  /** The Brain decision that says this service needs no booking ("dec_healed_checks"). */
+  ruleId: string;
+}
+
+/** What the website and the booking page say in place of BOOK for a walk-in service. */
+export const WALK_IN_LINE = 'No booking needed: come by during open hours.';
 
 export interface Artist {
   id: string;
@@ -151,7 +166,7 @@ export interface BookingPort {
   artists(): Promise<Artist[]>;
   /**
    * Open times for a service, soonest first. A time that overlaps a visit booked in Brain, or a
-   * time already requested with the same artist, is never offered.
+   * time already requested with the same artist, is never offered. A walk-in service has none.
    */
   openSlots(query: SlotQuery): Promise<Slot[]>;
   cards(): Promise<CustomerCard[]>;
@@ -162,8 +177,8 @@ export interface BookingPort {
    * Sends a booking request to the studio. It arrives in Motherboard as a booking event for a
    * person to confirm; no appointment is created. Sending the same request again is not a second
    * request: it comes back as a duplicate with the request as first taken. A time that overlaps
-   * one another request already asked for with the same artist is refused. On success `request`
-   * is what the desk has.
+   * one another request already asked for with the same artist is refused, and so is a request
+   * for a walk-in service. On success `request` is what the desk has.
    */
   requestBooking(input: BookingRequestInput): Promise<VisitRequestResult>;
   /**

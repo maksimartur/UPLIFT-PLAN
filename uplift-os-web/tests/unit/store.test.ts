@@ -662,6 +662,69 @@ describe('CHECK IN and NOT HERE YET · a pointer press is judged by what was dra
     assert.equal(squarely.store.getState().heldPress, null);
   });
 
+  test('R10: the person scrolls the handoff page 80 or 27 px between two taps at the same spot on the screen — the centre of another visit’s 12 px CHECK IN, now under that spot, goes through; 3 px inside its edge or 6 px beside it, or reached by a sliding finger, it is held and said', async () => {
+    // The desk frame on the handoff page at 390 × 844, drawn at a quarter of its size: CHECK IN buttons
+    // 12 px tall, too small to be AIM_SURE_PX inside anywhere. Rae Okafor's is pressed at its centre; the
+    // person then scrolls the page by `by` px, and the second tap lands at the same spot on the screen.
+    const okafor = visitPressKey('calendar', 'check-in', 'apt_1100_okafor');
+    const walkin = visitPressKey('calendar', 'check-in', 'apt_1615_walkin');
+    const okaforIn = visitPressKey('calendar', 'not-here', 'apt_1100_okafor');
+    /** Okafor's CHECK IN and the walk-in's, `gap` px lower, both `height` px tall, as drawn after the page scrolled `shift` px. */
+    const rows = (height: number, gap: number, shift: number, first: string): DrawnControl[] => controls([first, box(100, 400 - shift, 40, height)], [walkin, box(100, 400 + gap - shift, 40, height)]);
+    const scrolledBetween = async (height: number, gap: number, by: number): Promise<Store> => {
+      const { store, wait } = await desk();
+      store.go('calendar');
+      const spot = { x: 120, y: 400 + height / 2 };
+      await store.checkIn('apt_1100_okafor', { ...tap('calendar', spot, rows(height, gap, 0, okafor)), rootAt: { x: 0, y: 363 } });
+      wait(300);
+      await store.checkIn('apt_1615_walkin', { ...tap('calendar', spot, rows(height, gap, by, okaforIn)), rootAt: { x: 0, y: 363 - by } });
+      return store;
+    };
+    const heldSaid = (store: Store, where: string): void => {
+      assert.deepEqual(arrivedIds(store), ['apt_1100_okafor'], `${where}: the walk-in is not checked in`);
+      assert.equal(store.getState().heldPress?.visitId, 'apt_1615_walkin', where);
+      assert.match(store.getState().announcement, / was not checked in\. Presses this close together count as one\./, where);
+    };
+    assert.ok(12 < 3 * AIM_SURE_PX, 'a 12 px button is too small to be AIM_SURE_PX inside anywhere');
+
+    // The walk-in's CHECK IN 80 px below Okafor's: scrolled 80 px, its centre (6 px inside) is under the spot.
+    const centre = await scrolledBetween(12, 80, 80);
+    assert.ok(80 > AIM_DRIFT_PX, 'farther than AIM_DRIFT_PX on the workspace, at the same spot on the screen');
+    assert.deepEqual(arrivedIds(centre), ['apt_1100_okafor', 'apt_1615_walkin'], 'a deliberate press on the control the person scrolled to');
+    assert.equal(centre.getState().heldPress, null);
+
+    // Scrolled 83 or 77 px: 3 px inside its bottom or top edge. Scrolled 92 or 68 px: 6 px below or above it,
+    // where the browser moves the tap onto it. A double tap that drifted there: held and said.
+    heldSaid(await scrolledBetween(12, 80, 83), '3 px inside the bottom edge');
+    heldSaid(await scrolledBetween(12, 80, 77), '3 px inside the top edge');
+    heldSaid(await scrolledBetween(12, 80, 92), '6 px below it');
+    heldSaid(await scrolledBetween(12, 80, 68), '6 px above it');
+
+    // Full-size buttons (44 px) are still squarely pressed only AIM_SURE_PX inside: 6 px inside the edge is held.
+    heldSaid(await scrolledBetween(44, 100, 100 + 44 - 22 - 6), 'full size, 6 px inside the bottom edge');
+    const big = await scrolledBetween(44, 100, 100);
+    assert.deepEqual(arrivedIds(big), ['apt_1100_okafor', 'apt_1615_walkin'], 'full size, at its centre');
+
+    // Nearer than AIM_DRIFT_PX on the workspace as well: the next row's CHECK IN 27 px below, the page
+    // scrolled 27 px. The person moved it under the finger: its centre goes through; 3 px inside its
+    // edge, or 6 px beside it, is held.
+    const nextRow = await scrolledBetween(12, 27, 27);
+    assert.ok(27 < AIM_DRIFT_PX);
+    assert.deepEqual(arrivedIds(nextRow), ['apt_1100_okafor', 'apt_1615_walkin'], 'the row below, at its centre');
+    assert.equal(nextRow.getState().heldPress, null);
+    heldSaid(await scrolledBetween(12, 27, 30), 'the row below, 3 px inside the bottom edge');
+    heldSaid(await scrolledBetween(12, 27, 39), 'the row below, 6 px below it');
+
+    // Nothing scrolled: the finger slides 27 px onto the centre of the next row's 12 px CHECK IN. The second
+    // tap of a double tap that slid, not squarely on it (AIM_SURE_PX): held and said, as before.
+    const slid = await desk();
+    slid.store.go('calendar');
+    await slid.store.checkIn('apt_1100_okafor', { ...tap('calendar', { x: 120, y: 406 }, rows(12, 27, 0, okafor)), rootAt: { x: 0, y: 363 } });
+    slid.wait(300);
+    await slid.store.checkIn('apt_1615_walkin', { ...tap('calendar', { x: 120, y: 433 }, rows(12, 27, 0, okaforIn)), rootAt: { x: 0, y: 363 } });
+    heldSaid(slid.store, 'the finger slid 27 px, nothing scrolled');
+  });
+
   test('R10 (a): nothing was drawn where the press landed — another visit’s CHECK IN the layout moved there is held and said; a control drawn where it is now goes through', async () => {
     // iPhone upright: Rae Okafor's CHECK IN at y 322–376, nothing drawn near y 403–409. Her check-in grows
     // the Here list and moves Tomás Vidal's CHECK IN (Today's one slot) down under a tap 54 or 60 px lower.

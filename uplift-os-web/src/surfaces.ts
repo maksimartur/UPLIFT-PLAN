@@ -44,10 +44,14 @@ export interface SurfaceOptions {
   onBook?: (serviceId?: string) => void;
   /** website: what "See your cards" does: show the booking page's cards, with no request open */
   onCards?: () => void;
+  /** website: what MESSAGE THE STUDIO beside a walk-in service does: open the booking page's message form */
+  onMessage?: () => void;
   /** booking: what the X does */
   onClose?: () => void;
   /** booking: open the visit request as the page opens, with this service chosen; '' opens it with none chosen */
   service?: string;
+  /** booking: open the message form as the page opens (when no visit request is asked for) */
+  message?: boolean;
   /**
    * booking and artist: false when no desk is mounted on this demo studio (a surface alone in its
    * own window), so a confirmation does not say the request or note reached the desk. Default true.
@@ -85,6 +89,7 @@ export function mountSurface(kind: SurfaceKind, host: HTMLElement, world: DemoWo
         now: world.now,
         onBook: options.onBook ?? (() => undefined),
         onCards: options.onCards ?? (() => undefined),
+        onMessage: options.onMessage ?? (() => undefined),
       });
       return { kind, controller, destroy: () => controller.destroy(), settled: () => controller.settled() };
     }
@@ -94,6 +99,7 @@ export function mountSurface(kind: SurfaceKind, host: HTMLElement, world: DemoWo
         now: world.now,
         onClose: options.onClose,
         service: options.service,
+        message: options.message,
         shared: options.shared,
       });
       return { kind, controller, destroy: () => controller.destroy(), settled: () => controller.settled() };

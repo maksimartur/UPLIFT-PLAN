@@ -890,13 +890,15 @@ test.describe('One press, one action, in a scrolled view', () => {
     }
   }
 
-  test('Today scrolled by the person (a finger drag to about 260 on the iPhone held upright): a double press on the next CHECK IN checks in one client, and the second press is held and said', async ({ page }, info) => {
+  test('Today scrolled by the person (a finger drag to about 250 on the iPhone held upright): a double press on the next CHECK IN checks in one client, and the second press is held and said', async ({ page }, info) => {
     const phone = isPhone(info.project.name);
     const portrait = info.project.name === 'iphone-portrait';
     await openDesk(page);
-    await personScrolls(page, phone, { drag: portrait ? 275 : 75, wheel: 40 });
+    // Upright, a 260 px drag scrolls Today 245 px, or nearer 260 when a busy browser skips the
+    // touch slop. Either way the next CHECK IN stays wholly in the view: from 270 it is under the top row.
+    await personScrolls(page, phone, { drag: portrait ? 260 : 75, wheel: 40 });
     const top = await settledTop(page);
-    if (portrait) expect(top, 'the finger scrolled the view to about 260').toBeGreaterThan(220);
+    if (portrait) expect(top, 'the finger scrolled the view to about 250').toBeGreaterThan(220);
     if (portrait) expect(top).toBeLessThan(300);
     const box = await shownBox(page, page.locator(NEXT));
     await pressTwiceAt(page, box.x + box.width / 2, box.y + box.height / 2, phone);
@@ -1349,6 +1351,64 @@ test.describe('One press, one action, on the handoff page', () => {
     expect(after.arrived, 'one client checked in').toEqual(['apt_1100_okafor']);
     expect(after.held).toContain('was not checked in. Presses this close together count as one.');
     expect(after.live).toContain('was not checked in. Presses this close together count as one.');
+  });
+
+  test('the person scrolls the page so the walk-in’s CHECK IN in the desk frame, or the next row’s, comes under the spot just pressed: a press at its centre checks that visit in, however small the frame is drawn', async ({ page }, info) => {
+    const phone = isPhone(info.project.name);
+    const frame = '(window.__preview && window.__preview.desk)';
+    // The walk-in's CHECK IN, farther below than a double tap drifts (AIM_DRIFT_PX, 64 px) on every
+    // screen; then Tomás Vidal's, the next row, nearer than that in the small frame at 390 × 844.
+    for (const [id, who] of [['apt_1615_walkin', 'the walk-in'], ['apt_1230_vidal', 'Tomás Vidal']] as const) {
+      await page.goto(ARTIFACT);
+      await page.waitForFunction(`!!${frame} && ${frame}.getState().ready`);
+      await page.evaluate(`${frame}.store().go('calendar')`);
+      await page.waitForTimeout(300);
+      // Rae Okafor's CHECK IN a third of the way down the window, and how far below it the other one is.
+      const plan = (await page.evaluate(`(() => {
+        const c = ${frame};
+        const q = (id) => c.root.querySelector('[data-testid="visit-row"][data-visit-id="' + id + '"] [data-testid="check-in"]');
+        const ho = c.root.host.closest('.ho');
+        const r0 = q('apt_1100_okafor').getBoundingClientRect();
+        ho.scrollTop += r0.top + r0.height / 2 - innerHeight / 3;
+        const r = q('apt_1100_okafor').getBoundingClientRect();
+        const w = q('${id}').getBoundingClientRect();
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        return { x, y, by: w.top + w.height / 2 - y, height: w.height, shown: r.top >= 0 && r.bottom <= innerHeight, room: ho.scrollHeight - ho.clientHeight - ho.scrollTop };
+      })()`)) as { x: number; y: number; by: number; height: number; shown: boolean; room: number };
+      expect(plan.shown, 'Rae Okafor’s CHECK IN is on the screen').toBe(true);
+      if (id === 'apt_1615_walkin') expect(plan.by, 'the walk-in’s CHECK IN is farther below than a double tap drifts (AIM_DRIFT_PX, 64)').toBeGreaterThan(64);
+      expect(plan.room, 'the page can scroll that far').toBeGreaterThan(plan.by);
+      await page.waitForTimeout(300);
+
+      const t0 = Date.now();
+      await pressAt(page, plan.x, plan.y, phone);
+      await page.waitForTimeout(80);
+      // The page around the frame scrolls; nothing inside the frame does.
+      const target = (await page.evaluate(`(() => {
+        const c = ${frame};
+        c.root.host.closest('.ho').scrollTop += ${plan.by};
+        const button = c.root.querySelector('[data-testid="visit-row"][data-visit-id="${id}"] [data-testid="check-in"]');
+        const r = button.getBoundingClientRect();
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        let el = document.elementFromPoint(x, y);
+        while (el && el.shadowRoot) { const inner = el.shadowRoot.elementFromPoint(x, y); if (!inner || inner === el) break; el = inner; }
+        return { x, y, onIt: !!el && button.contains(el) };
+      })()`)) as { x: number; y: number; onIt: boolean };
+      expect(Math.abs(target.y - plan.y), `${who}’s CHECK IN centre is under the spot pressed first`).toBeLessThanOrEqual(1);
+      expect(target.onIt, 'nothing covers it').toBe(true);
+      await page.waitForTimeout(80);
+      await pressAt(page, target.x, target.y, phone);
+      expect(Date.now() - t0, 'both presses inside the store’s gap, so the press guard judges the second').toBeLessThan(PRESS_GAP_MS);
+      await page.waitForTimeout(500);
+
+      const after = (await page.evaluate(`(() => {
+        const c = ${frame};
+        return { arrived: c.getState().visits.filter((v) => v.status === 'arrived').map((v) => v.id), held: c.root.querySelectorAll('[data-testid="held-press"]').length, live: c.root.querySelector('[data-testid="live"]').textContent };
+      })()`)) as { arrived: string[]; held: number; live: string };
+      expect(after.arrived, `a deliberate press on ${who}’s ${plan.height.toFixed(1)} px CHECK IN, ${plan.by.toFixed(0)} px below, which the person scrolled to, goes through`).toEqual(['apt_1100_okafor', id]);
+      expect(after.held, 'nothing is held').toBe(0);
+      expect(after.live).not.toContain('Presses this close together count as one.');
+    }
   });
 });
 

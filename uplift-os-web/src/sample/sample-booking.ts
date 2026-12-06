@@ -5,7 +5,8 @@
  * and length only.
  *
  * Nothing here leaves the page. Activating a card changes this page only; no payment is
- * taken. A booking request is a request: it never creates an appointment in Brain.
+ * taken. A booking request is a request: it never creates an appointment in Brain. A walk-in
+ * service (the healed piercing check) has no open times and cannot be requested.
  */
 import type { Stamp } from '../core/time.ts';
 import { addMinutes, formatClock, formatShortDay, sameDay, toMinutes, weekdayOf } from '../core/time.ts';
@@ -94,6 +95,7 @@ const SERVICES: Service[] = [
     durationMin: 30,
     price: 'Free',
     artistIds: ['art_mika'],
+    walkIn: null,
   },
   {
     id: 'svc_tattoo_session',
@@ -103,6 +105,7 @@ const SERVICES: Service[] = [
     durationMin: 180,
     price: 'From $250',
     artistIds: ['art_mika'],
+    walkIn: null,
   },
   {
     id: 'svc_piercing',
@@ -112,6 +115,7 @@ const SERVICES: Service[] = [
     durationMin: 30,
     price: 'From $40 plus jewelry',
     artistIds: ['art_jun'],
+    walkIn: null,
   },
   {
     id: 'svc_healed_check',
@@ -121,6 +125,10 @@ const SERVICES: Service[] = [
     durationMin: 15,
     price: 'Free',
     artistIds: ['art_jun'],
+    // The studio decided healed-piercing checks need no booking (Brain, dec_healed_checks): the
+    // website and the booking page say so in place of BOOK, offer no times and send no request.
+    // tests/unit/booking.test.ts keeps this flag and that decision in step.
+    walkIn: { ruleId: 'dec_healed_checks' },
   },
 ];
 
@@ -250,7 +258,7 @@ export function createSampleBooking(options: SampleBookingOptions): BookingPort 
   /**
    * The request that already asked for a time overlapping this one with the same artist, if any.
    * A slot's ID includes its length, so the times themselves are compared, not the IDs: a
-   * 15-minute check at 12:00 clashes with a 30-minute piercing at 12:00.
+   * 30-minute consult at 1:00 clashes with a 3-hour session at 1:00.
    */
   function requestedBy(slot: Slot): string | null {
     const hit = requestedTimes.find((t) => t.slot.artistId === slot.artistId && overlaps(slot.startsAt, slot.durationMin, t.slot.startsAt, t.slot.durationMin));
@@ -259,7 +267,8 @@ export function createSampleBooking(options: SampleBookingOptions): BookingPort 
 
   async function openSlots(query: SlotQuery): Promise<Slot[]> {
     const service = SERVICES.find((s) => s.id === query.serviceId);
-    if (!service) return [];
+    // A walk-in service has no times to offer: customers come by during open hours.
+    if (!service || service.walkIn) return [];
     const free = await freeTimes(service, query.artistId ?? null);
     return free.filter((slot) => requestedBy(slot) === null).slice(0, SLOT_LIMIT);
   }
@@ -272,7 +281,7 @@ export function createSampleBooking(options: SampleBookingOptions): BookingPort 
     },
 
     async services() {
-      return SERVICES.map((s) => ({ ...s, artistIds: s.artistIds.slice() }));
+      return SERVICES.map((s) => ({ ...s, artistIds: s.artistIds.slice(), walkIn: s.walkIn ? { ...s.walkIn } : null }));
     },
 
     async artists() {
@@ -303,6 +312,8 @@ export function createSampleBooking(options: SampleBookingOptions): BookingPort 
     async requestBooking(input: BookingRequestInput): Promise<VisitRequestResult> {
       const service = SERVICES.find((s) => s.id === input.serviceId);
       if (!service) return { ok: false, reason: 'Choose a service.' };
+      // The studio takes this service without a booking, so there is nothing to request.
+      if (service.walkIn) return { ok: false, reason: `A ${service.name.toLowerCase()} needs no booking: come by during open hours. Nothing was sent.` };
       const name = clean(input.name);
       const contact = clean(input.contact);
       if (!name) return { ok: false, reason: 'Add your name so the studio knows who is asking.' };

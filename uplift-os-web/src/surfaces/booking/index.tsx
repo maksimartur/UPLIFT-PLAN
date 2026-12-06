@@ -8,6 +8,7 @@
  */
 import type { Stamp } from '../../core/time.ts';
 import type { AcceptedRequest, BookingPort, MessageResult, TakenMessage, VisitRequestResult } from '../../seams/booking.ts';
+import { WALK_IN_LINE } from '../../seams/booking.ts';
 import { focusIn, mountShadow } from '../host.ts';
 import { cardAnnouncement, formatLength, slotWhen } from './format.ts';
 import type { Actions, CardView, SentLine, SheetKind, State } from './state.ts';
@@ -21,6 +22,8 @@ export interface BookingPageDeps {
   onClose?: () => void;
   /** Open the visit request with this service already chosen (from the website's BOOK). */
   service?: string;
+  /** Open the message form as the page opens (from the website's MESSAGE THE STUDIO). */
+  message?: boolean;
   /**
    * True (the default) when the desk is on the same demo studio, as on the handoff page. False
    * when this window has a studio of its own, so what is sent here reaches no desk.
@@ -32,6 +35,8 @@ export interface BookingPageController {
   readonly root: ShadowRoot;
   /** Open the visit request, with a service already chosen when one is given. */
   openRequest(serviceId?: string): void;
+  /** Open the message form (the website's MESSAGE THE STUDIO beside a walk-in service). */
+  openMessage(): void;
   /**
    * Show the cards (the website's "See your cards"): close any open sheet, as its close button
    * would, and drop a request still waiting to open. Focus stays with the control that asked.
@@ -426,6 +431,14 @@ export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): Book
       r.slots = null;
       r.slotHint = null;
       r.error = null;
+      if (service?.walkIn) {
+        // No booking, so no times to read: the sheet says so in place of WHO, WHEN and REQUEST VISIT.
+        slotsToken++;
+        r.slotsLoading = false;
+        state.announce = `${service.name}. ${WALK_IN_LINE}`;
+        handle.invalidate();
+        return;
+      }
       void loadSlots();
     },
     chooseArtist(id) {
@@ -608,16 +621,22 @@ export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): Book
       const service = pendingRequest;
       pendingRequest = null;
       openRequest(service || undefined);
+    } else if (pendingMessage) {
+      pendingMessage = false;
+      openMessage();
     }
   }
 
   /** '' = open the request with no service chosen; null = nothing waiting. */
   let pendingRequest: string | null = deps.service !== undefined ? deps.service : null;
+  /** True when the message form waits to open (and no request does). */
+  let pendingMessage = deps.message === true && pendingRequest === null;
 
   function openRequest(serviceId?: string): void {
     if (destroyed) return;
     if (!state.ready) {
       pendingRequest = serviceId ?? '';
+      pendingMessage = false;
       return;
     }
     // A confirmation still on screen is finished: BOOK starts a new request, as closing would.
@@ -632,9 +651,28 @@ export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): Book
     if (serviceId && state.services.some((s) => s.id === serviceId)) actions.chooseService(serviceId);
   }
 
+  /** The message form, as the chat button would open it; a finished request or message starts fresh, as closing would. */
+  function openMessage(): void {
+    if (destroyed) return;
+    if (!state.ready) {
+      pendingMessage = true;
+      pendingRequest = null;
+      return;
+    }
+    if (state.request.sent) resetRequest();
+    if (state.message.sent) {
+      state.message = { text: '', error: null, sending: false, sent: null };
+      focusLater('sheet-title');
+      handle.invalidate();
+    }
+    // Asked from outside with no sheet open, focus comes back to the chat button when it closes.
+    if (state.sheet !== 'message') openSheet('message', state.sheet === null ? 'opener-message' : null);
+  }
+
   function showCards(): void {
     if (destroyed) return;
     pendingRequest = null;
+    pendingMessage = false;
     closeSheet(false);
   }
 
@@ -646,6 +684,7 @@ export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): Book
   return {
     root: handle.root,
     openRequest,
+    openMessage,
     showCards,
     settled: handle.settled,
     destroy() {

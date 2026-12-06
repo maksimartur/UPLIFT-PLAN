@@ -30,12 +30,20 @@ export const ARTIST_ARRIVALS = 'The artist calendar reads arrivals from Motherbo
  */
 export const BOOKING_BUSY_TIMES = 'The booking page works out open times from the visits booked in Brain, read only. No names, contacts or notes reach the page.';
 
+/**
+ * The healed piercing check is walk-in: Brain's decision dec_healed_checks says it needs no booking,
+ * and the booking app's own service list marks it so (src/sample/sample-booking.ts). The website and
+ * the booking page read that mark, not Brain, so the booking page still reads only busy times there.
+ */
+export const WALK_IN_WEBSITE = 'The healed piercing check needs no booking: in place of BOOK its row says so and offers MESSAGE THE STUDIO.';
+export const WALK_IN_BOOKING = 'The healed piercing check needs no booking: the page says so and offers a message instead, with no times and no request.';
+
 export const STUDIO_SURFACES: readonly StudioSurface[] = [
   {
     key: 'surface-website',
     value: 'DEMO',
     name: 'Website',
-    words: 'Built in this file on demo content. BOOK A VISIT opens the booking page.',
+    words: `Built in this file on demo content. BOOK A VISIT opens the booking page. ${WALK_IN_WEBSITE}`,
   },
   {
     key: 'surface-booking',
@@ -43,7 +51,7 @@ export const STUDIO_SURFACES: readonly StudioSurface[] = [
     name: 'Booking page',
     words:
       'Built in this file on demo content. A visit request or message arrives at the desk as a booking event. The desk sees it and UPLIFT AI drafts a reply for Review. ' +
-      `A request is confirmed in the booking app. UPLIFT OS does not book. ${BOOKING_BUSY_TIMES}`,
+      `A request is confirmed in the booking app. UPLIFT OS does not book. ${WALK_IN_BOOKING} ${BOOKING_BUSY_TIMES}`,
   },
   {
     key: 'prepaid-cards',

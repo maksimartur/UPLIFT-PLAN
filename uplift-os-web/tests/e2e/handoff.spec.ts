@@ -540,6 +540,25 @@ test.describe('Handoff page', () => {
     await expect(row).not.toContainText('to answer');
   });
 
+  test('the Integrations table and SYSTEM say the healed piercing check needs no booking, and nothing on the page says it can be booked', async ({ page }) => {
+    await openHandoff(page);
+    const table = tid(page, 'integrations');
+    const website = 'The healed piercing check needs no booking: in place of BOOK its row says so and offers MESSAGE THE STUDIO.';
+    const booking = 'The healed piercing check needs no booking: the page says so and offers a message instead, with no times and no request.';
+    await expect(table.locator('tr[data-integration="surface-website"]')).toContainText(website);
+    await expect(table.locator('tr[data-integration="surface-booking"]')).toContainText(booking);
+    // The page's own words never invite booking one, outside the frames.
+    const words = await page.evaluate(() => document.getElementById('uplift-root')!.shadowRoot?.textContent ?? document.body.textContent ?? '');
+    expect(words).not.toMatch(/book (?:a )?healed|healed[^.]*(?:can be|is) booked/i);
+    await tid(page, 'control-role').getByRole('radio', { name: 'Owner' }).check();
+    const desk = page.locator('[data-testid="frame-host"][data-frame="desk-desktop"]');
+    await expect(tid(desk, 'shell')).toHaveAttribute('data-role', 'owner');
+    await tid(desk, 'system-entry').first().click();
+    await expect(tid(desk, 'shell')).toHaveAttribute('data-view', 'system');
+    await expect(desk.locator('li.sys-int__row[data-integration="surface-website"]')).toContainText(website);
+    await expect(desk.locator('li.sys-int__row[data-integration="surface-booking"]')).toContainText(booking);
+  });
+
   test('every integration is labeled CONNECTED, DEMO or BLOCKED, and nothing claims CONNECTED', async ({ page }) => {
     await openHandoff(page);
     const labels = (await tid(page, 'integration-label').allTextContents()).map((l) => l.trim());

@@ -3,12 +3,15 @@
  *
  * Order on the page: opening, services, artists, prepaid cards, visit, aftercare, footer.
  * Every "Book" control opens the visit request on the booking page through `book()`; the prepaid
- * cards link opens the booking page on the cards through `cards()`. Nothing here is sent anywhere.
+ * cards link opens the booking page on the cards through `cards()`. A walk-in service has no BOOK:
+ * it says no booking is needed, and MESSAGE THE STUDIO opens the booking page's message form through
+ * `message()`. Nothing here is sent anywhere.
  */
 import { h } from '../../core/vdom.ts';
 import type { Child } from '../../core/vdom.ts';
 import type { Stamp } from '../../core/time.ts';
 import type { Artist, Service, StudioInfo } from '../../seams/booking.ts';
+import { WALK_IN_LINE } from '../../seams/booking.ts';
 import { SURFACE_TID } from '../../ui/contract.ts';
 import { Wordmark } from '../parts/wordmark.tsx';
 import { KIND_ORDER, artistNames, joinWords, kindWord, lengthText, offerLine, todayLine } from './words.ts';
@@ -48,6 +51,8 @@ export interface SiteActions {
   book: (serviceId?: string) => void;
   /** See your cards: the booking page's cards, with no request open. */
   cards: () => void;
+  /** MESSAGE THE STUDIO beside a walk-in service: the booking page's message form. */
+  message: () => void;
   jump: (id: SectionId) => void;
   top: () => void;
   retry: () => void;
@@ -165,7 +170,7 @@ function Section({ id, testid, act, children }: { id: SectionId; testid?: string
 function ServiceRow({ service, artists, act }: { service: Service; artists: Artist[]; act: SiteActions }): Child {
   const names = artistNames(service, artists);
   return (
-    <li class="svc" data-testid={SURFACE_TID.siteService} data-service-id={service.id}>
+    <li class={service.walkIn ? 'svc svc--walkin' : 'svc'} data-testid={SURFACE_TID.siteService} data-service-id={service.id}>
       <h4 class="svc__name">{service.name}</h4>
       <div class="svc__facts">
         <p class="svc__len">
@@ -183,11 +188,23 @@ function ServiceRow({ service, artists, act }: { service: Service; artists: Arti
           With {joinWords(names)}
         </p>
       ) : null}
-      <div class="svc__go" key="go">
-        <button type="button" class="btn btn--line" data-testid={SURFACE_TID.bookVisit} onClick={() => act.book(service.id)}>
-          Book<Hidden> {service.name.toLowerCase()}</Hidden>
-        </button>
-      </div>
+      {service.walkIn ? (
+        // The studio takes it without a booking: no BOOK, and a quiet way to ask a question instead.
+        <div class="svc__go svc__go--walkin" key="walk-in">
+          <p class="svc__walkin" data-testid={SURFACE_TID.walkIn} data-service-id={service.id}>
+            {WALK_IN_LINE}
+          </p>
+          <button type="button" class="btn btn--quiet" data-testid={SURFACE_TID.walkInMessage} onClick={() => act.message()}>
+            Message the studio<Hidden> about a {service.name.toLowerCase()}</Hidden>
+          </button>
+        </div>
+      ) : (
+        <div class="svc__go" key="go">
+          <button type="button" class="btn btn--line" data-testid={SURFACE_TID.bookVisit} onClick={() => act.book(service.id)}>
+            Book<Hidden> {service.name.toLowerCase()}</Hidden>
+          </button>
+        </div>
+      )}
     </li>
   );
 }

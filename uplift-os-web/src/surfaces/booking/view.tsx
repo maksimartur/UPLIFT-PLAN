@@ -9,7 +9,7 @@ import { cx, h } from '../../core/vdom.ts';
 import type { Child } from '../../core/vdom.ts';
 import { formatClock } from '../../core/time.ts';
 import type { CustomerCard, Service } from '../../seams/booking.ts';
-import { formatCents } from '../../seams/booking.ts';
+import { WALK_IN_LINE, formatCents } from '../../seams/booking.ts';
 import { SURFACE_TID } from '../../ui/contract.ts';
 import { keptOnThisPage } from '../../ui/words.ts';
 import { Wordmark } from '../parts/wordmark.tsx';
@@ -471,16 +471,50 @@ function DetailsFields(s: State, a: Actions, prefix: string): Child {
 }
 
 function serviceMeta(service: Service): string {
-  return `${formatLength(service.durationMin)} · ${service.price}`;
+  const base = `${formatLength(service.durationMin)} · ${service.price}`;
+  return service.walkIn ? `${base} · No booking needed` : base;
+}
+
+/**
+ * In place of WHO, WHEN, your details and REQUEST VISIT when the service chosen is walk-in: the
+ * studio takes it without a booking, so there is no time to pick and nothing to request. The
+ * open hours, when the page has them, and a way to ask the studio a question instead.
+ */
+function WalkInPanel(service: Service, s: State, a: Actions): Child {
+  const studio = s.studio;
+  return (
+    <section key="walk-in" class="bk-walkin" aria-labelledby="bk-walkin-line" data-testid={T.walkIn} data-service-id={service.id}>
+      <h3 id="bk-walkin-line" class="bk-walkin__line">
+        {WALK_IN_LINE}
+      </h3>
+      {studio && studio.hours.length > 0 ? (
+        <ul key="hours" class="bk-hours bk-walkin__hours" aria-label="Open hours">
+          {studio.hours.map((row) => (
+            <li key={row.days}>
+              <span>{row.days}</span>
+              <span>{row.time}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p class="bk-fine">A question before you come? Send the studio a message.</p>
+      <button
+        type="button"
+        class="btn btn--block btn--tall"
+        aria-haspopup="dialog"
+        data-testid={T.walkInMessage}
+        onClick={() => a.openSheet('message', null)}
+      >
+        Message the studio
+      </button>
+    </section>
+  );
 }
 
 function RequestSheet(s: State, a: Actions): Child {
   const r = s.request;
   if (r.sent) return SentBlock(r.sent, 'request', s, a);
   const service = s.services.find((x) => x.id === r.serviceId) ?? null;
-  const artists = service ? s.artists.filter((x) => service.artistIds.includes(x.id)) : [];
-  const groups = r.slots ? groupSlots(r.slots, a.now()) : [];
-  const nameOf = (id: string) => s.artists.find((x) => x.id === id)?.name ?? '';
   return (
     <div key="form" class="bk-form" data-testid={T.bookingForm}>
       <p class="bk-lede">Pick what it is for and, if you like, a time. The studio confirms every request.</p>
@@ -506,136 +540,148 @@ function RequestSheet(s: State, a: Actions): Child {
           ))}
         </ul>
       </Step>
-      <Step n={2} id="bk-step-who" title="Who">
-        {service ? (
-          <ul key="artists" class="bk-options bk-options--compact">
-            <li key="any">
+      {service?.walkIn ? WalkInPanel(service, s, a) : BookedSteps(s, a)}
+    </div>
+  );
+}
+
+/** WHO, WHEN, your details and REQUEST VISIT, for a service that is booked. */
+function BookedSteps(s: State, a: Actions): Child {
+  const r = s.request;
+  const service = s.services.find((x) => x.id === r.serviceId) ?? null;
+  const artists = service ? s.artists.filter((x) => service.artistIds.includes(x.id)) : [];
+  const groups = r.slots ? groupSlots(r.slots, a.now()) : [];
+  const nameOf = (id: string) => s.artists.find((x) => x.id === id)?.name ?? '';
+  return [
+    <Step n={2} id="bk-step-who" title="Who">
+      {service ? (
+        <ul key="artists" class="bk-options bk-options--compact">
+          <li key="any">
+            <button
+              type="button"
+              class="bk-option"
+              aria-pressed={r.artistId === '' ? 'true' : 'false'}
+              data-testid={T.artistOption}
+              data-artist-id=""
+              onClick={() => a.chooseArtist('')}
+            >
+              <span class="bk-option__text">
+                <span class="bk-option__name">Any artist</span>
+                <span class="bk-option__meta">Whoever has the time</span>
+              </span>
+              <Tick on={r.artistId === ''} />
+            </button>
+          </li>
+          {artists.map((artist) => (
+            <li key={artist.id}>
               <button
                 type="button"
                 class="bk-option"
-                aria-pressed={r.artistId === '' ? 'true' : 'false'}
+                aria-pressed={r.artistId === artist.id ? 'true' : 'false'}
                 data-testid={T.artistOption}
-                data-artist-id=""
-                onClick={() => a.chooseArtist('')}
+                data-artist-id={artist.id}
+                onClick={() => a.chooseArtist(artist.id)}
               >
                 <span class="bk-option__text">
-                  <span class="bk-option__name">Any artist</span>
-                  <span class="bk-option__meta">Whoever has the time</span>
+                  <span class="bk-option__name">{artist.name}</span>
+                  <span class="bk-option__meta">{artist.does}</span>
                 </span>
-                <Tick on={r.artistId === ''} />
+                <Tick on={r.artistId === artist.id} />
               </button>
             </li>
-            {artists.map((artist) => (
-              <li key={artist.id}>
-                <button
-                  type="button"
-                  class="bk-option"
-                  aria-pressed={r.artistId === artist.id ? 'true' : 'false'}
-                  data-testid={T.artistOption}
-                  data-artist-id={artist.id}
-                  onClick={() => a.chooseArtist(artist.id)}
-                >
-                  <span class="bk-option__text">
-                    <span class="bk-option__name">{artist.name}</span>
-                    <span class="bk-option__meta">{artist.does}</span>
-                  </span>
-                  <Tick on={r.artistId === artist.id} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p key="wait" class="bk-wait">
-            Choose what the visit is for first.
+          ))}
+        </ul>
+      ) : (
+        <p key="wait" class="bk-wait">
+          Choose what the visit is for first.
+        </p>
+      )}
+    </Step>,
+    <Step n={3} id="bk-step-when" title="When">
+      {!service ? (
+        <p key="wait" class="bk-wait">
+          Open times show once you choose what it is for.
+        </p>
+      ) : r.slotsLoading && !r.slots ? (
+        <p key="loading" class="bk-wait">
+          Finding open times
+        </p>
+      ) : groups.length === 0 ? (
+        <p key="none" class="bk-wait">
+          No open times in the next week. Send the request anyway and the studio suggests one.
+        </p>
+      ) : (
+        <div key="days" class="bk-days" aria-busy={r.slotsLoading ? 'true' : 'false'}>
+          <p key="hint" class="bk-hint" aria-live="polite">
+            {r.slotHint ?? 'Optional. Leave it open and the studio suggests a time.'}
           </p>
-        )}
-      </Step>
-      <Step n={3} id="bk-step-when" title="When">
-        {!service ? (
-          <p key="wait" class="bk-wait">
-            Open times show once you choose what it is for.
-          </p>
-        ) : r.slotsLoading && !r.slots ? (
-          <p key="loading" class="bk-wait">
-            Finding open times
-          </p>
-        ) : groups.length === 0 ? (
-          <p key="none" class="bk-wait">
-            No open times in the next week. Send the request anyway and the studio suggests one.
-          </p>
-        ) : (
-          <div key="days" class="bk-days" aria-busy={r.slotsLoading ? 'true' : 'false'}>
-            <p key="hint" class="bk-hint" aria-live="polite">
-              {r.slotHint ?? 'Optional. Leave it open and the studio suggests a time.'}
-            </p>
-            {groups.map((group) => (
-              <div key={group.day} class="bk-day">
-                <h4 class="bk-day__title">{group.heading}</h4>
-                <ul class="bk-slots">
-                  {group.slots.map((slot) => {
-                    const on = slot.id === r.slotId;
-                    return (
-                      <li key={slot.id}>
-                        <button
-                          type="button"
-                          class="bk-slot"
-                          aria-pressed={on ? 'true' : 'false'}
-                          data-testid={T.slotOption}
-                          data-slot-id={slot.id}
-                          onClick={() => a.chooseSlot(slot.id)}
-                        >
-                          <span class="bk-slot__time">
-                            {on ? <Icon name="check" size={15} stroke={2.75} /> : null}
-                            {formatClock(slot.startsAt)}
-                          </span>
-                          {r.artistId === '' ? <span class="bk-slot__who">with {nameOf(slot.artistId)}</span> : null}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
-        )}
-      </Step>
-      <Step n={4} id="bk-step-you" title="Your details">
-        {DetailsFields(s, a, 'bk-req')}
-        <div class="bk-field">
-          <label class="bk-label" for="bk-req-note">
-            Note <span class="bk-optional">(optional)</span>
-          </label>
-          <textarea
-            id="bk-req-note"
-            class="bk-input bk-input--area"
-            rows="3"
-            autocomplete="off"
-            data-testid={T.bookingNote}
-            value={r.note}
-            onInput={(e: Event) => a.setNote(inputValue(e))}
-          />
+          {groups.map((group) => (
+            <div key={group.day} class="bk-day">
+              <h4 class="bk-day__title">{group.heading}</h4>
+              <ul class="bk-slots">
+                {group.slots.map((slot) => {
+                  const on = slot.id === r.slotId;
+                  return (
+                    <li key={slot.id}>
+                      <button
+                        type="button"
+                        class="bk-slot"
+                        aria-pressed={on ? 'true' : 'false'}
+                        data-testid={T.slotOption}
+                        data-slot-id={slot.id}
+                        onClick={() => a.chooseSlot(slot.id)}
+                      >
+                        <span class="bk-slot__time">
+                          {on ? <Icon name="check" size={15} stroke={2.75} /> : null}
+                          {formatClock(slot.startsAt)}
+                        </span>
+                        {r.artistId === '' ? <span class="bk-slot__who">with {nameOf(slot.artistId)}</span> : null}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </div>
-      </Step>
-      <div class="bk-send">
-        <p class="bk-fine">This sends a request. The studio confirms it before anything is booked. Nothing is charged.</p>
-        {r.error ? (
-          <p key="error" class="bk-error" data-testid={T.bookingError} role="alert" tabindex="-1" data-focus="form-error">
-            <span class="bk-error__mark" aria-hidden="true">!</span>
-            <span>{r.error}</span>
-          </p>
-        ) : null}
-        <button
-          type="button"
-          class="btn btn--primary btn--block btn--tall"
-          data-testid={T.requestBooking}
-          disabled={r.sending}
-          onClick={() => a.sendRequest()}
-        >
-          {r.sending ? 'Sending' : 'Request visit'}
-        </button>
+      )}
+    </Step>,
+    <Step n={4} id="bk-step-you" title="Your details">
+      {DetailsFields(s, a, 'bk-req')}
+      <div class="bk-field">
+        <label class="bk-label" for="bk-req-note">
+          Note <span class="bk-optional">(optional)</span>
+        </label>
+        <textarea
+          id="bk-req-note"
+          class="bk-input bk-input--area"
+          rows="3"
+          autocomplete="off"
+          data-testid={T.bookingNote}
+          value={r.note}
+          onInput={(e: Event) => a.setNote(inputValue(e))}
+        />
       </div>
-    </div>
-  );
+    </Step>,
+    <div key="send" class="bk-send">
+      <p class="bk-fine">This sends a request. The studio confirms it before anything is booked. Nothing is charged.</p>
+      {r.error ? (
+        <p key="error" class="bk-error" data-testid={T.bookingError} role="alert" tabindex="-1" data-focus="form-error">
+          <span class="bk-error__mark" aria-hidden="true">!</span>
+          <span>{r.error}</span>
+        </p>
+      ) : null}
+      <button
+        type="button"
+        class="btn btn--primary btn--block btn--tall"
+        data-testid={T.requestBooking}
+        disabled={r.sending}
+        onClick={() => a.sendRequest()}
+      >
+        {r.sending ? 'Sending' : 'Request visit'}
+      </button>
+    </div>,
+  ];
 }
 
 function MessageSheet(s: State, a: Actions): Child {

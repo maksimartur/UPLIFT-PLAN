@@ -7,7 +7,7 @@
  *   - a note an artist saves appears on the visit at the desk
  *   - cards change on the page only; nothing is charged and nothing goes out
  */
-import { test, expect, tid, openSurface, openDesk, deliverPhoto, goTo, isPhone, outboundAttempts, ARTIFACT, PHOTO_EVENT_ID } from './fixtures.ts';
+import { test, expect, tid, openSurface, openDesk, deliverPhoto, goTo, isPhone, outboundAttempts, focusedHook, ARTIFACT, PHOTO_EVENT_ID } from './fixtures.ts';
 import type { Locator, Page } from 'playwright/test';
 
 /** Every visit request the standalone page's demo studio holds, in the order they were first sent. */
@@ -127,6 +127,139 @@ test.describe('Website', () => {
     const url = new URL(page.url());
     expect(url.searchParams.has('open')).toBe(false);
     expect(url.searchParams.has('service')).toBe(false);
+  });
+});
+
+test.describe('Website: a walk-in service', () => {
+  const WALK_IN = 'No booking needed: come by during open hours.';
+
+  test('the healed piercing check has no BOOK: its row says no booking is needed and offers MESSAGE THE STUDIO; every other service keeps its BOOK', async ({ page }) => {
+    await openSurface(page, 'website');
+    const healed = page.locator('[data-testid="site-service"][data-service-id="svc_healed_check"]');
+    await expect(healed).toContainText('Healed piercing check');
+    await expect(tid(healed, 'book-visit'), 'no BOOK for a service that needs no booking').toHaveCount(0);
+    await expect(healed.getByRole('button', { name: /book/i })).toHaveCount(0);
+    const line = tid(healed, 'walk-in');
+    await expect(line).toHaveText(WALK_IN);
+    await expect(line).toHaveAttribute('data-service-id', 'svc_healed_check');
+    await expect(line).toBeVisible();
+    const ask = tid(healed, 'walk-in-message');
+    await expect(ask).toBeVisible();
+    await expect(ask).toHaveAccessibleName('Message the studio about a healed piercing check');
+    expect(await ask.evaluate((el) => getComputedStyle(el).textTransform)).toBe('uppercase');
+    expect(await ask.evaluate((el) => (el as HTMLElement).getClientRects().length), 'MESSAGE THE STUDIO sits on one line').toBe(1);
+    // The line comes before the button, in reading and tab order.
+    expect(await line.evaluate((el, other) => !!(el.compareDocumentPosition(other!) & Node.DOCUMENT_POSITION_FOLLOWING), await ask.elementHandle())).toBe(true);
+    // Every other service still has its BOOK, and nothing else says no booking is needed.
+    for (const id of ['svc_tattoo_consult', 'svc_tattoo_session', 'svc_piercing']) {
+      const row = page.locator(`[data-testid="site-service"][data-service-id="${id}"]`);
+      await expect(tid(row, 'book-visit'), id).toHaveCount(1);
+      await expect(tid(row, 'walk-in'), id).toHaveCount(0);
+    }
+    await expect(tid(page, 'walk-in')).toHaveCount(1);
+    await expect(tid(page, 'book-visit').first()).toHaveText(/BOOK A VISIT/i);
+  });
+
+  test('alone in its own window, MESSAGE THE STUDIO beside the healed piercing check opens the booking page’s message form, with no request open', async ({ page }) => {
+    await openSurface(page, 'website');
+    await tid(page.locator('[data-testid="site-service"][data-service-id="svc_healed_check"]'), 'walk-in-message').click();
+    const root = tid(page, 'surface');
+    await expect(root).toHaveAttribute('data-surface', 'booking');
+    await expect(root).toHaveAttribute('data-ready', 'true');
+    await expect(root).toHaveAttribute('data-sheet', 'message');
+    await expect(tid(page, 'message-text')).toBeVisible();
+    await expect(tid(page, 'booking-form')).toHaveCount(0);
+    await expect(page.locator('.bk-sheet__title')).toHaveText('Message the studio');
+    const url = new URL(page.url());
+    expect(url.protocol).toBe('file:');
+    expect(url.searchParams.get('open')).toBe('message');
+    expect(url.searchParams.has('service')).toBe(false);
+    // Closing it goes back to the chat button that opens it.
+    await tid(page, 'close-sheet').click();
+    await expect(root).toHaveAttribute('data-sheet', '');
+    expect((await focusedHook(page)).testid).toBe('message-studio');
+  });
+});
+
+test.describe('Booking page: a walk-in service', () => {
+  const WALK_IN = 'No booking needed: come by during open hours.';
+
+  test('choosing the healed piercing check says no booking is needed, with the open hours, and offers no WHO, WHEN, times or REQUEST VISIT', async ({ page }) => {
+    await openSurface(page, 'booking');
+    await tid(page, 'new-booking').first().click();
+    const form = tid(page, 'booking-form');
+    const healed = form.locator('[data-testid="service-option"][data-service-id="svc_healed_check"]');
+    // It stays in What for, so customers learn about it, and says so before it is chosen.
+    await expect(healed).toContainText('Healed piercing check');
+    await expect(healed).toContainText('No booking needed');
+    await healed.click();
+    await expect(healed).toHaveAttribute('aria-pressed', 'true');
+    const panel = tid(form, 'walk-in');
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveAttribute('data-service-id', 'svc_healed_check');
+    await expect(panel.getByRole('heading', { name: WALK_IN })).toBeVisible();
+    const hours = panel.getByRole('list', { name: 'Open hours' });
+    await expect(hours).toContainText('Tuesday to Saturday');
+    await expect(hours).toContainText('11:00 AM to 7:00 PM');
+    await expect(hours).toContainText('Sunday and Monday');
+    for (const hidden of ['artist-option', 'slot-option', 'request-booking', 'booking-name', 'booking-contact', 'booking-note']) {
+      await expect(tid(form, hidden), `${hidden} is not offered for a walk-in service`).toHaveCount(0);
+    }
+    await expect(form.getByRole('heading', { name: /^(2\s*)?Who$/i })).toHaveCount(0);
+    await expect(form.getByRole('heading', { name: /^(3\s*)?When$/i })).toHaveCount(0);
+    await expect(form).not.toContainText(/open times|Request visit/i);
+    const ask = tid(form, 'walk-in-message');
+    await expect(ask).toHaveText(/Message the studio/i);
+    expect(await ask.evaluate((el) => getComputedStyle(el).textTransform)).toBe('uppercase');
+    // A screen reader hears it once it is chosen.
+    await expect(tid(page, 'surface').locator('p.sr[aria-live="polite"]')).toHaveText(`Healed piercing check. ${WALK_IN}`);
+    // Keyboard order: from the last service choice straight to MESSAGE THE STUDIO.
+    await healed.focus();
+    await page.keyboard.press('Tab');
+    expect((await focusedHook(page)).testid).toBe('walk-in-message');
+    // Another service brings WHO, WHEN and REQUEST VISIT back, with its times.
+    await form.locator('[data-testid="service-option"][data-service-id="svc_piercing"]').click();
+    await expect(tid(form, 'walk-in')).toHaveCount(0);
+    await expect(tid(form, 'slot-option').first()).toBeVisible();
+    await expect(tid(form, 'request-booking')).toBeVisible();
+    await healed.click();
+    await expect(tid(form, 'walk-in')).toBeVisible();
+    await expect(tid(form, 'slot-option')).toHaveCount(0);
+    // Nothing was sent, and the page has no time to offer for it.
+    expect(await bookingEvents(page)).toEqual([]);
+    expect(await page.evaluate(async () => (await window.__surface!.world.booking.openSlots({ serviceId: 'svc_healed_check' })).length)).toBe(0);
+  });
+
+  test('MESSAGE THE STUDIO beside it opens the message form; closing that goes back to the control that opened the request', async ({ page }) => {
+    await openSurface(page, 'booking');
+    await tid(page, 'new-booking').first().click();
+    await tid(page, 'booking-form').locator('[data-testid="service-option"][data-service-id="svc_healed_check"]').click();
+    await tid(page, 'walk-in-message').click();
+    const root = tid(page, 'surface');
+    await expect(root).toHaveAttribute('data-sheet', 'message');
+    await expect(page.locator('.bk-sheet__title')).toHaveText('Message the studio');
+    expect((await focusedHook(page)).focus).toBe('sheet-title');
+    await tid(page, 'message-text').fill('Is my helix ready for a new ring?');
+    await tid(page, 'booking-name').first().fill('Kim Ode');
+    await tid(page, 'booking-contact').first().fill('(555) 0123');
+    await tid(page, 'send-message').click();
+    await expect(tid(page, 'booking-sent')).toContainText('Message sent');
+    await page.waitForTimeout(600);
+    await tid(page, 'booking-sent').getByRole('button', { name: /done/i }).click();
+    await expect(root).toHaveAttribute('data-sheet', '');
+    expect((await focusedHook(page)).testid).toBe('new-booking');
+    // A message, not a request: the desk gets no visit request.
+    expect(await bookingEvents(page)).toEqual([]);
+    expect(await page.evaluate(async () => (await window.__surface!.world.ports.motherboard.listEvents({ role: 'staff' })).events.filter((e) => e.id.startsWith('evt_bkm_')).length)).toBe(1);
+  });
+
+  test('opened with the healed piercing check already chosen, as an old link would, it says no booking is needed and shows no times', async ({ page }) => {
+    await openSurface(page, 'booking', 'open=request&service=svc_healed_check');
+    const form = tid(page, 'booking-form');
+    await expect(form.locator('[data-testid="service-option"][data-service-id="svc_healed_check"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(tid(form, 'walk-in')).toContainText(WALK_IN);
+    await expect(tid(form, 'slot-option')).toHaveCount(0);
+    await expect(tid(form, 'request-booking')).toHaveCount(0);
   });
 });
 
@@ -597,10 +730,43 @@ test.describe('One studio, every surface', () => {
     await expect(tid(tid(turn, 'draft'), 'draft-text')).toHaveValue(/ with Mika\. We will confirm it shortly\.$/);
   });
 
-  test('a request for a healed piercing check is answered with the studio decision that it needs no booking, not with “we will confirm it”', async ({ page }, info) => {
+  test('the booking frame sends no request for a healed piercing check; one that reaches the desk some other way is answered with the studio decision, not with “we will confirm it”', async ({ page }, info) => {
     await openHandoff(page);
     const desk = frame(page, isPhone(info.project.name) ? 'desk-phone' : 'desk-desktop');
-    const { id, turn } = await requestAndBrief(page, desk, { service: 'Healed piercing check', name: 'Kim Ode', contact: '(555) 0123' });
+    await expect(tid(desk, 'newest-intake')).toHaveAttribute('data-event-id', PHOTO_EVENT_ID, { timeout: 10_000 });
+    // On the booking frame: no times and no REQUEST VISIT for it, so the page cannot make the request.
+    const booking = frame(page, 'booking');
+    await tid(booking, 'new-booking').first().click();
+    const form = tid(booking, 'booking-form');
+    await form.locator('[data-testid="service-option"][data-service-id="svc_healed_check"]').click();
+    await expect(tid(form, 'walk-in')).toContainText('No booking needed: come by during open hours.');
+    await expect(tid(form, 'slot-option')).toHaveCount(0);
+    await expect(tid(form, 'request-booking')).toHaveCount(0);
+    // One could still arrive from the real booking app: built directly, as the booking page used to send it.
+    const id = await page.evaluate(async () => {
+      const world = window.__preview!.world;
+      const service = (await world.booking.services()).find((s) => s.walkIn)!;
+      const now = world.now();
+      const label = 'Booking page (demo)';
+      return world.ports.motherboard.deliver({
+        id: 'evt_bkp_walkin',
+        channel: 'booking',
+        connectionId: 'booking_page',
+        from: { displayName: 'Kim Ode', handle: '(555) 0123', personId: null },
+        summary: `New request from the booking page: ${service.name.toLowerCase()}, Saturday, Dec 5 at 12:00 PM, any artist. That time is with Jun.`,
+        attachment: null,
+        linkedRecordIds: [],
+        provenance: { sourceId: 'bkp_req_walkin', sourceLabel: label, observedAt: now, checkedAt: now, recordedBy: label, mode: 'demo' },
+        request: { service: service.name, startsAt: `${now.slice(0, 10)}T12:00`, withStaff: null, timeWith: 'Jun', note: '' },
+      }).event.id;
+    });
+    await expect(tid(desk, 'newest-intake')).toHaveAttribute('data-event-id', id);
+    await tid(tid(desk, 'newest-intake'), 'intake-row').first().click();
+    const item = tid(desk, 'item');
+    await expect(item).toHaveAttribute('data-item-id', id);
+    await tid(item, 'ask-brief').click();
+    const turn = tid(item, 'ai-turn').last();
+    await expect(turn).toHaveAttribute('data-status', 'answered', { timeout: 10_000 });
     const decision = tid(turn, 'ai-fact').filter({ hasText: 'Studio decision: Healed-piercing checks do not need a booking. Clients can come by during open hours.' });
     await expect(decision).toHaveCount(1);
     await expect(tid(decision, 'ai-source'), 'the decision is sourced to Brain').toHaveAttribute('data-evidence-id', 'dec_healed_checks');
@@ -612,6 +778,8 @@ test.describe('One studio, every surface', () => {
     await expect(draft).toContainText('Answer with the studio decision on healed-piercing checks.');
     await expect(draft).not.toContainText('Confirm the request in the booking app');
     await expect(tid(draft, 'draft-text')).toHaveValue('Hi Kim, thanks for your request. No booking is needed for a healed piercing check: you can come by any time we are open.');
+    // The booking page itself sent nothing.
+    expect(await page.evaluate(async () => (await window.__preview!.world.ports.motherboard.listEvents({ role: 'staff' })).events.filter((e) => /^evt_bkp_\d/.test(e.id)).length)).toBe(0);
     expect(await outboundAttempts(page)).toBe(0);
   });
 
@@ -690,6 +858,90 @@ test.describe('One studio, every surface', () => {
     await expect(tid(booking, 'message-text')).toHaveCount(0);
     await expect(root).toHaveAttribute('data-sheet', '');
     await expect(tid(booking, 'card')).toHaveCount(5);
+  });
+
+  test('MESSAGE THE STUDIO beside the healed piercing check on the website frame opens the booking frame’s message form, from the cards, a request or a sent message', async ({ page }) => {
+    await openHandoff(page);
+    const website = frame(page, 'website');
+    const booking = frame(page, 'booking');
+    const root = tid(booking, 'surface');
+    const healed = website.locator('[data-testid="site-service"][data-service-id="svc_healed_check"]');
+    await expect(tid(healed, 'book-visit')).toHaveCount(0);
+    await expect(tid(healed, 'walk-in')).toHaveText('No booking needed: come by during open hours.');
+    const ask = tid(healed, 'walk-in-message');
+
+    // From the cards: the message form opens, and the booking frame comes into view.
+    await ask.click();
+    await expect(booking).toBeInViewport();
+    await expect(root).toHaveAttribute('data-sheet', 'message');
+    await expect(tid(booking, 'message-text')).toBeVisible();
+    await tid(booking, 'close-sheet').click();
+    await expect(root).toHaveAttribute('data-sheet', '');
+
+    // From an open request: the message form takes its place.
+    await tid(booking, 'new-booking').first().click();
+    await expect(tid(booking, 'booking-form')).toBeVisible();
+    await ask.click();
+    await expect(root).toHaveAttribute('data-sheet', 'message');
+    await expect(tid(booking, 'booking-form')).toHaveCount(0);
+
+    // After a message was sent: a new message form, not the old confirmation; name and contact are kept.
+    await tid(booking, 'message-text').fill('Can I come by Tuesday?');
+    await tid(booking, 'booking-name').first().fill('Kim Ode');
+    await tid(booking, 'booking-contact').first().fill('(555) 0123');
+    await tid(booking, 'send-message').click();
+    await expect(tid(booking, 'booking-sent')).toContainText('Message sent');
+    await ask.click();
+    await expect(tid(booking, 'booking-sent')).toHaveCount(0);
+    await expect(tid(booking, 'message-text')).toHaveValue('');
+    await expect(tid(booking, 'booking-name').first()).toHaveValue('Kim Ode');
+    expect(await outboundAttempts(page)).toBe(0);
+  });
+
+  test('BOOK and MESSAGE THE STUDIO on the website frame bring the booking frame into view with the sheet they open: all of it where it fits below the controls, else from its top', async ({ page }) => {
+    for (const [what, control] of [
+      ['BOOK', '[data-testid="site-service"][data-service-id="svc_piercing"] [data-testid="book-visit"]'],
+      ['MESSAGE THE STUDIO', '[data-testid="site-service"][data-service-id="svc_healed_check"] [data-testid="walk-in-message"]'],
+    ] as const) {
+      await openHandoff(page);
+      const booking = frame(page, 'booking');
+      await frame(page, 'website').locator(control).click();
+      const title = booking.locator('[role="dialog"] #bk-sheet-title');
+      await expect(title).toBeVisible();
+      // The page scrolls smoothly: wait until it has stopped.
+      const scroller = page.locator('[data-testid="handoff"]');
+      await page.waitForTimeout(150);
+      let last = -1;
+      await expect
+        .poll(
+          async () => {
+            const now = await scroller.evaluate((el) => el.scrollTop);
+            const still = now === last;
+            last = now;
+            return still;
+          },
+          { intervals: [200], timeout: 5000 },
+        )
+        .toBe(true);
+
+      const viewport = page.viewportSize()!;
+      const controls = page.locator('.ho-controls');
+      const sticky = (await controls.evaluate((el) => getComputedStyle(el).position)) === 'sticky';
+      const bar = (await controls.boundingBox())!;
+      // Below the controls where they stay at the top of a wide page; the whole window otherwise.
+      const top = sticky ? bar.y + bar.height : 0;
+      const room = viewport.height - top;
+      const figure = (await page.locator('[data-testid="frame"][data-frame="booking"]').boundingBox())!;
+      if (figure.height < room) {
+        expect(figure.y, `${what}: the booking frame is not under the controls`).toBeGreaterThanOrEqual(top - 1);
+        expect(figure.y + figure.height, `${what}: all of the booking frame is in the window`).toBeLessThanOrEqual(viewport.height + 1);
+      } else {
+        expect(Math.abs(figure.y - top), `${what}: the booking frame, taller than the window, shows from its top`).toBeLessThanOrEqual(1);
+      }
+      const heading = (await title.boundingBox())!;
+      expect(heading.y, `${what}: the sheet's heading is not under the controls`).toBeGreaterThanOrEqual(top - 1);
+      expect(heading.y + heading.height, `${what}: the sheet's heading is in the window`).toBeLessThanOrEqual(viewport.height + 1);
+    }
   });
 
   test('here every surface shares one studio, so the confirmation says the request reached the desk', async ({ page }) => {

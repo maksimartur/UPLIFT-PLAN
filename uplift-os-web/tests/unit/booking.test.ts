@@ -12,6 +12,9 @@
  *   B7  what the customer is told was sent is what the desk got: the same time and artist
  *   B8  the booking page reads Brain for busy times only (artist, start, length), read only,
  *       through the `booking-availability` purpose: no record, name, contact or note reaches it
+ *   B9  a walk-in service (the healed piercing check) has no open times and cannot be requested,
+ *       and its walk-in mark in the booking app's service list agrees with the studio decision
+ *       in Brain that says it needs no booking
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -121,41 +124,42 @@ describe('booking page: open times (B4)', () => {
 
   test('a requested time blocks every overlapping time with the same artist, for any service', async () => {
     const world = createDemoWorld({ scenario: 'default' });
-    // A piercing with Jun at the first open time (30 minutes).
-    const piercing = await firstSlot(world, 'svc_piercing');
-    assert.equal(piercing.artistId, 'art_jun');
-    const checkAtSameTime = async () => (await world.booking.openSlots({ serviceId: 'svc_healed_check' })).find((s) => s.artistId === 'art_jun' && s.startsAt === piercing.startsAt);
-    const check = await checkAtSameTime();
-    assert.ok(check, 'before the request, a healed piercing check with Jun is offered at the same time');
-    assert.notEqual(check.id, piercing.id, 'the two times have different IDs: the length is part of the ID');
+    // A 3-hour tattoo session with Mika at its first open time, and a 30-minute consult with her
+    // that starts at the same time. The two are different services of different lengths.
+    const session = await firstSlot(world, 'svc_tattoo_session');
+    assert.equal(session.artistId, 'art_mika');
+    const sessionAtSameTime = async () => (await world.booking.openSlots({ serviceId: 'svc_tattoo_session' })).find((s) => s.artistId === 'art_mika' && s.startsAt === session.startsAt);
+    const consult = (await world.booking.openSlots({ serviceId: 'svc_tattoo_consult', artistId: 'art_mika' })).find((s) => s.startsAt === session.startsAt);
+    assert.ok(consult, 'before the request, a consult with Mika is offered at the same time');
+    assert.notEqual(consult.id, session.id, 'the two times have different IDs: the length is part of the ID');
 
-    const first = await request(world, { slotId: piercing.id });
+    const first = await world.booking.requestBooking({ serviceId: 'svc_tattoo_consult', artistId: null, slotId: consult.id, name: 'Lee Demo', contact: '(555) 0100', note: '' });
     assert.ok(first.ok);
 
-    // The 15-minute check at the same time is no longer offered, and asking for it is refused.
-    assert.equal(await checkAtSameTime(), undefined, 'not offered once the piercing took that time');
-    const second = await world.booking.requestBooking({ serviceId: 'svc_healed_check', artistId: null, slotId: check.id, name: 'Rae Okafor', contact: '(555) 0142', note: '' });
+    // The 3-hour session at the same time is no longer offered, and asking for it is refused.
+    assert.equal(await sessionAtSameTime(), undefined, 'not offered once the consult took that time');
+    const second = await world.booking.requestBooking({ serviceId: 'svc_tattoo_session', artistId: null, slotId: session.id, name: 'Rae Okafor', contact: '(555) 0142', note: '' });
     assert.equal(second.ok, false);
     if (!second.ok) assert.equal(second.reason, 'That time was just requested. Choose another.');
     const { events } = await world.ports.motherboard.listEvents({ role: 'staff' });
     assert.equal(events.filter((e) => e.id.startsWith('evt_bkp_')).length, 1, 'the desk has only the first request');
 
-    // A time with Jun that does not overlap is still offered.
-    const later = await world.booking.openSlots({ serviceId: 'svc_healed_check', artistId: 'art_jun' });
+    // A session with Mika that does not overlap is still offered.
+    const later = await world.booking.openSlots({ serviceId: 'svc_tattoo_session', artistId: 'art_mika' });
     assert.ok(later.length > 0);
     for (const s of later) {
       const a = toMinutes(s.startsAt);
-      const b = toMinutes(piercing.startsAt);
-      const sameDay = s.startsAt.slice(0, 10) === piercing.startsAt.slice(0, 10);
-      assert.ok(!sameDay || a + s.durationMin <= b || b + piercing.durationMin <= a, `${s.startsAt} does not overlap the piercing at ${piercing.startsAt}`);
+      const b = toMinutes(consult.startsAt);
+      const sameDay = s.startsAt.slice(0, 10) === consult.startsAt.slice(0, 10);
+      assert.ok(!sameDay || a + s.durationMin <= b || b + consult.durationMin <= a, `${s.startsAt} does not overlap the consult at ${consult.startsAt}`);
     }
 
     // The same request again is still answered as already sent, with its time.
-    const again = await request(world, { slotId: piercing.id });
+    const again = await world.booking.requestBooking({ serviceId: 'svc_tattoo_consult', artistId: null, slotId: consult.id, name: 'Lee Demo', contact: '(555) 0100', note: '' });
     assert.ok(again.ok);
     if (again.ok) {
       assert.equal(again.duplicate, true);
-      assert.deepEqual(again.request.slot, piercing);
+      assert.deepEqual(again.request.slot, consult);
     }
   });
 
@@ -216,6 +220,78 @@ describe('booking page: open times come from busy times in Brain, read only (B8)
     const hold = busy.busy.find((b) => b.startsAt === '2026-12-05T16:15');
     assert.deepEqual(hold, { withStaff: 'Jun', startsAt: '2026-12-05T16:15', durationMin: hold?.durationMin });
     assert.ok(!/walk-in|okafor|0142/i.test(JSON.stringify(busy)));
+  });
+});
+
+describe('booking page: a walk-in service needs no booking (B9)', () => {
+  test('B9: every walk-in service names a studio decision in Brain that says no booking is needed, and dec_healed_checks is the rule of a walk-in service', async () => {
+    const world = createDemoWorld({ scenario: 'default' });
+    const services = await world.booking.services();
+    const walkIns = services.filter((s) => s.walkIn);
+    assert.ok(walkIns.length > 0, 'the demo studio has a walk-in service');
+    for (const scenario of SCENARIOS) {
+      const data = buildDataset(scenario);
+      for (const service of walkIns) {
+        const ruleId = service.walkIn!.ruleId;
+        const record = data.records.find((r) => r.id === ruleId);
+        assert.ok(record, `[${scenario}] ${service.name}: ${ruleId} is in Brain`);
+        assert.equal(record.kind, 'decision', `[${scenario}] ${service.name}: ${ruleId} is a studio decision`);
+        assert.equal(record.layer, 'general');
+        assert.match(record.body, /do not need a booking|no booking/i, `[${scenario}] ${ruleId} says no booking is needed: "${record.body}"`);
+        // A request for it that reaches the desk is answered with that decision, not "we will confirm it".
+        const script = data.serviceScripts[service.name];
+        assert.ok(script?.ruleIds.includes(ruleId), `[${scenario}] UPLIFT AI answers a request for ${service.name} with ${ruleId}`);
+        assert.ok(script?.noBooking, `[${scenario}] and says no booking is needed`);
+      }
+      // The other way round: every studio decision that says a service needs no booking is the mark of a walk-in service.
+      const noBooking = data.records.filter((r) => r.kind === 'decision' && /do not need a booking|no booking/i.test(r.body));
+      assert.ok(noBooking.some((r) => r.id === 'dec_healed_checks'), `[${scenario}] dec_healed_checks is in Brain and says no booking is needed`);
+      for (const decision of noBooking) {
+        assert.ok(walkIns.some((s) => s.walkIn!.ruleId === decision.id), `[${scenario}] ${decision.id} says a service needs no booking, so that service is walk-in on the booking page`);
+      }
+    }
+    assert.deepEqual(
+      walkIns.map((s) => [s.id, s.walkIn!.ruleId]),
+      [['svc_healed_check', 'dec_healed_checks']],
+      'the healed piercing check is walk-in, by the studio decision dec_healed_checks',
+    );
+    for (const service of services.filter((s) => !s.walkIn)) assert.equal(service.walkIn, null, `${service.name} is booked`);
+  });
+
+  test('B9: a walk-in service has no open times, and working that out reads nothing from Brain', async () => {
+    const data = buildDataset('default');
+    const now = () => data.now;
+    const brain = createSampleBrain({ records: data.records, now });
+    const motherboard = createSampleMotherboard({ deliveries: data.deliveries, devices: data.devices, connections: data.connections, relationships: data.relationships, now });
+    let reads = 0;
+    const counted = { busyTimes: (q: Parameters<BrainPort['busyTimes']>[0]) => (reads++, brain.busyTimes(q)) };
+    const booking = createSampleBooking({ brain: counted, motherboard, now });
+    assert.deepEqual(await booking.openSlots({ serviceId: 'svc_healed_check' }), []);
+    assert.deepEqual(await booking.openSlots({ serviceId: 'svc_healed_check', artistId: 'art_jun' }), []);
+    assert.equal(reads, 0, 'no busy times are read for a service that has no times');
+    assert.ok((await booking.openSlots({ serviceId: 'svc_piercing' })).length > 0, 'a booked service still has times');
+    assert.ok(reads > 0);
+  });
+
+  test('B9: a request for a walk-in service is refused, with or without a time, and nothing reaches the desk', async () => {
+    const world = createDemoWorld({ scenario: 'default' });
+    const piercing = await firstSlot(world, 'svc_piercing');
+    const before = (await world.ports.motherboard.listEvents({ role: 'staff' })).events.length;
+    for (const slotId of [null, piercing.id, 'slot_art_jun_202612051200_15']) {
+      for (const artistId of [null, 'art_jun']) {
+        const result = await world.booking.requestBooking({ serviceId: 'svc_healed_check', artistId, slotId, name: 'Kim Ode', contact: '(555) 0123', note: 'Left helix' });
+        assert.equal(result.ok, false, `slot ${slotId}, artist ${artistId}`);
+        if (!result.ok) assert.equal(result.reason, 'A healed piercing check needs no booking: come by during open hours. Nothing was sent.');
+      }
+    }
+    // Refused before anything else is checked: a blank name gets the same answer.
+    const blank = await world.booking.requestBooking({ serviceId: 'svc_healed_check', artistId: null, slotId: null, name: '', contact: '', note: '' });
+    assert.ok(!blank.ok && /needs no booking/.test(blank.reason));
+    const { events } = await world.ports.motherboard.listEvents({ role: 'staff' });
+    assert.equal(events.length, before, 'no booking event was made');
+    assert.equal(events.some((e) => e.id.startsWith('evt_bkp_')), false);
+    // The piercing time it named is still open to a piercing request.
+    assert.ok((await world.booking.openSlots({ serviceId: 'svc_piercing' })).some((s) => s.id === piercing.id));
   });
 });
 

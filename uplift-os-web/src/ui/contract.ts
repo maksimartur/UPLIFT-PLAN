@@ -194,6 +194,14 @@ export const SURFACE_TID = {
   siteArtist: 'site-artist',
   siteHours: 'site-hours',
   siteAftercare: 'site-aftercare',
+  /**
+   * A walk-in service, on the website's service row and on the booking page's visit request once
+   * it is chosen: "No booking needed: come by during open hours.", in place of BOOK, WHO, WHEN and
+   * REQUEST VISIT. data-service-id.
+   */
+  walkIn: 'walk-in',
+  /** Beside it, MESSAGE THE STUDIO: opens the booking page's message form. */
+  walkInMessage: 'walk-in-message',
 
   /* ---- booking page: cards ---- */
   /** "0 of 5 cards active, $0.00 to spend". data-active, data-total, data-spendable-cents. */

@@ -31,6 +31,7 @@ import { buildDataset, DEMO_NOW, DEMO_OWNER, DEMO_STAFF, PHOTO_EVENT_ID, SCENARI
 import type { Dataset, Scenario } from '../../src/sample/data.ts';
 import { createSampleAi, MESSAGE_NOT_ANSWERED, REQUEST_NOT_BOOKED, SERVICE_RULE_UNREAD } from '../../src/sample/sample-ai.ts';
 import { createSampleBooking } from '../../src/sample/sample-booking.ts';
+import { BOOKING_PAGE_ROUTE } from '../../src/seams/booking.ts';
 import { createSampleBrain } from '../../src/sample/sample-brain.ts';
 import { createSampleMotherboard } from '../../src/sample/sample-motherboard.ts';
 import { createDemoWorld } from '../../src/sample/world.ts';
@@ -347,6 +348,27 @@ function testDelivery(id: string, over: Partial<IntakeDelivery> = {}): IntakeDel
     linkedRecordIds: [],
     provenance: { sourceId: `src_${id}`, sourceLabel: 'Text message, studio line', observedAt: '2026-12-05T10:20', checkedAt: '2026-12-05T10:43', recordedBy: 'Studio line reader (demo)', mode: 'demo' },
     ...over,
+  };
+}
+
+/**
+ * A visit request for a walk-in service at 12:00 today with any artist (the time with Jun), as the
+ * booking page used to send it. The page no longer can: it offers no times for a walk-in service
+ * and refuses the request. One could still arrive from the real booking app, so the desk's answer
+ * to it is tested on the event built directly.
+ */
+function walkInRequest(service: string): IntakeDelivery {
+  const label = 'Booking page (demo)';
+  return {
+    id: 'evt_bkp_walkin',
+    channel: 'booking',
+    connectionId: BOOKING_PAGE_ROUTE,
+    from: { displayName: 'Kim Ode', handle: '(555) 0123', personId: null },
+    summary: `New request from the booking page: ${service.toLowerCase()}, Saturday, Dec 5 at 12:00 PM, any artist. That time is with Jun.`,
+    attachment: null,
+    linkedRecordIds: [],
+    provenance: { sourceId: 'bkp_req_walkin', sourceLabel: label, observedAt: DEMO_NOW, checkedAt: DEMO_NOW, recordedBy: label, mode: 'demo' },
+    request: { service, startsAt: '2026-12-05T12:00', withStaff: null, timeWith: 'Jun', note: '' },
   };
 }
 
@@ -1500,11 +1522,15 @@ describe('UPLIFT AI · R11 booking-page requests and messages get a next step an
     assert.equal(asked.suggestion?.text, 'Hi Bo, thanks for your request for a piercing with Jun. We will confirm a time shortly.');
   });
 
-  test('R11: a request for a healed piercing check is answered with the studio decision that it needs no booking — sourced, with no "we will confirm it" and no booking-app step', async () => {
+  test('R11: a request for a healed piercing check that reaches the desk is answered with the studio decision that it needs no booking — sourced, with no "we will confirm it" and no booking-app step', async () => {
     const world = demo('default');
-    const slot = (await world.booking.openSlots({ serviceId: 'svc_healed_check' }))[0]!;
-    const sent = await world.booking.requestBooking({ serviceId: 'svc_healed_check', artistId: null, slotId: slot.id, name: 'Kim Ode', contact: '(555) 0123', note: '' });
-    assert.ok(sent.ok);
+    // The booking page offers no times for the walk-in service and refuses a request for it, so the
+    // event is built directly, as one could still arrive from the real booking app.
+    const service = (await world.booking.services()).find((s) => s.walkIn)!;
+    assert.equal(service.name, 'Healed piercing check');
+    const refused = await world.booking.requestBooking({ serviceId: service.id, artistId: null, slotId: null, name: 'Kim Ode', contact: '(555) 0123', note: '' });
+    assert.equal(refused.ok, false, 'the booking page itself cannot make this request');
+    const sent = { event: world.ports.motherboard.deliver(walkInRequest(service.name)).event };
     for (const role of ROLES) {
       const request: AiRequest = { role, aboutItemId: sent.event.id, text: BRIEF };
       const answer = answered(await world.ports.ai.ask(request));
@@ -1533,9 +1559,8 @@ describe('UPLIFT AI · R11 booking-page requests and messages get a next step an
       data.records = data.records.filter((rec) => rec.id !== 'dec_healed_checks');
     });
     const booking = createSampleBooking({ brain: r.brain, motherboard: r.motherboard, now: () => r.data.now });
-    const slot = (await booking.openSlots({ serviceId: 'svc_healed_check' }))[0]!;
-    const sent = await booking.requestBooking({ serviceId: 'svc_healed_check', artistId: null, slotId: slot.id, name: 'Kim Ode', contact: '(555) 0123', note: '' });
-    assert.ok(sent.ok);
+    // Built directly: the booking page sends no request for a walk-in service.
+    const sent = { event: r.motherboard.deliver(walkInRequest('Healed piercing check')).event };
     const answer = await brief(r.ai, 'staff', sent.event.id);
     assert.equal(answer.suggestion, null, 'no draft rests on a decision that could not be read');
     assert.ok(answer.missing.includes(SERVICE_RULE_UNREAD), JSON.stringify(answer.missing));

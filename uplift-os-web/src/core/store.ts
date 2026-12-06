@@ -87,7 +87,12 @@ export const AIM_LAST_PX = 48;
  */
 export const AIM_DRIFT_PX = 64;
 
-/** A pointer press at least this far inside a control, in screen pixels, is squarely on it. */
+/**
+ * A pointer press at least this far inside a control, in screen pixels, is squarely on it. When the
+ * page around the workspace scrolled between the two presses (rootShift), a control drawn smaller
+ * than three times this is squarely pressed a third of its smaller side inside: the centre of a
+ * 12 px CHECK IN in the desk frame on the handoff page is on it, its edge is not.
+ */
 export const AIM_SURE_PX = 8;
 
 /** Where on the screen a pointer press landed (the click's clientX and clientY). */
@@ -725,7 +730,10 @@ export function createStore(config: StoreConfig): Store {
    *                                                            beside it that Chrome moved onto it): held
    *   (a), (c) on another visit's control, within AIM_DRIFT_PX  held, unless the finger is squarely on
    *       of the last press, on the workspace or on the screen it (AIM_SURE_PX inside): the second tap
-   *                                                            of a double tap slides onto an edge
+   *                                                            of a double tap slides onto an edge.
+   *                                                            When the page scrolled between the
+   *                                                            presses, a small control's centre is
+   *                                                            squarely on it (AIM_SURE_PX)
    *   (d) another control, and this press is on something else held
    *   (e) the view or the open item changed, or a scrolling    new
    *       box moved since, not by the workspace or the browser
@@ -768,7 +776,15 @@ export function createStore(config: StoreConfig): Store {
       const onWorkspace = Math.hypot(point.x - from.x, point.y - from.y);
       const onScreen = Math.hypot(origin.point.x - from.x, origin.point.y - from.y);
       if (Math.min(onWorkspace, onScreen) > AIM_DRIFT_PX) return false;
-      return !now || insideBy(backRect(now.rect, shift), point) < AIM_SURE_PX;
+      if (!now) return true;
+      const rect = backRect(now.rect, shift);
+      // The page around the workspace scrolled between the presses: the finger did not slide onto this
+      // control, the person moved it under the finger. A control drawn smaller than three times
+      // AIM_SURE_PX (the desk frame on the handoff page) has no AIM_SURE_PX inside it to be squarely on:
+      // a third of its smaller side in is squarely on it. Its edge, or beside it, is not.
+      const pageMoved = Math.hypot(shift.x, shift.y) > MOVED_PX;
+      const sure = pageMoved ? Math.min(AIM_SURE_PX, Math.min(rect.right - rect.left, rect.bottom - rect.top) / 3) : AIM_SURE_PX;
+      return insideBy(rect, point) < sure;
     };
     if (aimed === null) {
       // (a) Nothing was drawn there. A correction on the same visit goes through: its NOT HERE YET

@@ -16,6 +16,7 @@ import { SCENARIOS, createDemoWorld } from '../sample/world.ts';
 import type { MountedSurface, SurfaceKind } from '../surfaces.ts';
 import { mountSurface } from '../surfaces.ts';
 import { mountShadow } from '../surfaces/host.ts';
+import type { BookingPageController } from '../surfaces/booking/index.tsx';
 import { Mark } from '../ui/parts/icons.tsx';
 import type { Integration } from '../core/types.ts';
 import { STUDIO_SURFACES } from '../core/studio-surfaces.ts';
@@ -152,9 +153,38 @@ export function mountHandoff(rootEl: HTMLElement): void {
     return list;
   }
 
+  /**
+   * Bring a frame into view in the page: centred in the room below the controls (which stay at the
+   * top on a wide page), or from its top when it is taller than that room. On an iPhone held on its
+   * side (844 × 390) the booking page's upright frame is taller than the window: centred, the heading
+   * of the sheet it opens would sit above the window.
+   */
   function scrollToFrame(id: FrameId): void {
     const el = hosts[id]?.closest('figure');
-    el?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const page = el?.closest<HTMLElement>('.ho');
+    if (!el || !page) return;
+    const controls = page.querySelector<HTMLElement>('.ho-controls');
+    const covered = controls && getComputedStyle(controls).position === 'sticky' ? controls.getBoundingClientRect().height : 0;
+    const room = page.clientHeight - covered;
+    const box = el.getBoundingClientRect();
+    const into = box.top - page.getBoundingClientRect().top - covered;
+    const offset = box.height < room ? (room - box.height) / 2 : 0;
+    page.scrollTo({ top: page.scrollTop + into - offset, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
+  /**
+   * The website frame's BOOK, See your cards and MESSAGE THE STUDIO: the booking frame does what
+   * was asked first, then the page brings it into view. In that order, because the booking page
+   * moves focus to the sheet it opens, and a focus move stops a smooth scroll that is under way:
+   * on a phone that left the sheet below the bottom of the window.
+   */
+  function onBookingFrame(act: (booking: BookingPageController) => void): void {
+    const booking = mounted.booking;
+    if (!booking || booking.kind !== 'booking') return;
+    act(booking.controller);
+    void booking.settled().then(() => {
+      if (mounted.booking === booking) scrollToFrame('booking');
+    });
   }
 
   function mountAll(): void {
@@ -170,16 +200,9 @@ export function mountHandoff(rootEl: HTMLElement): void {
         role: state.role,
         aiStatus: state.ai,
         artist: 'Mika',
-        onBook: (serviceId) => {
-          scrollToFrame('booking');
-          const booking = mounted.booking;
-          if (booking && booking.kind === 'booking') booking.controller.openRequest(serviceId);
-        },
-        onCards: () => {
-          scrollToFrame('booking');
-          const booking = mounted.booking;
-          if (booking && booking.kind === 'booking') booking.controller.showCards();
-        },
+        onBook: (serviceId) => onBookingFrame((booking) => booking.openRequest(serviceId)),
+        onCards: () => onBookingFrame((booking) => booking.showCards()),
+        onMessage: () => onBookingFrame((booking) => booking.openMessage()),
       });
     }
     // Beside the desk, the artist calendar follows it: a check-in or NOT HERE YET in either desk
