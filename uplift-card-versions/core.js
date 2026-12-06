@@ -122,18 +122,86 @@ const dim = {};
 const poly = (cx, cy, r, n, rot = 0) => Array.from({ length: n }, (_, i) => { const a = (rot + i * 360 / n - 90) * Math.PI / 180; return (cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1); }).join(' ');
 const WM = (size, extra = '') => `<text x="130" y="${105 + size * .08}" text-anchor="middle" font-family="'Playfair Display',Georgia,serif" font-weight="900" font-size="${size}" ${extra}>UPLIFT</text>`;
 const rnd = (k, j) => { const x = Math.sin((k + 1) * 91.7 + j * 17.3) * 10000; return x - Math.floor(x); };
-const ART = {
-  geometry: (k) => `<g fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width=".8"><circle cx="130" cy="95" r="86"/><circle class="rev" cx="130" cy="95" r="${48 + k * 4}"/><g class="rot"><polygon points="${poly(130, 95, 86, k + 3, 0)}"/><rect x="70" y="35" width="120" height="120" transform="rotate(45 130 95)"/></g><path d="M0 70H260M0 120H260" /><path d="M20 178L186 4"/></g><path d="M165 38L148 72M104 130L88 158" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>${WM(56, 'fill="currentColor"')}`,
-  baubles: (k) => `<path d="M0 36Q65 70 130 40T260 36" fill="none" stroke="currentColor" stroke-width="1.6"/>${[0, 1, 2].map(j => { const x = 55 + j * 75, L = 40 + ((j + k) % 3) * 22 + 10, c = ['#E9C6C6', '#F2E2A3', '#C7D8EE'][(j + k) % 3]; return `<g class="drift" style="animation-delay:${j * .5}s"><path d="M${x} ${34 + j * 2}V${L}" stroke="currentColor"/><circle cx="${x}" cy="${L + 24}" r="24" fill="${c}" stroke="currentColor" stroke-width="1.4"/><rect x="${x - 7}" y="${L - 6}" width="14" height="9" fill="currentColor" opacity=".8"/><path d="M${x - 17} ${L + 24}q8 -8 17 0t17 0" fill="none" stroke="currentColor"/></g>`; }).join('')}${[30, 205, 235].map((x, j) => `<path class="tw" style="animation-delay:${j * .4}s" d="M${x} 70v14M${x - 7} 77h14" stroke="currentColor"/>`).join('')}${WM(40, 'fill="none" stroke="currentColor" stroke-width="1.2" transform="translate(0 74)"')}`,
-  racing: (k) => `<g stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".7">${[28, 46, 64, 126, 144, 162].map((y, j) => `<path class="dash" style="animation-duration:${3 + j}s" d="M${10 + j * 6} ${y}H${90 + (j % 3) * 30}"/>`).join('')}</g><g transform="skewX(-12) translate(18 0)">${WM(58, 'fill="currentColor"')}</g><path d="M30 120H230" stroke="currentColor" stroke-width="5"/><g fill="currentColor">${Array.from({ length: 12 }, (_, j) => `<rect x="${166 + (j % 6) * 12}" y="${14 + Math.floor(j / 6) * 12}" width="12" height="12" opacity="${(j + Math.floor(j / 6) + k) % 2 ? 1 : .1}"/>`).join('')}</g><circle class="rot" cx="48" cy="156" r="20" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="8 6"/>`,
-  fineline: (k) => `<path d="M20 170C60 160 70 110 110 100S190 120 240 40" fill="none" stroke="currentColor" stroke-width="1.4"/>${Array.from({ length: k + 5 }, (_, j) => { const t = (j + 1) / (k + 6), x = 20 + t * 220, y = 170 - t * 130 + Math.sin(t * 9) * 16; return `<ellipse class="drift" style="animation-delay:${j * .3}s" cx="${x}" cy="${y - 10}" rx="5" ry="12" transform="rotate(${j % 2 ? 40 : -40} ${x} ${y})" fill="none" stroke="currentColor" stroke-width="1.1"/>`; }).join('')}<circle cx="240" cy="40" r="6" fill="currentColor"/>${WM(34, 'fill="currentColor" opacity=".9" transform="translate(0 40)"')}`,
-  care: (k) => `<g fill="none" stroke="currentColor" stroke-opacity=".35">${[20, 40, 62, 86].map((r, j) => `<circle class="${j % 2 ? 'rev' : 'rot'}" cx="130" cy="95" r="${r}" stroke-dasharray="${j ? '3 5' : '0'}"/>`).join('')}</g><path d="M130 48C110 80 104 96 130 122C156 96 150 80 130 48Z" fill="currentColor" opacity=".9" class="drift"/><path d="M130 160C150 150 175 150 190 130C170 130 145 135 130 160Z" fill="none" stroke="currentColor" stroke-width="1.4"/>${WM(30, `fill="currentColor" transform="translate(0 ${k % 2 ? 62 : -66})"`)}`,
-  flash: (k) => `<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${Array.from({ length: 6 }, (_, j) => { const x = 50 + (j % 3) * 80, y = 50 + Math.floor(j / 3) * 90, hi = j === k % 6; return `<g transform="translate(${x} ${y})" opacity="${hi ? 1 : .55}" ${hi ? 'class="drift"' : ''}>${[`<polygon points="${poly(0, 0, 26, 5, 0).split(' ').map((p, n) => n % 2 ? p : p).join(' ')}"/><circle r="8"/>`, '<path d="M0 22C-34 -2 -18 -26 0 -8C18 -26 34 -2 0 22Z"/>', '<path d="M0 -30V26M-12 -14H12M-5 26H5"/>', '<path d="M-26 -10L0 0L26 -10L0 26Z"/>', '<path d="M-28 0Q0 -26 28 0Q0 26 -28 0Z"/><circle r="8"/>', '<path d="M0 -30L8 -8L30 0L8 8L0 30L-8 8L-30 0L-8 -8Z"/>'][j]}</g>`; }).join('')}</g>${WM(22, 'fill="currentColor" opacity=".8" transform="translate(0 84)"')}`,
-  artist: (k) => `<g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">${Array.from({ length: 12 + k * 2 }, (_, j) => { const a = j / (12 + k * 2) * Math.PI * 2; return `<path d="M${130 + Math.cos(a) * 52} ${95 + Math.sin(a) * 52}L${130 + Math.cos(a) * 78} ${95 + Math.sin(a) * 78}" opacity=".5"/>`; }).join('')}<path class="rot" d="M60 95Q130 20 200 95Q130 170 60 95Z" style="transform-origin:130px 95px;animation:none"/><circle cx="130" cy="95" r="26"/><circle cx="130" cy="95" r="10" fill="currentColor"/><path d="M80 70L70 55M105 58L100 40M155 58L160 40M180 70L190 55"/></g>${WM(24, 'fill="currentColor" transform="translate(0 92)"')}`,
-  studio: (k) => `<g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M60 180V80A70 70 0 0 1 200 80V180Z"/><path d="M80 180V86A50 50 0 0 1 180 86V180"/>${Array.from({ length: 4 + k }, (_, j) => `<path d="M${80 + j * (100 / (3 + k))} 36V180" opacity=".35"/>`).join('')}<path d="M30 180H230"/></g><circle class="tw" cx="130" cy="108" r="6" fill="currentColor"/>${WM(26, 'fill="currentColor" transform="translate(0 -58)"')}`,
-  moon: (k) => `${[0, 1, 2, 3, 4].map(j => { const x = 30 + j * 50, on = j === k % 5; return `<g class="${on ? 'drift' : ''}" opacity="${on ? 1 : .5}"><circle cx="${x}" cy="${on ? 70 : 82}" r="${on ? 24 : 19}" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M${x} ${(on ? 70 : 82) - (on ? 24 : 19)}A${on ? 24 : 19} ${on ? 24 : 19} 0 0 ${j % 2} ${x} ${(on ? 70 : 82) + (on ? 24 : 19)}A${(j + 1) * 5} ${on ? 24 : 19} 0 0 ${j % 2 ? 0 : 1} ${x} ${(on ? 70 : 82) - (on ? 24 : 19)}Z" fill="currentColor"/></g>`; }).join('')}<path d="M20 130Q130 110 240 130" fill="none" stroke="currentColor" stroke-opacity=".4"/>${WM(30, 'fill="currentColor" transform="translate(0 50)"')}`,
-  stars: (k) => { const pts = Array.from({ length: 9 }, (_, j) => [20 + rnd(k, j) * 220, 14 + rnd(k, j + 40) * 160]); return `<g fill="none" stroke="currentColor" stroke-opacity=".4" stroke-width=".9"><polyline class="dash" points="${pts.map(p => p.join(',')).join(' ')}"/></g>${pts.map((p, j) => `<g class="tw" style="animation-delay:${j * .27}s"><circle cx="${p[0]}" cy="${p[1]}" r="${j % 3 ? 2.2 : 4.2}" fill="currentColor"/><path d="M${p[0] - 8} ${p[1]}H${p[0] + 8}M${p[0]} ${p[1] - 8}V${p[1] + 8}" stroke="currentColor" stroke-width=".8"/></g>`).join('')}${WM(34, 'fill="currentColor" transform="translate(0 6)" style="paint-order:stroke" stroke="var(--card)" stroke-width="6"')}`; },
-};
+const ART = (() => {
+  const g = (inner, extra = '') => `<g class="drift" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${inner}</g>`;
+  const star = (cx, cy, R, r, n) => Array.from({ length: n * 2 }, (_, i) => { const a = (i * 180 / n - 90) * Math.PI / 180, d = i % 2 ? r : R; return (cx + d * Math.cos(a)).toFixed(1) + ',' + (cy + d * Math.sin(a)).toFixed(1); }).join(' ');
+  const spiral = () => 'M' + Array.from({ length: 70 }, (_, i) => { const a = i * .28, d = 4 + i * .8; return (130 + d * Math.cos(a)).toFixed(1) + ' ' + (95 + d * Math.sin(a)).toFixed(1); }).join('L');
+  const lines = (pts, dots = true) => g(`<polyline stroke-width="1.2" stroke-opacity=".6" points="${pts.map(p => p.join(',')).join(' ')}"/>`) + (dots ? pts.map((p, j) => `<circle class="tw" style="animation-delay:${j * .3}s" cx="${p[0]}" cy="${p[1]}" r="${j % 2 ? 3 : 4.5}" fill="currentColor"/>`).join('') : '');
+  const T = {
+    geometry: [
+      g('<circle cx="130" cy="95" r="56"/>'),
+      g('<polygon points="130,38 188,138 72,138"/>'),
+      g(`<path d="${spiral()}"/>`),
+      g([-60, -30, 0, 30, 60].map(a => `<ellipse cx="130" cy="78" rx="13" ry="38" transform="rotate(${a} 130 125)"/>`).join('')),
+      g('<rect x="75" y="40" width="110" height="110"/><path d="M111.7 40V150M148.3 40V150M75 76.7H185M75 113.3H185"/>'),
+    ],
+    baubles: [
+      g('<circle cx="130" cy="112" r="42"/><rect x="120" y="58" width="20" height="12"/><path d="M130 58V18M100 112q30 -22 60 0"/>'),
+      g(`<polygon points="${star(130, 98, 58, 25, 5)}"/>`),
+      g('<path d="M92 135Q92 62 130 52Q168 62 168 135Z"/><path d="M82 135H178M122 148a8 8 0 0 0 16 0M130 52V40"/>'),
+      g('<path d="M130 38V152M76.8 66.5L183.2 123.5M76.8 123.5L183.2 66.5"/><path d="M118 48L130 58L142 48M118 142L130 132L142 142"/>'),
+      g('<path d="M130 95C100 55 70 70 85 100C100 125 125 105 130 95C135 105 160 125 175 100C190 70 160 55 130 95Z"/><path d="M130 95L108 150M130 95L152 150"/>'),
+    ],
+    racing: [
+      g('<circle cx="130" cy="95" r="54"/><circle cx="130" cy="95" r="14"/><path d="M130 41V81M130 109V149M76 95H116M144 95H184M92 57L120 85M140 105L168 133M168 57L140 85M120 105L92 133"/>'),
+      g('<path d="M85 30V160"/>' + Array.from({ length: 12 }, (_, i) => `<rect x="${85 + (i % 4) * 24}" y="${40 + Math.floor(i / 4) * 24}" width="24" height="24" fill="currentColor" stroke="none" opacity="${(i + Math.floor(i / 4)) % 2 ? 1 : .12}"/>`).join('')),
+      g('<path stroke-width="9" d="M80 145L140 45M112 145L172 45M144 145L204 45"/>'),
+      g('<path d="M75 55L120 95L75 135M115 55L160 95L115 135M155 55L200 95L155 135"/>'),
+      g('<path stroke-width="8" d="M112 72L140 52V140"/><path d="M105 148H175"/>'),
+    ],
+    fineline: [
+      g('<path d="M60 160C90 120 110 80 190 35"/>' + Array.from({ length: 7 }, (_, i) => { const t = (i + 1) / 8, x = 60 + t * 130, y = 160 - t * 125 - Math.sin(t * 3) * 12; return `<path d="M${x} ${y}q-18 -2 -26 -20M${x} ${y}q16 6 24 -8" stroke-width="1.4"/>`; }).join('')),
+      g('<path d="M40 95Q70 45 100 95T160 95T220 95"/>'),
+      g('<circle cx="130" cy="95" r="10"/>' + [0, 72, 144, 216, 288].map(a => `<circle cx="130" cy="57" r="19" transform="rotate(${a} 130 95)"/>`).join('')),
+      g('<path d="M55 95Q130 30 205 95Q130 160 55 95Z"/><circle cx="130" cy="95" r="20"/><circle cx="130" cy="95" r="6" fill="currentColor"/>'),
+      g('<path d="M130 148C58 105 78 48 130 80C182 48 202 105 130 148Z"/>'),
+    ],
+    care: [
+      g('<path d="M130 36C98 84 92 108 130 144C168 108 162 84 130 36Z"/>'),
+      g('<path d="M78 138C78 72 130 44 188 54C188 112 142 144 78 138Z"/><path d="M78 138L150 82"/>'),
+      g('<circle cx="130" cy="95" r="28"/>' + Array.from({ length: 8 }, (_, i) => `<path d="M130 45V58" transform="rotate(${i * 45} 130 95)"/>`).join('')),
+      g('<rect x="75" y="70" width="110" height="50" rx="25" transform="rotate(-30 130 95)"/><rect x="112" y="82" width="36" height="26" rx="4" transform="rotate(-30 130 95)"/>'),
+      g('<circle cx="130" cy="95" r="52"/><path d="M104 97L124 117L158 76"/>'),
+    ],
+    flash: [
+      g('<path d="M130 32L143 82L192 95L143 108L130 158L117 108L68 95L117 82Z"/>'),
+      g('<path d="M142 34L94 106H128L116 156L168 82H134Z"/>'),
+      g('<path d="M122 42L130 26L138 42V104H122Z"/><path d="M104 104H156M130 104V150M122 150H138"/>'),
+      g('<path d="M130 95C92 38 56 58 70 100C80 126 112 122 130 95C148 122 180 126 190 100C204 58 168 38 130 95Z"/><path d="M130 95V140M122 62Q116 44 100 38M138 62Q144 44 160 38"/>'),
+      g('<path d="M130 36L186 95L130 154L74 95Z"/><path d="M130 66L158 95L130 124L102 95Z"/>'),
+    ],
+    artist: [
+      g('<path d="M130 34L166 100L130 152L94 100Z"/><path d="M130 88V152"/><circle cx="130" cy="100" r="7"/>'),
+      g('<path d="M55 100Q130 35 205 100Q130 165 55 100Z"/><circle cx="130" cy="100" r="20"/><circle cx="130" cy="100" r="6" fill="currentColor"/><path d="M96 56L88 42M130 46V30M164 56L172 42"/>'),
+      g('<path stroke-width="9" d="M58 132Q110 56 150 96T208 62"/>'),
+      g('<path d="M52 112C66 58 86 58 86 100S102 134 116 92 132 70 142 104 166 124 208 80"/>'),
+      g('<path d="M70 146L184 52"/><circle cx="192" cy="45" r="9"/><path d="M62 154L70 146"/>'),
+    ],
+    studio: [
+      g('<path d="M86 150V88A44 44 0 0 1 174 88V150Z"/><path d="M60 150H200"/><circle cx="154" cy="112" r="4" fill="currentColor"/>'),
+      g('<circle cx="130" cy="95" r="54"/><path d="M130 95V58M130 95L156 110"/><circle cx="130" cy="95" r="3" fill="currentColor"/>'),
+      g('<path d="M104 54H156L172 104H88Z"/><path d="M130 104V146M104 146H156"/>'),
+      g('<circle cx="88" cy="95" r="22"/><circle cx="88" cy="95" r="6"/><path d="M110 95H200M178 95V120M196 95V112"/>'),
+      g('<path d="M100 40V150M100 100H168V150M168 100V150"/><path d="M100 100H168"/>'),
+    ],
+    moon: [
+      g('<circle cx="130" cy="95" r="50"/>'),
+      g('<path d="M152 45A50 50 0 1 0 152 145A38 50 0 0 1 152 45Z" fill="currentColor"/>'),
+      g('<circle cx="130" cy="95" r="50"/><path d="M130 45A50 50 0 0 1 130 145Z" fill="currentColor"/>'),
+      g('<circle cx="130" cy="95" r="50"/><path d="M130 45A50 50 0 1 1 130 145A22 50 0 0 1 130 45Z" fill="currentColor"/>'),
+      g('<circle cx="130" cy="95" r="50" fill="currentColor"/>'),
+    ],
+    stars: [
+      lines([[70, 130], [100, 80], [140, 95], [175, 50], [200, 110]]),
+      lines([[80, 60], [110, 125], [150, 70], [178, 128], [205, 62]]),
+      lines([[55, 70], [92, 82], [126, 98], [152, 86], [162, 124], [204, 128], [198, 76]]),
+      lines([[130, 38], [88, 100], [130, 152], [172, 100], [130, 38]]),
+      lines([[50, 125], [92, 98], [132, 108], [172, 70], [212, 86]]),
+    ],
+  };
+  const out = {}; for (const k in T) out[k] = (i) => T[k][i % 5];
+  return out;
+})();
 const GLYPH = (i, k) => {
   const n = [3, 4, 5, 6, 8][(i + k) % 5];
   return `<svg viewBox="-16 -16 32 32"><polygon points="${poly(0, 0, 13, n, 0)}"/><circle r="${3 + i}" /></svg>`;
