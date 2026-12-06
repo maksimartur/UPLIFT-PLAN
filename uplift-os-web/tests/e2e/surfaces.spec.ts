@@ -473,7 +473,8 @@ test.describe('One studio, every surface', () => {
     const desk = frame(page, isPhone(info.project.name) ? 'desk-phone' : 'desk-desktop');
     await expect(tid(desk, 'newest-intake')).toHaveAttribute('data-event-id', PHOTO_EVENT_ID, { timeout: 10_000 });
 
-    // The customer asks for a tattoo consult with Mika at the first open time.
+    // The customer asks for a tattoo consult at the first open time, leaving "Any artist" pressed:
+    // that time is with Mika, but Mika was not asked for.
     const booking = frame(page, 'booking');
     await tid(booking, 'new-booking').first().click();
     const form = tid(booking, 'booking-form');
@@ -497,7 +498,7 @@ test.describe('One studio, every surface', () => {
     await tid(item, 'ask-brief').click();
     const turn = tid(item, 'ai-turn').last();
     await expect(turn).toHaveAttribute('data-status', 'answered', { timeout: 10_000 });
-    for (const text of ['Service asked for: tattoo consult.', 'Artist asked for: Mika.', 'Contact: Lena Cruz, (555) 0199.']) {
+    for (const text of ['Service asked for: tattoo consult.', 'Artist asked for: any artist. The time asked for is with Mika.', 'Contact: Lena Cruz, (555) 0199.']) {
       const fact = tid(turn, 'ai-fact').filter({ hasText: text });
       await expect(fact, `“${text}” is on record`).toHaveCount(1);
       await expect(tid(fact, 'ai-source'), `“${text}” is sourced to the booking-page event`).toHaveAttribute('data-evidence-id', id!);
@@ -547,6 +548,71 @@ test.describe('One studio, every surface', () => {
       return r.records.some((v) => v.kind === 'appointment' && v.clientName === 'Lena Cruz');
     });
     expect(booked).toBe(false);
+  });
+
+  /** Ask for a visit on the booking frame, then open it at the desk and get its brief. Returns the answered turn. */
+  async function requestAndBrief(page: Page, desk: Locator, ask: { service: string; artistId?: string; name: string; contact: string }): Promise<{ id: string; turn: Locator }> {
+    await expect(tid(desk, 'newest-intake')).toHaveAttribute('data-event-id', PHOTO_EVENT_ID, { timeout: 10_000 });
+    const booking = frame(page, 'booking');
+    await tid(booking, 'new-booking').first().click();
+    const form = tid(booking, 'booking-form');
+    await tid(form, 'service-option').filter({ hasText: ask.service }).first().click();
+    if (ask.artistId) {
+      const artist = form.locator(`[data-testid="artist-option"][data-artist-id="${ask.artistId}"]`);
+      await artist.click();
+      await expect(artist).toHaveAttribute('aria-pressed', 'true');
+    } else {
+      await expect(form.locator('[data-testid="artist-option"][data-artist-id=""]')).toHaveAttribute('aria-pressed', 'true');
+    }
+    await tid(form, 'slot-option').first().click();
+    await tid(form, 'booking-name').fill(ask.name);
+    await tid(form, 'booking-contact').fill(ask.contact);
+    await tid(form, 'request-booking').click();
+    await expect(tid(booking, 'booking-sent')).toBeVisible();
+    const id = await page.evaluate(async () => {
+      const { events } = await window.__preview!.world.ports.motherboard.listEvents({ role: 'staff' });
+      return events.find((e) => e.id.startsWith('evt_bkp_'))?.id ?? null;
+    });
+    expect(id).toBeTruthy();
+    await expect(tid(desk, 'newest-intake')).toHaveAttribute('data-event-id', id!);
+    await tid(tid(desk, 'newest-intake'), 'intake-row').first().click();
+    const item = tid(desk, 'item');
+    await expect(item).toHaveAttribute('data-item-id', id!);
+    await tid(item, 'ask-brief').click();
+    const turn = tid(item, 'ai-turn').last();
+    await expect(turn).toHaveAttribute('data-status', 'answered', { timeout: 10_000 });
+    return { id: id!, turn };
+  }
+
+  test('a request with Mika picked by name is briefed as asked for Mika, and nothing says any artist', async ({ page }, info) => {
+    await openHandoff(page);
+    const desk = frame(page, isPhone(info.project.name) ? 'desk-phone' : 'desk-desktop');
+    const { id, turn } = await requestAndBrief(page, desk, { service: 'Tattoo consult', artistId: 'art_mika', name: 'Lena Cruz', contact: '(555) 0199' });
+    const fact = tid(turn, 'ai-fact').filter({ hasText: /^Artist asked for/ });
+    await expect(fact).toHaveCount(1);
+    await expect(fact).toContainText('Artist asked for: Mika.');
+    await expect(tid(fact, 'ai-source')).toHaveAttribute('data-evidence-id', id);
+    await expect(turn).not.toContainText(/any artist/i);
+    await expect(tid(turn, 'ai-missing')).not.toContainText('The request names no artist.');
+    await expect(tid(tid(turn, 'draft'), 'draft-text')).toHaveValue(/ with Mika\. We will confirm it shortly\.$/);
+  });
+
+  test('a request for a healed piercing check is answered with the studio decision that it needs no booking, not with “we will confirm it”', async ({ page }, info) => {
+    await openHandoff(page);
+    const desk = frame(page, isPhone(info.project.name) ? 'desk-phone' : 'desk-desktop');
+    const { id, turn } = await requestAndBrief(page, desk, { service: 'Healed piercing check', name: 'Kim Ode', contact: '(555) 0123' });
+    const decision = tid(turn, 'ai-fact').filter({ hasText: 'Studio decision: Healed-piercing checks do not need a booking. Clients can come by during open hours.' });
+    await expect(decision).toHaveCount(1);
+    await expect(tid(decision, 'ai-source'), 'the decision is sourced to Brain').toHaveAttribute('data-evidence-id', 'dec_healed_checks');
+    await expect(tid(turn, 'ai-fact').filter({ hasText: 'Artist asked for: any artist. The time asked for is with Jun.' })).toHaveCount(1);
+    await expect(tid(tid(turn, 'ai-fact').filter({ hasText: 'Service asked for: healed piercing check.' }), 'ai-source')).toHaveAttribute('data-evidence-id', id);
+    await expect(tid(turn, 'ai-missing')).not.toContainText('Confirming books it in the booking app.');
+    const draft = tid(turn, 'draft');
+    await expect(draft).toHaveAttribute('data-draft-status', 'draft');
+    await expect(draft).toContainText('Answer with the studio decision on healed-piercing checks.');
+    await expect(draft).not.toContainText('Confirm the request in the booking app');
+    await expect(tid(draft, 'draft-text')).toHaveValue('Hi Kim, thanks for your request. No booking is needed for a healed piercing check: you can come by any time we are open.');
+    expect(await outboundAttempts(page)).toBe(0);
   });
 
   test('a message sent from the booking page with a client’s phone gets an acknowledging draft, and the not-linked caveat is in what is missing', async ({ page }, info) => {

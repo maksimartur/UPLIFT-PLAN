@@ -160,7 +160,7 @@ body{font-family:"Inter Tight","Inter Display Embedded","Inter Display","Inter",
 <body>
 <div id="uplift-root"></div>
 <script type="application/json" id="uplift-test-results">{"ranAt":"2026-12-05T08:01:15.046Z","durationMs":2469,"environment":{"node":"v22.23.5","typescript":"6.0.2","playwright":"1.63.0","browser":"Chromium (headless), bundled with Playwright","platform":"linux x64"},"typecheck":{"ok":true,"errors":0,"firstErrors":[],"durationMs":860},"build":{"ok":true,"error":null},"unit":{"total":1,"passed":1,"failed":0,"skipped":0,"flaky":0,"exitCode":0,"durationMs":156,"files":1,"tests":[{"file":"tests/unit/smoke.test.ts","name":"slice runs end to end against the sample ports","status":"passed","durationMs":10.74,"error":null}]},"e2e":{"total":1,"passed":1,"failed":0,"skipped":0,"flaky":0,"exitCode":0,"durationMs":1027,"projects":[""],"tests":[{"file":"smoke.spec.ts","name":"artifact opens from disk","project":"","status":"passed","durationMs":123,"error":null}],"note":null},"ok":true}</script>
-<script type="application/json" id="uplift-build-info">{"builtAt":"2026-12-06T03:37:17.968Z","sourceHash":"4e2442dccda95327","embeddedFont":"Inter Display 4.000, embedded as a stand-in for Inter Tight","modules":65}</script>
+<script type="application/json" id="uplift-build-info">{"builtAt":"2026-12-06T06:45:26.911Z","sourceHash":"43fa2e5ee6aae0f8","embeddedFont":"Inter Display 4.000, embedded as a stand-in for Inter Tight","modules":66}</script>
 <script>
 (function(){"use strict";
 var __defs = Object.create(null), __cache = Object.create(null);
@@ -408,12 +408,95 @@ function formatWhen(then, now) {
 }
 
 };
+__defs["src/sample/connection-gaps.ts"]=function(module,exports,require){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.wordsFor = wordsFor;
+exports.itemGapLine = itemGapLine;
+exports.dayGapLine = dayGapLine;
+const time_ts_1 = require("src/core/time.ts");
+/** Words for a connection the table does not name: plain, and right whatever the label is. */
+function wordsFor(table, standing) {
+    const own = table && Object.hasOwn(table, standing.connectionId) ? table[standing.connectionId] : undefined;
+    return own ?? { name: `The ${standing.label} connection`, plural: false, things: 'messages', lookIn: 'the channel itself' };
+}
+function capitalFirst(text) {
+    return text.length > 0 ? text[0].toUpperCase() + text.slice(1) : text;
+}
+/** "at 9:58 AM" on the clock's day; "on Dec 4 at 6:12 PM" before it. */
+function atTime(stamp, now) {
+    return (0, time_ts_1.sameDay)(stamp, now) ? `at ${(0, time_ts_1.formatClock)(stamp)}` : `on ${(0, time_ts_1.formatShortDay)(stamp)} at ${(0, time_ts_1.formatClock)(stamp)}`;
+}
+/** "since 9:55 AM", "since Dec 4 at 6:12 PM" */
+function sinceTime(stamp, now) {
+    return (0, time_ts_1.sameDay)(stamp, now) ? `since ${(0, time_ts_1.formatClock)(stamp)}` : `since ${(0, time_ts_1.formatShortDay)(stamp)} at ${(0, time_ts_1.formatClock)(stamp)}`;
+}
+/** What happened to the connection, as the first sentence of a line. Null while it is current. */
+function whatHappened(words, standing, now) {
+    const v = (one, many) => (words.plural ? many : one);
+    switch (standing.state) {
+        case 'connected':
+            return null;
+        case 'stale':
+            return standing.lastCheckAt ? `${words.name} ${v('was', 'were')} last checked ${atTime(standing.lastCheckAt, now)}.` : `${words.name} ${v('is', 'are')} not up to date.`;
+        case 'offline':
+            return standing.lastCheckAt ? `${words.name} ${v('has', 'have')} been offline ${sinceTime(standing.lastCheckAt, now)}.` : `${words.name} ${v('is', 'are')} offline.`;
+        case 'unknown':
+            return `${words.name} ${v('is', 'are')} not confirmed.`;
+    }
+}
+/** The step a person takes before acting on the brief, by what was drafted. */
+function beforeWhat(kind) {
+    if (kind === 'reply')
+        return 'before this reply goes out';
+    if (kind === 'handoff')
+        return 'before this handoff is given';
+    if (kind === 'note')
+        return 'before this note is kept';
+    return 'before telling anyone there is nothing new';
+}
+/**
+ * For the brief of one arrival, and the draft made from it, when the channel it came by is not
+ * current: "Instagram DMs were last checked at 9:58 AM. Newer DMs from @lowtide.ink may be
+ * missing. Check the Instagram app before this reply goes out." Null while the channel is current.
+ */
+function itemGapLine(words, standing, sender, kind, now) {
+    const happened = whatHappened(words, standing, now);
+    if (!happened)
+        return null;
+    const from = sender.trim() ? ` from ${sender.trim()}` : '';
+    const which = standing.state === 'offline' && standing.lastCheckAt
+        ? `${capitalFirst(words.things)}${from} sent after that may be missing.`
+        : standing.state === 'unknown'
+            ? `${capitalFirst(words.things)}${from} may be missing.`
+            : `Newer ${words.things}${from} may be missing.`;
+    return `${happened} ${which} Check ${words.lookIn} ${beforeWhat(kind)}.`;
+}
+/**
+ * For the brief of the day or of a visit, one line per connection that is not current: "The
+ * studio line is not confirmed. Texts and photos sent to it may be missing. Check the studio
+ * phone before telling anyone there is nothing new." Null while the connection is current.
+ */
+function dayGapLine(words, standing, now) {
+    const happened = whatHappened(words, standing, now);
+    if (!happened)
+        return null;
+    const which = standing.state === 'offline' && standing.lastCheckAt
+        ? `${capitalFirst(words.things)} sent after that may be missing.`
+        : standing.state === 'unknown'
+            ? `${capitalFirst(words.things)} sent to ${words.plural ? 'them' : 'it'} may be missing.`
+            : `Newer ${words.things} may be missing.`;
+    return `${happened} ${which} Check ${words.lookIn} ${beforeWhat(null)}.`;
+}
+
+};
 __defs["src/sample/data.ts"]=function(module,exports,require){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PHOTO_EVENT_ID = exports.DEMO_OWNER = exports.DEMO_STAFF = exports.DEMO_NOW = exports.SCENARIOS = void 0;
 exports.buildDataset = buildDataset;
 const time_ts_1 = require("src/core/time.ts");
+const connection_gaps_ts_1 = require("src/sample/connection-gaps.ts");
 exports.SCENARIOS = ['default', 'fresh', 'empty', 'duplicate', 'stale'];
 /** The demo clock is fixed so the preview and its tests always read the same. */
 exports.DEMO_NOW = '2026-12-05T10:44';
@@ -806,6 +889,20 @@ function connections(scenario) {
         },
     ];
 }
+/**
+ * How UPLIFT AI names each connection in a brief while it is not current, and where staff look
+ * instead. The state and last check come from Motherboard; these are only the words.
+ */
+const CONNECTION_WORDS = {
+    con_studio_line: { name: 'The studio line', plural: false, things: 'texts and photos', lookIn: 'the studio phone' },
+    con_mail: { name: 'Studio mail', plural: false, things: 'mail', lookIn: 'the mail app' },
+    con_instagram: { name: 'Instagram DMs', plural: true, things: 'DMs', lookIn: 'the Instagram app' },
+    con_booking: { name: 'Booking app events', plural: true, things: 'booking events', lookIn: 'the booking app' },
+};
+/** Each build gets its own copy. */
+function connectionWords() {
+    return JSON.parse(JSON.stringify(CONNECTION_WORDS));
+}
 function devices(scenario) {
     const rough = scenario === 'stale';
     const healthy = scenario === 'fresh' || scenario === 'empty';
@@ -922,7 +1019,21 @@ const SCRIPTED_PROVIDER_NAME = 'UPLIFT AI, scripted provider';
 function scriptedProvider() {
     return { id: 'uplift_ai', name: SCRIPTED_PROVIDER_NAME, kind: 'assistant' };
 }
-function proposals(records, deliveries) {
+/**
+ * What UPLIFT AI says is missing about a draft made from this arrival while the connection it came
+ * by is not current. The provider says the same (connection-gaps.ts), so the proposal and a fresh
+ * draft of the same reply list the same line. Empty while the connection is current.
+ */
+function connectionGap(connections, delivery, kind, now) {
+    const connection = connections.find((c) => c.id === delivery.connectionId);
+    // Only a problem that affects the work is told to the desk (and to UPLIFT AI) as a notice.
+    if (!connection || connection.state === 'connected' || connection.affectsWork === null)
+        return [];
+    const standing = { connectionId: connection.id, label: connection.label, state: connection.state, lastCheckAt: connection.lastCheckAt };
+    const line = (0, connection_gaps_ts_1.itemGapLine)((0, connection_gaps_ts_1.wordsFor)(CONNECTION_WORDS, standing), standing, delivery.from.displayName, kind, now);
+    return line ? [line] : [];
+}
+function proposals(records, deliveries, connections, now) {
     const mail = deliveries.find((d) => d.id === 'evt_mail_park');
     // In `stale` the studio-line text never came in, so nothing was drafted from it.
     const text = deliveries.find((d) => d.id === 'evt_text_okafor') ?? null;
@@ -946,7 +1057,8 @@ function proposals(records, deliveries) {
                 recordEvidence(records, 'rule_aftercare', 'Aftercare answers use the aftercare sheet'),
                 recordEvidence(records, 'apt_1400_park', 'Ines Park, 2:00 PM, tattoo session 2 of 3'),
             ],
-            missing: [BALM_GAP],
+            // In `stale` studio mail has been offline since 9:55, before this was drafted: the draft says so.
+            missing: [BALM_GAP, ...connectionGap(connections, mail, 'reply', now)],
             history: [
                 { at: at('09:57'), by: scriptedProvider(), action: 'drafted', note: null },
                 { at: at('09:58'), by: exports.DEMO_STAFF, action: 'queued', note: null },
@@ -975,7 +1087,7 @@ function proposals(records, deliveries) {
                         recordEvidence(records, 'psn_okafor', 'Rae Okafor, client record'),
                         recordEvidence(records, 'apt_1100_okafor', 'Rae Okafor, 11:00 AM, helix piercing'),
                     ],
-                    missing: [LATE_GAP],
+                    missing: [LATE_GAP, ...connectionGap(connections, text, 'handoff', now)],
                     history: [
                         { at: at('10:40'), by: scriptedProvider(), action: 'drafted', note: null },
                         { at: at('10:41'), by: exports.DEMO_STAFF, action: 'queued', note: null },
@@ -1045,6 +1157,25 @@ const SCRIPTS = {
         suggestion: null,
     },
 };
+/**
+ * The studio rules and decisions that apply to a visit request for each booking-page service, by
+ * the service's name on the booking page. Brain's decision dec_healed_checks says a healed-piercing
+ * check needs no booking, so a request for one is answered with that decision, the way the
+ * Instagram DM asking the same thing is (evt_dm_lowtide), and not with "we will confirm it".
+ */
+const SERVICE_SCRIPTS = {
+    'Healed piercing check': {
+        ruleIds: ['dec_healed_checks'],
+        noBooking: {
+            nextStep: 'Answer with the studio decision on healed-piercing checks.',
+            reply: 'No booking is needed for a healed piercing check: you can come by any time we are open.',
+        },
+    },
+};
+/** Each build gets its own copy. */
+function serviceScripts() {
+    return JSON.parse(JSON.stringify(SERVICE_SCRIPTS));
+}
 /** Each build gets its own scripts, so a change made through one workspace cannot reach another. */
 function scripts(scenario) {
     const own = JSON.parse(JSON.stringify(SCRIPTS));
@@ -1057,6 +1188,7 @@ function buildDataset(scenario, now = exports.DEMO_NOW) {
     const empty = scenario === 'empty';
     const records = empty ? knowledge() : [...people(scenario), ...appointments(), ...knowledge(), ...handoffs()];
     const arrived = empty ? [] : deliveries(scenario);
+    const links = connections(scenario);
     return {
         scenario,
         now,
@@ -1066,10 +1198,12 @@ function buildDataset(scenario, now = exports.DEMO_NOW) {
         photoDeliveries: scenario === 'duplicate' ? 2 : scenario === 'stale' ? 0 : 1,
         photoHeld: scenario === 'stale' ? STALE_PHOTO_HELD : null,
         devices: devices(scenario),
-        connections: connections(scenario),
+        connections: links,
         relationships: relationships(scenario),
-        proposals: empty ? [] : proposals(records, arrived),
+        proposals: empty ? [] : proposals(records, arrived, links, now),
         scripts: scripts(scenario),
+        serviceScripts: serviceScripts(),
+        connectionWords: connectionWords(),
     };
 }
 
@@ -1150,7 +1284,7 @@ function visitOfCheckInRef(id) {
 __defs["src/sample/sample-ai.ts"]=function(module,exports,require){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.MESSAGE_NOT_ANSWERED = exports.REQUEST_NOT_BOOKED = void 0;
+exports.MESSAGE_NOT_ANSWERED = exports.SERVICE_RULE_UNREAD = exports.REQUEST_NOT_BOOKED = void 0;
 exports.evidenceFromRecord = evidenceFromRecord;
 exports.evidenceFromEvent = evidenceFromEvent;
 exports.checkInEvidence = checkInEvidence;
@@ -1159,6 +1293,7 @@ const time_ts_1 = require("src/core/time.ts");
 const brain_ts_1 = require("src/seams/brain.ts");
 const booking_ts_1 = require("src/seams/booking.ts");
 const ai_ts_1 = require("src/seams/ai.ts");
+const connection_gaps_ts_1 = require("src/sample/connection-gaps.ts");
 /**
  * This provider only ever writes the brief. When someone typed a question instead of asking for
  * the brief, the answer says so in one fixed line rather than guessing at the question's words.
@@ -1195,6 +1330,8 @@ async function guarded(source, read) {
 const DUPLICATE_LINE = 'There is more than one record with this name and they have not been merged. A person has to decide whether they are the same client.';
 /** Said of every visit request from the booking page: a request is not a booking, and this build books nothing. */
 exports.REQUEST_NOT_BOOKED = 'Confirming books it in the booking app. UPLIFT OS does not book.';
+/** Said when a studio rule or decision for the service asked for could not be read. */
+exports.SERVICE_RULE_UNREAD = 'A studio rule or decision for this service could not be read, so no draft is offered.';
 /** Said of every message from the booking page: no scripted answer exists for what a customer writes. */
 exports.MESSAGE_NOT_ANSWERED = 'Nothing on record answers this message. Someone at the studio has to answer it.';
 /** A visit request or a message sent from the customer booking page, which comes by its own route. */
@@ -1337,6 +1474,23 @@ function createSampleAi(options) {
     function listEvents(q) {
         return guarded('motherboard', () => options.motherboard.listEvents(q));
     }
+    /** Connections that are stale, offline or unknown and affect the work. Safe for every role. */
+    function listNotices(role) {
+        return guarded('motherboard', () => options.motherboard.listNotices(role));
+    }
+    function words(notice) {
+        return (0, connection_gaps_ts_1.wordsFor)(options.connectionWords, notice);
+    }
+    /** One line per connection that is not current, for the brief of the day or of a visit. */
+    function dayGaps(notices) {
+        const lines = [];
+        for (const notice of notices) {
+            const line = (0, connection_gaps_ts_1.dayGapLine)(words(notice), notice, options.now());
+            if (line && !lines.includes(line))
+                lines.push(line);
+        }
+        return lines;
+    }
     async function readRecords(role, ids) {
         if (ids.length === 0)
             return { records: [], duplicateReasons: [] };
@@ -1344,17 +1498,21 @@ function createSampleAi(options) {
         const result = await query({ role, purpose: 'assistant', ids });
         return { records: result.records, duplicateReasons: result.possibleDuplicates.map((d) => d.reason) };
     }
-    /** States the studio rules and decisions the script names. Returns false when any of them could not be found. */
-    async function scriptedRules(role, script, facts, evidence) {
-        if (!script || script.ruleIds.length === 0)
+    /** States the studio rules and decisions named. Returns false when any of them could not be found. */
+    async function statedRules(role, ruleIds, facts, evidence) {
+        if (ruleIds.length === 0)
             return true;
-        const { records } = await readRecords(role, script.ruleIds);
-        const found = records.filter((r) => (r.kind === 'rule' || r.kind === 'decision') && script.ruleIds.includes(r.id));
+        const { records } = await readRecords(role, ruleIds);
+        const found = records.filter((r) => (r.kind === 'rule' || r.kind === 'decision') && ruleIds.includes(r.id));
         for (const record of found) {
             const prefix = record.kind === 'decision' ? 'Studio decision' : 'Studio rule';
             facts.push({ text: `${prefix}: ${record.body}`, evidenceIds: [evidence.add(evidenceFromRecord(record))] });
         }
-        return script.ruleIds.every((id) => found.some((r) => r.id === id));
+        return ruleIds.every((id) => found.some((r) => r.id === id));
+    }
+    /** States the studio rules and decisions the script names. Returns false when any of them could not be found. */
+    function scriptedRules(role, script, facts, evidence) {
+        return statedRules(role, script?.ruleIds ?? [], facts, evidence);
     }
     /** The latest decision that took a check-in back for this visit ("Not here yet"), if any. */
     async function lastTakenBack(role, visitId) {
@@ -1423,6 +1581,17 @@ function createSampleAi(options) {
         const missing = [];
         const script = own(options.scripts, event.id);
         const eventRef = evidence.add(evidenceFromEvent(event));
+        // Read first: whether the channel this came by is current decides what the brief can claim.
+        const channel = (await listNotices(role)).find((n) => n.connectionId === event.connectionId) ?? null;
+        /** While the channel is not current, the brief and its draft say newer messages may be missing. */
+        const done = (suggestion) => {
+            if (channel) {
+                const line = (0, connection_gaps_ts_1.itemGapLine)(words(channel), channel, event.from.displayName, suggestion?.kind ?? null, options.now());
+                if (line && !missing.includes(line))
+                    missing.push(line);
+            }
+            return finish(event.id, ask, facts, missing, suggestion, evidence.list());
+        };
         facts.push({
             text: `${channelNoun(event.channel)} arrived at ${(0, time_ts_1.formatClock)(event.provenance.observedAt)} from ${event.from.handle}. Channel: ${event.provenance.sourceLabel}.`,
             evidenceIds: [eventRef],
@@ -1474,8 +1643,7 @@ function createSampleAi(options) {
         // A visit request or message from the booking page gets new IDs as it is sent, so no script
         // can name it: it is briefed from what it says itself.
         if (!script && fromBookingPage(event)) {
-            const suggestion = bookingPageBrief(event, eventRef, person, holders, facts, missing);
-            return finish(event.id, ask, facts, missing, suggestion, evidence.list());
+            return done(await bookingPageBrief(role, event, eventRef, person, holders, facts, missing, evidence));
         }
         const rules = await scriptedRules(role, script, facts, evidence);
         // Scripted gaps only make sense once the client is known; otherwise the gaps above say it all.
@@ -1485,14 +1653,16 @@ function createSampleAi(options) {
                     missing.push(line);
         }
         const suggestion = offer(script, { person: person !== null, appointment: appointment !== null, rules, visitStillExpected: appointment?.status === 'expected' }, missing);
-        return finish(event.id, ask, facts, missing, suggestion, evidence.list());
+        return done(suggestion);
     }
     /**
      * What a visit request or message from the booking page says, each line sourced to the event
-     * itself, and a reply draft for Review. The draft says the studio has it; it never says a visit
-     * is booked. A sender's handle that a client record also holds is named as not linked.
+     * itself, the studio rules and decisions for the service asked for, and a reply draft for
+     * Review. The draft says the studio has it; it never says a visit is booked. A sender's handle
+     * that a client record also holds is named as not linked. Null when a studio rule or decision
+     * the reply rests on could not be read.
      */
-    function bookingPageBrief(event, eventRef, person, holders, facts, missing) {
+    async function bookingPageBrief(role, event, eventRef, person, holders, facts, missing, evidence) {
         const name = event.from.displayName.trim() || event.from.handle.trim();
         const first = firstName(name);
         const audience = `${name}, ${replyWay(event.from.handle)}`;
@@ -1506,7 +1676,7 @@ function createSampleAi(options) {
         }
         const request = event.request ?? null;
         if (request) {
-            const service = lowerFirstUnlessName(request.service, [request.withStaff]);
+            const service = lowerFirstUnlessName(request.service, [request.withStaff, request.timeWith]);
             facts.push({ text: `Service asked for: ${service}.`, evidenceIds: [eventRef] });
             const at = request.startsAt;
             facts.push({
@@ -1515,16 +1685,35 @@ function createSampleAi(options) {
                     : 'Day and time asked for: any time that suits the studio.',
                 evidenceIds: [eventRef],
             });
+            // The artist the customer picked and the artist of the time asked for are two facts: a request
+            // for any artist at a time that is with Mika did not ask for Mika.
             if (request.withStaff)
                 facts.push({ text: `Artist asked for: ${request.withStaff}.`, evidenceIds: [eventRef] });
+            else if (request.timeWith)
+                facts.push({ text: `Artist asked for: any artist. The time asked for is with ${request.timeWith}.`, evidenceIds: [eventRef] });
             else
                 missing.push('The request names no artist.');
+            // The studio rules and decisions for this service, read like any other, through Brain.
+            const rules = own(options.serviceScripts ?? {}, request.service) ?? null;
+            const found = await statedRules(role, rules?.ruleIds ?? [], facts, evidence);
+            const title = `Reply to ${name} about the visit request`;
+            if (!found) {
+                // Whether this service is booked or needs no booking at all rests on that rule: draft nothing.
+                missing.push(exports.REQUEST_NOT_BOOKED, exports.SERVICE_RULE_UNREAD);
+                return null;
+            }
+            if (rules?.noBooking) {
+                // The studio decided this service needs no booking: the reply says so, as the studio does on
+                // every other channel, and nobody is asked to confirm a booking that is not needed.
+                return { kind: 'reply', title, nextStep: rules.noBooking.nextStep, text: `Hi ${first}, thanks for your request. ${rules.noBooking.reply}`, audience, status: 'draft' };
+            }
             missing.push(exports.REQUEST_NOT_BOOKED);
             const when = at ? ` on ${(0, time_ts_1.weekdayOf)(at)}, ${(0, time_ts_1.formatShortDay)(at)} at ${(0, time_ts_1.formatClock)(at)}` : '';
-            const withWhom = request.withStaff ? ` with ${request.withStaff}` : '';
+            const artist = request.withStaff ?? request.timeWith;
+            const withWhom = artist ? ` with ${artist}` : '';
             return {
                 kind: 'reply',
-                title: `Reply to ${name} about the visit request`,
+                title,
                 nextStep: `Confirm the request in the booking app, then reply to ${first}.`,
                 text: `Hi ${first}, thanks for your request for ${withArticle(service)}${when}${withWhom}. We will confirm ${at ? 'it' : 'a time'} shortly.`,
                 audience,
@@ -1547,6 +1736,8 @@ function createSampleAi(options) {
         const missing = [];
         const script = own(options.scripts, visit.id);
         const visitRef = evidence.add(evidenceFromRecord(visit));
+        // Read first: a connection that is not current may be holding back something for this visit.
+        const troubled = await listNotices(role);
         facts.push({ text: bookedText(visit, options.now()), evidenceIds: [visitRef] });
         facts.push((await arrivalFact(role, visit, visitRef, evidence, false)));
         const { events } = await listEvents({ role });
@@ -1576,6 +1767,10 @@ function createSampleAi(options) {
                 if (!missing.includes(line))
                     missing.push(line);
         const suggestion = offer(script, { person: visit.personId !== null, appointment: true, rules, visitStillExpected: visit.status === 'expected' }, missing);
+        // What arrived for the visit is only what came through: say which connections may be holding more back.
+        for (const line of dayGaps(troubled))
+            if (!missing.includes(line))
+                missing.push(line);
         return finish(visit.id, ask, facts, missing, suggestion, evidence.list());
     }
     async function briefToday(role, ask) {
@@ -1583,6 +1778,8 @@ function createSampleAi(options) {
         const facts = [];
         const missing = [];
         const now = options.now();
+        // Read first: while any connection is not current, the newest arrival is only the newest that came through.
+        const troubled = await listNotices(role);
         const day = await query({ role, purpose: 'assistant', kinds: ['appointment'], day: now.slice(0, 10) });
         const visits = day.records.filter((r) => r.kind === 'appointment');
         const next = visits.find((v) => v.status === 'expected' && v.startsAt >= now) ?? null;
@@ -1599,13 +1796,16 @@ function createSampleAi(options) {
         const newest = events[0] ?? null;
         if (newest) {
             facts.push({
-                text: `Newest arrival: ${lowerFirst(channelNoun(newest.channel))} from ${newest.from.displayName} at ${(0, time_ts_1.formatClock)(newest.provenance.observedAt)}.`,
+                text: `${troubled.length > 0 ? 'Newest arrival that came through' : 'Newest arrival'}: ${lowerFirst(channelNoun(newest.channel))} from ${newest.from.displayName} at ${(0, time_ts_1.formatClock)(newest.provenance.observedAt)}.`,
                 evidenceIds: [evidence.add(evidenceFromEvent(newest))],
             });
         }
         else {
-            missing.push('Nothing has arrived today.');
+            missing.push(troubled.length > 0 ? 'Nothing has come through today.' : 'Nothing has arrived today.');
         }
+        for (const line of dayGaps(troubled))
+            if (!missing.includes(line))
+                missing.push(line);
         return finish(null, ask, facts, missing, null, evidence.list());
     }
     function finish(aboutItemId, ask, facts, missing, suggestion, evidence) {
@@ -1954,7 +2154,12 @@ function createSampleBooking(options) {
             const accepted = taken.get(key) ?? { serviceId: service.id, artistId: artist?.id ?? null, slot, name, contact, note };
             const at = accepted.slot;
             const when = at ? `${(0, time_ts_1.weekdayOf)(at.startsAt)}, ${(0, time_ts_1.formatShortDay)(at.startsAt)} at ${(0, time_ts_1.formatClock)(at.startsAt)}` : 'any time that suits the studio';
-            const withArtist = ARTISTS.find((a) => a.id === (at ? at.artistId : accepted.artistId)) ?? null;
+            /** The artist the customer picked; null for "Any artist". */
+            const picked = ARTISTS.find((a) => a.id === accepted.artistId) ?? null;
+            /** The artist of the time asked for; null when no time was chosen. */
+            const timeWith = at ? (ARTISTS.find((a) => a.id === at.artistId) ?? null) : null;
+            // "with Mika" when Mika was picked; "any artist. That time is with Mika." when the time chose her.
+            const who = picked ? `, with ${picked.name}.` : timeWith ? `, any artist. That time is with ${timeWith.name}.` : '.';
             const n = requestNumber(key);
             const now = options.now();
             const result = deliver({
@@ -1962,12 +2167,14 @@ function createSampleBooking(options) {
                 channel: 'booking',
                 connectionId: booking_ts_1.BOOKING_PAGE_ROUTE,
                 from: { displayName: accepted.name, handle: accepted.contact, personId: null },
-                summary: `New request from the booking page: ${service.name.toLowerCase()}, ${when}${withArtist ? `, with ${withArtist.name}` : ''}.${accepted.note ? ` Note: ‘${accepted.note}’` : ''}`,
+                summary: `New request from the booking page: ${service.name.toLowerCase()}, ${when}${who}${accepted.note ? ` Note: ‘${accepted.note}’` : ''}`,
                 attachment: null,
                 linkedRecordIds: [],
                 provenance: { sourceId: `bkp_req_${n}`, sourceLabel: PAGE_LABEL, observedAt: now, checkedAt: now, recordedBy: PAGE_LABEL, mode: 'demo' },
-                // What it asks for, as chosen, so the desk and UPLIFT AI read the request itself, not its sentence.
-                request: { service: service.name, startsAt: at ? at.startsAt : null, withStaff: withArtist ? withArtist.name : null, note: accepted.note },
+                // What it asks for, as chosen, so the desk and UPLIFT AI read the request itself, not its
+                // sentence. The artist picked and the artist of the time are kept apart: "Any artist" at a
+                // time with Mika did not ask for Mika.
+                request: { service: service.name, startsAt: at ? at.startsAt : null, withStaff: picked ? picked.name : null, timeWith: timeWith ? timeWith.name : null, note: accepted.note },
             });
             if (!result.ok)
                 return result;
@@ -2386,9 +2593,18 @@ function deliveryProblems(delivery) {
             typeof r !== 'object' ||
             !isText(r.service) ||
             (r.startsAt !== null && !isStamp(r.startsAt)) ||
-            (r.withStaff !== null && typeof r.withStaff !== 'string') ||
+            (r.withStaff !== null && !isText(r.withStaff)) ||
+            (r.timeWith !== null && !isText(r.timeWith)) ||
             typeof r.note !== 'string') {
             problems.push('visit request detail is malformed');
+        }
+        else if (r.timeWith !== null && r.startsAt === null) {
+            // The artist of the time asked for exists only when a time was asked for.
+            problems.push('visit request names the artist of a time it does not ask for');
+        }
+        else if (r.withStaff !== null && r.timeWith !== null && r.withStaff !== r.timeWith) {
+            // A customer who picked an artist can only pick that artist's times.
+            problems.push('visit request asks for one artist at a time that is with another');
         }
     }
     const p = d.provenance;
@@ -2660,7 +2876,16 @@ function createDemoWorld(options) {
         relationships: data.relationships,
         now,
     });
-    const ai = (0, sample_ai_ts_1.createSampleAi)({ brain, motherboard, now, status: () => aiStatus, delayMs: () => aiDelayMs, scripts: data.scripts });
+    const ai = (0, sample_ai_ts_1.createSampleAi)({
+        brain,
+        motherboard,
+        now,
+        status: () => aiStatus,
+        delayMs: () => aiDelayMs,
+        scripts: data.scripts,
+        serviceScripts: data.serviceScripts,
+        connectionWords: data.connectionWords,
+    });
     const outbound = (0, outbound_ts_1.createBlockedOutbound)();
     // The booking page is handed busy times alone: it has no way to ask Brain for a record.
     const booking = (0, sample_booking_ts_1.createSampleBooking)({ brain: { busyTimes: (query) => brain.busyTimes(query) }, motherboard, now });
@@ -3088,8 +3313,9 @@ exports.VIEW_LABEL = {
 __defs["src/core/store.ts"]=function(module,exports,require){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.AIM_SURE_PX = exports.AIM_DRIFT_PX = exports.AIM_LAST_PX = exports.AIM_NEAR_PX = exports.PRESS_GAP_MS = exports.ANNOUNCED = void 0;
+exports.PERSON_INPUT_MS = exports.AIM_SURE_PX = exports.AIM_DRIFT_PX = exports.AIM_LAST_PX = exports.AIM_NEAR_PX = exports.PRESS_GAP_MS = exports.ANNOUNCED = void 0;
 exports.visitPressKey = visitPressKey;
+exports.createScrollJudge = createScrollJudge;
 exports.createStore = createStore;
 const time_ts_1 = require("src/core/time.ts");
 const ai_ts_1 = require("src/seams/ai.ts");
@@ -3130,6 +3356,8 @@ exports.AIM_LAST_PX = 48;
  * The second tap of a double tap can land this far from the first, in screen pixels: a finger rolls
  * or slides between taps. Inside this distance, a press counts on another visit's CHECK IN or NOT
  * HERE YET only when the finger is squarely on it (AIM_SURE_PX), not on its edge or beside it.
+ * When the page around the workspace moved it between the two (rootShift), the distance counts on
+ * the screen, where the finger was, as well as on the workspace, where the drawing was.
  */
 exports.AIM_DRIFT_PX = 64;
 /** A pointer press at least this far inside a control, in screen pixels, is squarely on it. */
@@ -3206,6 +3434,63 @@ function aimedAt(last, point) {
     if (from && Math.hypot(point.x - from.x, point.y - from.y) <= exports.AIM_LAST_PX)
         return last.key;
     return null;
+}
+/**
+ * For this long after the person's input that may scroll (a wheel, a key that scrolls, a press on a
+ * scrollbar, a finger the browser took for panning), in ms, a box that moves moved for them, even
+ * while the workspace may be moving something after a press (ScrollJudge).
+ */
+exports.PERSON_INPUT_MS = 1000;
+function createScrollJudge(config) {
+    /** Where each box was when it was last seen to move; a box starts at its top left. */
+    const lastSeen = new WeakMap();
+    /** Moves of the workspace's own (or the browser's, on a press) that may still be under way. */
+    let moving = 0;
+    let smoothUntil = -Infinity;
+    let personUntil = -Infinity;
+    return {
+        personInput() {
+            personUntil = config.clock() + exports.PERSON_INPUT_MS;
+        },
+        workspaceMoves() {
+            moving += 1;
+            let over = false;
+            return () => {
+                if (over)
+                    return;
+                over = true;
+                moving -= 1;
+            };
+        },
+        workspaceScrolls(ms) {
+            smoothUntil = Math.max(smoothUntil, config.clock() + ms);
+        },
+        seen(box, judge = true) {
+            const was = lastSeen.get(box) ?? { top: 0, left: 0 };
+            const now = { top: box.scrollTop, left: box.scrollLeft };
+            const dy = now.top - was.top;
+            const dx = now.left - was.left;
+            const movedY = Math.abs(dy) >= 1;
+            const movedX = Math.abs(dx) >= 1;
+            if (!movedY && !movedX)
+                return 'still';
+            lastSeen.set(box, now);
+            if (!judge)
+                return 'moved';
+            const at = config.clock();
+            if (at < smoothUntil)
+                return 'moved';
+            if (moving > 0 && at >= personUntil)
+                return 'moved';
+            const pulledY = dy < 0 && now.top >= box.scrollHeight - box.clientHeight - 1;
+            const pulledX = dx < 0 && now.left >= box.scrollWidth - box.clientWidth - 1;
+            if ((movedY && !pulledY) || (movedX && !pulledX)) {
+                config.scrolled();
+                return 'scrolled';
+            }
+            return 'moved';
+        },
+    };
 }
 function createStore(config) {
     const { ports } = config;
@@ -3506,12 +3791,12 @@ function createStore(config) {
      *                                                            the finger is not on it now (a tap
      *                                                            beside it that Chrome moved onto it): held
      *   (a), (c) on another visit's control, within AIM_DRIFT_PX  held, unless the finger is squarely on
-     *       of the last press                                    it (AIM_SURE_PX inside): the second tap
+     *       of the last press, on the workspace or on the screen it (AIM_SURE_PX inside): the second tap
      *                                                            of a double tap slides onto an edge
      *   (d) another control, and this press is on something else held
-     *   (e) the view or the open item changed, or the person     new
-     *       scrolled since (noteScrolled: the workspace tells
-     *       their scrolling from its own and the browser's)
+     *   (e) the view or the open item changed, or a scrolling    new
+     *       box moved since, not by the workspace or the browser
+     *       (noteScrolled, ScrollJudge)
      * A keyboard press lands on the focused control: once the person has moved focus it is new;
      * otherwise focus was moved for them, onto the pressed one's successor on the same visit, Today's
      * one CHECK IN slot, or the CHECK IN after a Calendar check-in, and that is the same press.
@@ -3550,9 +3835,13 @@ function createStore(config) {
          */
         const from = last.origin.point;
         const drifted = () => {
-            if (!point || !from || visitId === last.visitId)
+            if (!point || !from || !origin.point || visitId === last.visitId)
                 return false;
-            if (Math.hypot(point.x - from.x, point.y - from.y) > exports.AIM_DRIFT_PX)
+            // Near on the workspace, or near on the screen: after the page around the workspace scrolled,
+            // a second tap at the same spot on the screen lands somewhere else on the workspace.
+            const onWorkspace = Math.hypot(point.x - from.x, point.y - from.y);
+            const onScreen = Math.hypot(origin.point.x - from.x, origin.point.y - from.y);
+            if (Math.min(onWorkspace, onScreen) > exports.AIM_DRIFT_PX)
                 return false;
             return !now || insideBy(backRect(now.rect, shift), point) < exports.AIM_SURE_PX;
         };
@@ -5232,6 +5521,8 @@ function EventSide({ item, props }) {
     const event = item.event;
     const visit = item.visit;
     const prov = event.provenance;
+    // The channel this came by, when it is stale, offline or unknown: newer messages may not be here.
+    const channel = state.notices.find((notice) => notice.connectionId === event.connectionId) ?? null;
     return ((0, vdom_ts_1.h)("div", { class: "context__item" },
         event.attachment ? ((0, vdom_ts_1.h)(demo_photo_tsx_1.DemoPhoto, { key: "photo", attachment: event.attachment })) : ((0, vdom_ts_1.h)("p", { class: "quote", key: "quote" },
             "\u201C",
@@ -5276,7 +5567,15 @@ function EventSide({ item, props }) {
             (0, vdom_ts_1.h)("dd", null,
                 (0, time_ts_1.formatWhen)(prov.checkedAt, state.now),
                 " by ",
-                prov.recordedBy),
+                prov.recordedBy,
+                channel ? '.' : '',
+                channel ? ((0, vdom_ts_1.h)("span", { class: "facts__conn", key: "connection", "data-connection-id": channel.connectionId, "data-connection-state": channel.state },
+                    (0, vdom_ts_1.h)("span", { class: "state" },
+                        (0, vdom_ts_1.h)(icons_tsx_1.Mark, { kind: icons_tsx_1.STATE_MARK[channel.state] }),
+                        words_ts_1.STATE_WORD[channel.state],
+                        (0, vdom_ts_1.h)("span", { class: "vh" }, ".")),
+                    ' ',
+                    channel.affectsWork)) : null),
             (0, vdom_ts_1.h)("dt", null, "Data"),
             (0, vdom_ts_1.h)("dd", null, prov.mode === 'demo' ? 'Demo' : 'Live')),
         (0, vdom_ts_1.h)(HandleMatches, { item: item }),
@@ -7006,7 +7305,7 @@ __defs["src/ui/styles/sheet.css"]=function(module,exports,require){
 module.exports = { __esModule: true, default: "/*\n * The sheet: statements stacked in rank order. Every statement is a row with the same three\n * alignments — marks at the left, the sentence in the middle, its one verb at the right.\n *\n *   when   | say .......................\n *   state  | detail              | verb\n */\n\n.sheet {\n  display: flex;\n  flex-direction: column;\n  gap: var(--gap-row);\n  max-width: 1360px;\n}\n\n.row {\n  display: grid;\n  grid-template-columns: var(--col-marks) minmax(0, 1fr) var(--col-verbs);\n  grid-template-areas:\n    'when say say'\n    'state detail verb';\n  column-gap: 0;\n  row-gap: 14px;\n  align-items: start;\n}\n\n.row__when {\n  grid-area: when;\n  align-self: end;\n  padding-right: 20px;\n  padding-bottom: 0.5em;\n}\n\n.row--1 .row__when {\n  padding-bottom: 1.1em;\n}\n\n.row__say {\n  grid-area: say;\n  min-width: 0;\n}\n\n.row__state {\n  grid-area: state;\n  padding-right: 20px;\n  min-width: 0;\n}\n\n.row__detail {\n  grid-area: detail;\n  min-width: 0;\n  /* A quoted message may hold a long link: it wraps rather than widen the row. */\n  overflow-wrap: anywhere;\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  padding-right: 40px;\n  max-width: 880px;\n}\n\n.row__lists {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  /* Its own width decides where NOT HERE YET goes, whatever the screen around it. */\n  container: lists / inline-size;\n}\n\n.row__verb {\n  grid-area: verb;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n\n/* Who is here: each line ends in its own NOT HERE YET. */\n.times--here {\n  /* NOT HERE YET's height; a phone's is taller (below). */\n  --verb-h: 36px;\n  grid-template-columns: max-content max-content minmax(0, 1fr) auto;\n  row-gap: 6px;\n}\n\n/* A held press is said under its sentence, across the sentence and verb columns. */\n.times--here .held-press {\n  grid-column: 3 / -1;\n  margin: 0 0 6px;\n}\n\n/* The button is taller than a line of text. Each row is as tall as its button, and the sentence's\n   first line is centred on the button, so no button reaches into the row above or below. */\n.times--here .times__lead,\n.times--here .times__time,\n.times--here .times__what {\n  padding-top: max(0px, calc((var(--verb-h) - 1.5em) / 2));\n  padding-top: max(0px, calc((var(--verb-h) - 1lh) / 2));\n}\n\n.times__verb {\n  align-self: start;\n  padding-left: 8px;\n}\n\n/* Too narrow for the sentence and the button side by side: the button goes under its sentence. */\n@container lists (max-width: 499px) {\n  .times--here {\n    grid-template-columns: max-content max-content minmax(0, 1fr);\n    row-gap: 2px;\n  }\n\n  .times--here .times__lead,\n  .times--here .times__time,\n  .times--here .times__what {\n    padding-top: 0;\n  }\n\n  .times--here .times__verb {\n    grid-column: 3;\n    justify-self: start;\n    padding: 2px 0 8px;\n  }\n}\n\n/* Notices are one line: mark | what it means for the desk. */\n.notices {\n  display: flex;\n  flex-direction: column;\n  gap: 16px;\n}\n\n.row--4 {\n  grid-template-areas:\n    'when say say'\n    '. detail detail';\n  row-gap: 4px;\n  align-items: baseline;\n}\n\n.row--4 .row__when {\n  align-self: baseline;\n  padding-bottom: 0;\n}\n\n.row--4 .row__say {\n  max-width: 880px;\n}\n\n.sheet__foot {\n  padding-left: var(--col-marks);\n}\n\n/* The photo thumbnail is a way in, so it is a button. */\n.thumb {\n  display: block;\n  width: 100%;\n  max-width: 132px;\n  padding: 0;\n  border: 0;\n  background: none;\n  cursor: pointer;\n  text-align: left;\n}\n\n.thumb:focus-visible {\n  outline: 3px solid var(--ink);\n  outline-offset: 3px;\n}\n\n/* ---------- demo photo ---------- */\n\n.demo-photo {\n  display: block;\n  margin: 0;\n}\n\n.demo-photo__frame {\n  border: 2px solid var(--ink);\n  background: var(--wash);\n  line-height: 0;\n  overflow: hidden;\n}\n\n.demo-photo__art {\n  display: block;\n  width: 100%;\n  height: auto;\n  aspect-ratio: 320 / 220;\n}\n\n.demo-photo__mark {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  margin-top: 6px;\n  font-size: var(--t-small);\n  color: var(--graphite);\n  line-height: 1.2;\n}\n\n.demo-photo--large .demo-photo__mark {\n  color: var(--ink);\n  font-weight: 650;\n}\n\n/* ---------- answers asked with nothing open ---------- */\n\n.desk-answers {\n  margin-top: var(--gap-row);\n  padding-top: 24px;\n  padding-left: var(--col-marks);\n  border-top: var(--rule-dash);\n  max-width: 1360px;\n}\n\n/* ---------- narrow: one column, verb full width under its statement ---------- */\n\n@container uos (max-width: 699px) {\n  .row {\n    grid-template-columns: minmax(0, 1fr);\n    grid-template-areas:\n      'say'\n      'when'\n      'state'\n      'detail'\n      'verb';\n    row-gap: 8px;\n  }\n\n  .row__when,\n  .row--1 .row__when {\n    align-self: start;\n    padding: 0;\n    color: var(--graphite);\n  }\n\n  /* State and time share one line under the sentence. */\n  .row--1 {\n    grid-template-columns: auto minmax(0, 1fr);\n    grid-template-areas:\n      'say say'\n      'state when'\n      'detail detail'\n      'verb verb';\n    column-gap: 12px;\n  }\n\n  .row--1 .row__when {\n    align-self: baseline;\n  }\n\n  .row__state {\n    padding: 0;\n  }\n\n  .row__detail {\n    padding-right: 0;\n  }\n\n  .row__verb {\n    margin-top: 6px;\n  }\n\n  .row--1 .btn--tall {\n    min-height: 54px;\n  }\n\n  /* The newest arrival keeps its picture beside the sentence. */\n  .row--2 {\n    grid-template-columns: minmax(0, 1fr) auto;\n    grid-template-areas:\n      'when when'\n      'say state'\n      'detail detail'\n      'verb verb';\n    column-gap: 12px;\n  }\n\n  .row--2 .thumb {\n    width: 84px;\n  }\n\n  .row--2 .demo-photo--thumb .demo-photo__mark span {\n    font-size: 12px;\n  }\n\n  /* The review statement keeps its verb beside it. */\n  .row--3 {\n    grid-template-columns: minmax(0, 1fr) auto;\n    grid-template-areas:\n      'say verb'\n      'when verb'\n      'detail detail';\n    column-gap: 12px;\n    align-items: center;\n  }\n\n  .row--3 .row__state {\n    display: none;\n  }\n\n  .row--3 .row__verb {\n    margin-top: 0;\n  }\n\n  .row--3 .btn--block {\n    width: auto;\n  }\n\n  /* Notice sentences share one left edge whatever the state word (Stale, Offline, Unknown), and\n     an owner's System link sits under its own sentence. */\n  .notices {\n    display: grid;\n    grid-template-columns: max-content minmax(0, 1fr);\n    column-gap: 12px;\n    row-gap: 16px;\n  }\n\n  .row--4 {\n    grid-template-columns: auto minmax(0, 1fr);\n    grid-template-areas:\n      'when say'\n      '.    detail';\n    column-gap: 12px;\n  }\n\n  .notices .row--4 {\n    grid-column: 1 / -1;\n    grid-template-columns: subgrid;\n  }\n\n  .row--4 .row__when {\n    color: var(--ink);\n  }\n\n  .sheet__foot,\n  .desk-answers {\n    padding-left: 0;\n  }\n\n  .times {\n    column-gap: 9px;\n  }\n\n  .times__row--roomy {\n    display: none;\n  }\n\n  .times__row--compact {\n    display: grid;\n  }\n\n  /* On a phone NOT HERE YET is a size a thumb can hit. */\n  .times--here {\n    --verb-h: 40px;\n  }\n\n  .times--here .btn--small {\n    min-height: var(--verb-h);\n  }\n\n  .row--2 .row__when {\n    color: var(--ink);\n  }\n\n  /* The count, the sentence and the verb are enough on a phone; the list is one tap away. */\n  .row--3 .times {\n    display: none;\n  }\n}\n\n/* ---------- short: three statements side by side, verbs on one line ---------- */\n\n@container uos (min-width: 700px) and (max-height: 519px) {\n  .sheet--today {\n    display: grid;\n    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.05fr) minmax(0, 0.8fr);\n    column-gap: 26px;\n    row-gap: 8px;\n    align-items: stretch;\n    max-width: none;\n  }\n\n  .sheet--today .row {\n    display: flex;\n    flex-direction: column;\n    gap: 5px;\n    min-width: 0;\n  }\n\n  .sheet--today .row__when,\n  .sheet--today .row--1 .row__when {\n    order: 2;\n    align-self: start;\n    padding: 0;\n    color: var(--graphite);\n  }\n\n  .sheet--today .row__say {\n    order: 1;\n  }\n\n  .sheet--today .row__state {\n    order: 3;\n    padding: 0;\n  }\n\n  /* With so little height the verb sits right under its sentence, above the detail. */\n  .sheet--today .row__verb {\n    order: 4;\n    padding: 4px 0 6px;\n  }\n\n  /* The row is a column here, and its parts keep only the width their content asks for. The\n     detail holds the visit lists, whose width is set by the room around them (a size container),\n     so it takes the row's whole width, whether or not a sentence comes before the lists. */\n  .sheet--today .row__detail {\n    order: 5;\n    align-self: stretch;\n    padding-right: 0;\n  }\n\n  .sheet--today .times__row--roomy {\n    display: none;\n  }\n\n  .sheet--today .times__row--compact {\n    display: grid;\n  }\n\n  .sheet--today .row--2 .row__when {\n    color: var(--ink);\n  }\n\n  .sheet--today .row--1 .btn--tall {\n    min-height: var(--tap);\n  }\n\n  .sheet--today .row--2 .row__state {\n    display: none;\n  }\n\n  .sheet--today .notices,\n  .sheet--today .sheet__foot {\n    grid-column: 1 / -1;\n  }\n\n  .sheet--today .notices {\n    gap: 4px;\n  }\n\n  .sheet--today .row--4 {\n    display: grid;\n    grid-template-columns: auto minmax(0, 1fr);\n    grid-template-areas: 'when say' '. detail';\n    column-gap: 12px;\n    row-gap: 0;\n  }\n\n  .sheet--today .row--4 .row__when {\n    order: 0;\n    color: var(--ink);\n    align-self: baseline;\n  }\n\n  .sheet--today .row--4 .row__say {\n    max-width: none;\n  }\n\n  .sheet__foot,\n  .desk-answers {\n    padding-left: 0;\n  }\n\n  .times {\n    column-gap: 8px;\n    line-height: 1.4;\n  }\n}\n" };
 };
 __defs["src/ui/styles/item.css"]=function(module,exports,require){
-module.exports = { __esModule: true, default: "/* An item in context: the item at the left, UPLIFT AI beside it behind a dashed rule. */\n\n.context-page {\n  max-width: 1360px;\n}\n\n.context__back {\n  margin-bottom: 10px;\n}\n\n.context__back .link {\n  display: inline-flex;\n  align-items: center;\n  min-height: 32px;\n}\n\n.context__title {\n  margin-bottom: clamp(16px, 2.4cqh, 28px);\n  max-width: 22em;\n}\n\n.context {\n  display: grid;\n  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1fr);\n  align-items: start;\n}\n\n.context__item {\n  display: flex;\n  flex-direction: column;\n  gap: 18px;\n  padding-right: clamp(28px, 4cqw, 56px);\n  min-width: 0;\n}\n\n/*\n * Each side answers to its own width, whatever the window: a line of text and its verb sit side\n * by side while the side is wide enough, and the verb goes under its text when it is not.\n * Inside a side, cqw and cqi are the side's width, not the desk's.\n */\n.context__item,\n.context__ai {\n  container: side / inline-size;\n}\n\n.context__item .demo-photo--large {\n  max-width: clamp(260px, 44cqh, 420px);\n}\n\n.context__block {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.context__label {\n  font-size: var(--t-body);\n  font-weight: 400;\n  color: var(--graphite);\n}\n\n/* Text first, its verb after it: the text takes the room that is left, the verb its full label. */\n.linked {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: center;\n  column-gap: 20px;\n  row-gap: 10px;\n}\n\n/* Too narrow for the text and the verb side by side: the verb goes under its text. */\n@container side (max-width: 439px) {\n  .linked {\n    grid-template-columns: minmax(0, 1fr);\n  }\n\n  .linked > .btn {\n    justify-self: start;\n  }\n}\n\n.quote {\n  /* The subhead size, measured against the side it sits in (the type tokens measure the desk). */\n  font-size: clamp(24px, 5.4cqi, 28px);\n  font-weight: 600;\n  letter-spacing: -0.02em;\n  line-height: 1.2;\n  padding: 18px 20px;\n  background: var(--wash);\n  border-left: 2px solid var(--ink);\n  text-wrap: pretty;\n  /* A pasted link has nothing to break at: it wraps inside the box rather than run out of it. */\n  min-width: 0;\n  overflow-wrap: anywhere;\n}\n\n.duplicate {\n  padding: 12px 14px;\n  border: var(--rule-dash);\n}\n\n/* The dashed rule: everything to its right is provisional until a person acts on it. */\n.context__ai {\n  min-width: 0;\n  padding-left: clamp(20px, 2.2cqw, 32px);\n  border-left: var(--rule-dash);\n  align-self: stretch;\n}\n\n.context__ask {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-start;\n  gap: 14px;\n  max-width: 34em;\n}\n\n@container uos (max-width: 699px) {\n  .context {\n    grid-template-columns: minmax(0, 1fr);\n    row-gap: 22px;\n  }\n\n  .context__item {\n    padding-right: 0;\n    gap: 14px;\n  }\n\n  .context__ai {\n    padding-left: 0;\n    padding-top: 18px;\n    border-left: 0;\n    border-top: var(--rule-dash);\n  }\n\n  .linked {\n    grid-template-columns: minmax(0, 1fr);\n  }\n\n  .linked .btn {\n    width: 100%;\n  }\n\n  .quote {\n    font-size: clamp(22px, 7cqi, 26px);\n  }\n\n  .facts {\n    column-gap: 14px;\n  }\n}\n\n@container uos (min-width: 700px) and (max-height: 519px) {\n  .context__back {\n    margin-bottom: 2px;\n  }\n\n  .context__title {\n    margin-bottom: 10px;\n  }\n\n  .context {\n    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr);\n  }\n\n  .context__item {\n    gap: 10px;\n    padding-right: 24px;\n  }\n\n  .context__item .demo-photo--large {\n    max-width: 210px;\n  }\n\n  .quote {\n    padding: 10px 12px;\n    font-size: clamp(20px, 7.2cqi, 22px);\n  }\n}\n" };
+module.exports = { __esModule: true, default: "/* An item in context: the item at the left, UPLIFT AI beside it behind a dashed rule. */\n\n.context-page {\n  max-width: 1360px;\n}\n\n.context__back {\n  margin-bottom: 10px;\n}\n\n.context__back .link {\n  display: inline-flex;\n  align-items: center;\n  min-height: 32px;\n}\n\n.context__title {\n  margin-bottom: clamp(16px, 2.4cqh, 28px);\n  max-width: 22em;\n}\n\n.context {\n  display: grid;\n  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1fr);\n  align-items: start;\n}\n\n.context__item {\n  display: flex;\n  flex-direction: column;\n  gap: 18px;\n  padding-right: clamp(28px, 4cqw, 56px);\n  min-width: 0;\n}\n\n/*\n * Each side answers to its own width, whatever the window: a line of text and its verb sit side\n * by side while the side is wide enough, and the verb goes under its text when it is not.\n * Inside a side, cqw and cqi are the side's width, not the desk's.\n */\n.context__item,\n.context__ai {\n  container: side / inline-size;\n}\n\n.context__item .demo-photo--large {\n  max-width: clamp(260px, 44cqh, 420px);\n}\n\n.context__block {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.context__label {\n  font-size: var(--t-body);\n  font-weight: 400;\n  color: var(--graphite);\n}\n\n/* Text first, its verb after it: the text takes the room that is left, the verb its full label. */\n.linked {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: center;\n  column-gap: 20px;\n  row-gap: 10px;\n}\n\n/* Too narrow for the text and the verb side by side: the verb goes under its text. */\n@container side (max-width: 439px) {\n  .linked {\n    grid-template-columns: minmax(0, 1fr);\n  }\n\n  .linked > .btn {\n    justify-self: start;\n  }\n}\n\n.quote {\n  /* The subhead size, measured against the side it sits in (the type tokens measure the desk). */\n  font-size: clamp(24px, 5.4cqi, 28px);\n  font-weight: 600;\n  letter-spacing: -0.02em;\n  line-height: 1.2;\n  padding: 18px 20px;\n  background: var(--wash);\n  border-left: 2px solid var(--ink);\n  text-wrap: pretty;\n  /* A pasted link has nothing to break at: it wraps inside the box rather than run out of it. */\n  min-width: 0;\n  overflow-wrap: anywhere;\n}\n\n.duplicate {\n  padding: 12px 14px;\n  border: var(--rule-dash);\n}\n\n/* The dashed rule: everything to its right is provisional until a person acts on it. */\n.context__ai {\n  min-width: 0;\n  padding-left: clamp(20px, 2.2cqw, 32px);\n  border-left: var(--rule-dash);\n  align-self: stretch;\n}\n\n.context__ask {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-start;\n  gap: 14px;\n  max-width: 34em;\n}\n\n@container uos (max-width: 699px) {\n  .context {\n    grid-template-columns: minmax(0, 1fr);\n    row-gap: 22px;\n  }\n\n  .context__item {\n    padding-right: 0;\n    gap: 14px;\n  }\n\n  .context__ai {\n    padding-left: 0;\n    padding-top: 18px;\n    border-left: 0;\n    border-top: var(--rule-dash);\n  }\n\n  .linked {\n    grid-template-columns: minmax(0, 1fr);\n  }\n\n  .linked .btn {\n    width: 100%;\n  }\n\n  .quote {\n    font-size: clamp(22px, 7cqi, 26px);\n  }\n\n  .facts {\n    column-gap: 14px;\n  }\n}\n\n@container uos (min-width: 700px) and (max-height: 519px) {\n  .context__back {\n    margin-bottom: 2px;\n  }\n\n  .context__title {\n    margin-bottom: 10px;\n  }\n\n  .context {\n    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr);\n  }\n\n  .context__item {\n    gap: 10px;\n    padding-right: 24px;\n  }\n\n  .context__item .demo-photo--large {\n    max-width: 210px;\n  }\n\n  .quote {\n    padding: 10px 12px;\n    font-size: clamp(20px, 7.2cqi, 22px);\n  }\n}\n\n/* The channel an arrival came by, when it is stale, offline or unknown, beside its Checked time. */\n.facts__conn {\n  display: block;\n  margin-top: 4px;\n  max-width: 60ch;\n  text-wrap: pretty;\n}\n\n.facts__conn .state {\n  margin-right: 2px;\n}\n" };
 };
 __defs["src/ui/styles/ai.css"]=function(module,exports,require){
 module.exports = { __esModule: true, default: "/* UPLIFT AI answers: on record (solid marks), missing (dashed marks), next step (a draft). */\n\n.answers {\n  display: flex;\n  flex-direction: column;\n  gap: 28px;\n}\n\n.turn {\n  display: flex;\n  flex-direction: column;\n  gap: 14px;\n  scroll-margin: 16px;\n}\n\n.turn + .turn {\n  padding-top: 24px;\n  border-top: var(--rule-hair);\n}\n\n.turn__head {\n  display: grid;\n  grid-template-columns: auto minmax(0, 1fr);\n  column-gap: 12px;\n  align-items: start;\n}\n\n.turn__head .cloud {\n  margin-top: 1px;\n}\n\n.turn__title {\n  min-width: 0;\n  font-size: var(--t-body);\n  line-height: 1.4;\n  overflow-wrap: anywhere;\n}\n\n.turn__title b {\n  font-weight: 750;\n}\n\n.turn__held {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-start;\n  gap: 12px;\n}\n\n.turn__provider {\n  max-width: 46em;\n}\n\n.brief {\n  display: grid;\n  grid-template-columns: minmax(84px, max-content) minmax(0, 1fr);\n  column-gap: 20px;\n  row-gap: 16px;\n  margin: 0;\n  font-size: var(--t-body);\n  line-height: 1.5;\n}\n\n.brief__label {\n  color: var(--graphite);\n}\n\n/* What UPLIFT AI says may quote a long link: every line wraps inside its column. */\n.brief__lines {\n  min-width: 0;\n  overflow-wrap: anywhere;\n}\n\n.brief__lines > ul {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n\n.brief__line {\n  display: grid;\n  grid-template-columns: auto minmax(0, 1fr);\n  column-gap: 10px;\n  align-items: start;\n}\n\n.brief__line > .mark {\n  margin-top: 0.42em;\n}\n\np.brief__line {\n  display: block;\n}\n\n.brief__text {\n  min-width: 0;\n  overflow-wrap: anywhere;\n}\n\n.brief__source .link {\n  color: var(--graphite);\n}\n\n.evidence {\n  margin: 8px 0 10px;\n  padding: 10px 12px;\n  background: var(--wash);\n  font-size: var(--t-small);\n  line-height: 1.5;\n}\n\n.facts--fine {\n  font-size: var(--t-small);\n  row-gap: 1px;\n}\n\n/* ---------- the draft ---------- */\n\n.draft {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  /* Its own width decides whether QUEUE FOR REVIEW sits beside its line or under it. */\n  container: draft / inline-size;\n}\n\n.draft__status {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  column-gap: 10px;\n  row-gap: 4px;\n}\n\n.draft__field {\n  min-height: 104px;\n}\n\n.draft__text {\n  padding: 12px 14px;\n  border: 2px solid var(--ink);\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n}\n\n/* What queuing does, then the verb: the text takes the room that is left, the verb its full label. */\n.draft__go {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  column-gap: 20px;\n  row-gap: 10px;\n  align-items: center;\n}\n\n/* Too narrow for both side by side: the verb goes under its text. */\n@container draft (max-width: 439px) {\n  .draft__go {\n    grid-template-columns: minmax(0, 1fr);\n  }\n\n  .draft__go > .btn {\n    justify-self: start;\n  }\n}\n\n/* The AI side of an item too narrow for a label column (a tablet held upright): labels go above. */\n@container side (max-width: 439px) {\n  .brief {\n    grid-template-columns: minmax(0, 1fr);\n    row-gap: 4px;\n  }\n\n  .brief__label {\n    margin-top: 10px;\n    font-size: var(--t-small);\n  }\n}\n\n@container uos (max-width: 699px) {\n  .brief {\n    grid-template-columns: minmax(0, 1fr);\n    row-gap: 4px;\n  }\n\n  .brief__label {\n    margin-top: 10px;\n    font-size: var(--t-small);\n  }\n\n  .draft__go {\n    grid-template-columns: minmax(0, 1fr);\n  }\n\n  .draft__go .btn {\n    width: 100%;\n  }\n}\n\n@container uos (min-width: 700px) and (max-height: 519px) {\n  .answers {\n    gap: 16px;\n  }\n\n  .turn {\n    gap: 8px;\n  }\n\n  .brief {\n    row-gap: 8px;\n    column-gap: 14px;\n  }\n\n  .draft__field {\n    min-height: 76px;\n  }\n}\n" };
@@ -7144,120 +7443,38 @@ function mountUpliftOS(host, options = {}) {
         event.preventDefault();
         event.stopPropagation();
     }, true);
-    // The person's own scrolling, and only theirs: after it, what was drawn at the last CHECK IN or NOT
-    // HERE YET is somewhere else, and the next press is on what they see now (store.ts, noteScrolled).
-    // Scroll positions are not compared: the browser can move a view by itself, and a double tap must
-    // stay one press then. A wheel; a finger or pen dragged more than DRAG_PX; a key that scrolls,
-    // outside a text field (Space only away from a control, where it would press it); the scrollbar.
-    const DRAG_PX = 10;
-    const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown']);
-    /** Where the finger or pen that is down came down; null when none is. */
-    let dragFrom = null;
-    function dragged(x, y) {
-        if (dragFrom && Math.hypot(x - dragFrom.x, y - dragFrom.y) > DRAG_PX)
-            store.noteScrolled();
-    }
-    /** A press on a scrolling box's own scrollbar: past its padding box, inside its border box. */
-    function onScrollbar(event) {
-        const el = event.target;
-        if (!(el instanceof HTMLElement))
-            return false;
-        const scrolls = (overflow) => overflow === 'auto' || overflow === 'scroll';
-        const style = getComputedStyle(el);
-        const box = el.getBoundingClientRect();
-        const x = event.clientX - box.left - el.clientLeft;
-        const y = event.clientY - box.top - el.clientTop;
-        return (scrolls(style.overflowY) && el.scrollHeight > el.clientHeight && x >= el.clientWidth) || (scrolls(style.overflowX) && el.scrollWidth > el.clientWidth && y >= el.clientHeight);
-    }
-    // Where a finger came down, before Chrome moves the tap onto the nearest control (press.tsx, pressPoint).
-    container.addEventListener('pointerdown', (event) => {
-        (0, press_tsx_1.notePointerDown)(container, event);
-        if (event.pointerType !== 'mouse')
-            dragFrom = { x: event.clientX, y: event.clientY };
-        if (onScrollbar(event))
-            store.noteScrolled();
-    }, true);
-    container.addEventListener('wheel', () => store.noteScrolled(), { capture: true, passive: true });
-    container.addEventListener('touchstart', (event) => {
-        const touch = event.touches[0];
-        if (touch)
-            dragFrom = { x: touch.clientX, y: touch.clientY };
-    }, { capture: true, passive: true });
-    container.addEventListener('touchmove', (event) => {
-        const touch = event.touches[0];
-        if (touch)
-            dragged(touch.clientX, touch.clientY);
-    }, { capture: true, passive: true });
-    container.addEventListener('pointermove', (event) => {
-        if (event.pointerType !== 'mouse' && event.buttons !== 0)
-            dragged(event.clientX, event.clientY);
-    }, { capture: true, passive: true });
-    container.addEventListener('touchend', (event) => {
-        if (event.touches.length === 0)
-            dragFrom = null;
-    }, { capture: true, passive: true });
-    container.addEventListener('pointerup', (event) => {
-        if (event.pointerType !== 'mouse')
-            dragFrom = null;
-    }, true);
-    container.addEventListener('keydown', (event) => {
-        const target = event.target instanceof Element ? event.target : null;
-        const typing = !!target?.closest('input, textarea, select, [contenteditable]');
-        if (SCROLL_KEYS.has(event.key) ? !typing : event.key === ' ' && !target?.closest(press_tsx_1.PRESSABLE))
-            store.noteScrolled();
-    }, true);
-    // Scrolling done for the person, with none of their input reaching the workspace: a screen reader
-    // moving to a control off the screen, find in page, a page driven for them. The view then shows
-    // something else, and their next press is on what it shows, as after their own scrolling. Two
-    // kinds of scrolling are never theirs, and never let a double tap through:
-    //  - the workspace's own: a redraw, keepPlace, the focus it places (ownMoves). A scroll it causes
-    //    is reported in one of the next two frames. The same holds at each step of a press (pointer
-    //    down, mouse down, focus, click), as the browser may scroll a control into view as it takes
-    //    focus.
-    //  - the browser's own: a box that got shorter than where it was scrolled to is pulled back to
-    //    its new end. Scroll anchoring is off (shell.css), so the browser moves a view no other way.
-    // A scroll is often reported only after the press that follows it, so when a press starts the
-    // scrolling boxes are read as they are (catchUp), before the store judges it.
+    // The person scrolled when a scrolling box in the workspace moved by 1 px or more, and the move was
+    // neither the workspace's own nor the browser's (store.ts, createScrollJudge). After it, what was
+    // drawn at the last CHECK IN or NOT HERE YET is somewhere else, and the next press is on what they
+    // see now (store.ts, noteScrolled). It covers scrolling done for them too, with none of their input
+    // reaching the workspace: a screen reader moving to a control off the screen, find in page.
+    //  - The workspace's own moves never count. Every redraw checks the boxes as it starts and records,
+    //    without a verdict, where it leaves them (flush). A scroll it causes is reported in one of the
+    //    next two frames, and the same holds at each step of a press (pointer down, mouse down, focus,
+    //    click), as the browser may scroll a control into view as it takes focus (workspaceMoves). Its
+    //    smooth scroll gets SMOOTH_SCROLL_MS.
+    //  - The browser's own never count: a box that got shorter than where it was scrolled to is pulled
+    //    back to its new end. Scroll anchoring is off (shell.css), so the browser moves a box no other way.
+    // A scroll is often reported only after the press that follows it, so when a press starts the boxes
+    // are read as they are (catchUp), before the store judges it.
     /** Longest a smooth scroll of the workspace's own runs, in ms (Chrome's take at most about 700). */
     const SMOOTH_SCROLL_MS = 1000;
-    /** The last scroll position seen of each box that scrolled; a box starts at the top left. */
-    const scrolledTo = new WeakMap();
+    const scrolls = (0, store_ts_1.createScrollJudge)({ clock: () => performance.now(), scrolled: () => store.noteScrolled() });
     /** The boxes that have scrolled, while they are drawn. */
     const scrollers = new Set();
-    /** Moves of the workspace's own whose scrolls may not have been reported yet. */
-    let ownMoves = 0;
-    /** Until when (performance.now) a smooth scroll of the workspace's own may still be running. */
-    let ownMovesUntil = -Infinity;
     /** The workspace, or the browser on a press, is about to move something: what scrolls in the next two frames is not the person's doing. */
     function workspaceMoves(smoothMs = 0) {
         if (smoothMs > 0)
-            ownMovesUntil = Math.max(ownMovesUntil, performance.now() + smoothMs);
+            scrolls.workspaceScrolls(smoothMs);
         if (typeof requestAnimationFrame !== 'function')
             return;
-        ownMoves += 1;
-        requestAnimationFrame(() => requestAnimationFrame(() => (ownMoves -= 1)));
+        const over = scrolls.workspaceMoves();
+        requestAnimationFrame(() => requestAnimationFrame(over));
     }
-    /**
-     * A box is where it is now. When it scrolled since it was last seen and `judge` is set, and
-     * neither the workspace nor the browser did it, the person's view moved (store.noteScrolled).
-     */
+    /** A box is where it is now (store.ts, ScrollJudge.seen). `judge` false: the workspace moved it. */
     function scrolledBox(box, judge = true) {
-        const was = scrolledTo.get(box) ?? { top: 0, left: 0 };
-        const now = { top: box.scrollTop, left: box.scrollLeft };
-        const dy = now.top - was.top;
-        const dx = now.left - was.left;
-        const movedY = Math.abs(dy) >= 1;
-        const movedX = Math.abs(dx) >= 1;
-        if (!movedY && !movedX)
-            return;
-        scrolledTo.set(box, now);
-        scrollers.add(box);
-        if (!judge || ownMoves > 0 || performance.now() < ownMovesUntil)
-            return;
-        const pulledY = dy < 0 && now.top >= box.scrollHeight - box.clientHeight - 1;
-        const pulledX = dx < 0 && now.left >= box.scrollWidth - box.clientWidth - 1;
-        if ((movedY && !pulledY) || (movedX && !pulledX))
-            store.noteScrolled();
+        if (scrolls.seen(box, judge) !== 'still')
+            scrollers.add(box);
     }
     /** Read every scrolling box as it is now: the view, the boxes around `from`, and any that scrolled before (see scrolledBox). */
     function catchUp(from, judge = true) {
@@ -7281,6 +7498,60 @@ function mountUpliftOS(host, options = {}) {
     for (const type of ['mousedown', 'focusin', 'click'])
         container.addEventListener(type, () => workspaceMoves(), true);
     container.addEventListener('scroll', (event) => event.target instanceof Element && scrolledBox(event.target), { capture: true, passive: true });
+    // The person's input that may scroll: a wheel; a key that scrolls, outside a text field (Space only
+    // away from a control, where it would press it); a press on a scrollbar; a finger or pen the browser
+    // took for panning (pointercancel), and the fling after it. It marks nothing by itself: a wheel at
+    // the end of a list, a finger that slides a little on a button (Chrome still clicks it), a press on
+    // a scrollbar that moves nothing leave everything where it was drawn. It only lets a box that moves
+    // in the next PERSON_INPUT_MS count as theirs while the workspace may be moving things (ScrollJudge).
+    const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown']);
+    /** The finger or pen that is down was taken for panning; its lift may start a fling. */
+    let panning = false;
+    /** A press on a scrolling box's own scrollbar: past its padding box, inside its border box. */
+    function onScrollbar(event) {
+        const el = event.target;
+        if (!(el instanceof HTMLElement))
+            return false;
+        const scrollable = (overflow) => overflow === 'auto' || overflow === 'scroll';
+        const style = getComputedStyle(el);
+        const box = el.getBoundingClientRect();
+        const x = event.clientX - box.left - el.clientLeft;
+        const y = event.clientY - box.top - el.clientTop;
+        return (scrollable(style.overflowY) && el.scrollHeight > el.clientHeight && x >= el.clientWidth) || (scrollable(style.overflowX) && el.scrollWidth > el.clientWidth && y >= el.clientHeight);
+    }
+    container.addEventListener('wheel', () => scrolls.personInput(), { capture: true, passive: true });
+    container.addEventListener('pointercancel', (event) => {
+        if (event.pointerType !== 'touch' && event.pointerType !== 'pen')
+            return;
+        panning = true;
+        scrolls.personInput();
+    }, true);
+    container.addEventListener('touchmove', (event) => {
+        // Chrome sends a touch move it will not let the page cancel once it is scrolling with it.
+        if (!event.cancelable)
+            scrolls.personInput();
+    }, { capture: true, passive: true });
+    container.addEventListener('touchend', (event) => {
+        if (!panning || event.touches.length > 0)
+            return;
+        panning = false;
+        scrolls.personInput();
+    }, { capture: true, passive: true });
+    container.addEventListener('keydown', (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        const typing = !!target?.closest('input, textarea, select, [contenteditable]');
+        if (SCROLL_KEYS.has(event.key) ? !typing : event.key === ' ' && !target?.closest(press_tsx_1.PRESSABLE))
+            scrolls.personInput();
+    }, true);
+    // Where a finger came down, before Chrome moves the tap onto the nearest control (press.tsx,
+    // pressPoint). A press on a scrollbar is the person's input that may scroll.
+    container.addEventListener('pointerdown', (event) => {
+        (0, press_tsx_1.notePointerDown)(container, event);
+        if (event.pointerType !== 'mouse')
+            panning = false;
+        if (onScrollbar(event))
+            scrolls.personInput();
+    }, true);
     // Enter lands on the focused control. When the person moves focus themselves (Tab, Shift+Tab, a
     // click) after a CHECK IN or NOT HERE YET, the next Enter is a press of its own; focus the
     // workspace moved for them (applyFocus) is not theirs.
@@ -10945,7 +11216,7 @@ function mountHandoff(rootEl) {
                 (0, vdom_ts_1.h)("ol", { class: "ho-steps" },
                     (0, vdom_ts_1.h)("li", null, "A demo photo arrives on Today with its channel and time."),
                     (0, vdom_ts_1.h)("li", null, "Open it. The photo stays beside the 12:30 visit it belongs to, one tap from the appointment."),
-                    (0, vdom_ts_1.h)("li", null, "Tap the cloud or GET BRIEF. UPLIFT AI states what is on record, each line with its source, says what is missing, and writes the next step as a draft."),
+                    (0, vdom_ts_1.h)("li", null, "Tap the cloud or GET BRIEF. UPLIFT AI states what is on record, each line with its source, says what is missing, and writes the next step as a draft. While a connection is stale, offline or unknown, it says what may be missing because of it."),
                     (0, vdom_ts_1.h)("li", null, "Edit the draft and QUEUE FOR REVIEW. Nothing is sent."),
                     (0, vdom_ts_1.h)("li", null, "In Review, see who proposed it and where it came from, then approve, return or dismiss it. Nothing is sent; the decision is kept in Brain."),
                     (0, vdom_ts_1.h)("li", null, "Signed in as owner, INSPECT SOURCE opens the photo\u2019s full provenance in System."))),

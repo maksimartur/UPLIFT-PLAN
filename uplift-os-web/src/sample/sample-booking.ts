@@ -326,7 +326,12 @@ export function createSampleBooking(options: SampleBookingOptions): BookingPort 
       const accepted: AcceptedRequest = taken.get(key) ?? { serviceId: service.id, artistId: artist?.id ?? null, slot, name, contact, note };
       const at = accepted.slot;
       const when = at ? `${weekdayOf(at.startsAt)}, ${formatShortDay(at.startsAt)} at ${formatClock(at.startsAt)}` : 'any time that suits the studio';
-      const withArtist = ARTISTS.find((a) => a.id === (at ? at.artistId : accepted.artistId)) ?? null;
+      /** The artist the customer picked; null for "Any artist". */
+      const picked = ARTISTS.find((a) => a.id === accepted.artistId) ?? null;
+      /** The artist of the time asked for; null when no time was chosen. */
+      const timeWith = at ? (ARTISTS.find((a) => a.id === at.artistId) ?? null) : null;
+      // "with Mika" when Mika was picked; "any artist. That time is with Mika." when the time chose her.
+      const who = picked ? `, with ${picked.name}.` : timeWith ? `, any artist. That time is with ${timeWith.name}.` : '.';
       const n = requestNumber(key);
       const now = options.now();
       const result = deliver({
@@ -334,12 +339,14 @@ export function createSampleBooking(options: SampleBookingOptions): BookingPort 
         channel: 'booking',
         connectionId: BOOKING_PAGE_ROUTE,
         from: { displayName: accepted.name, handle: accepted.contact, personId: null },
-        summary: `New request from the booking page: ${service.name.toLowerCase()}, ${when}${withArtist ? `, with ${withArtist.name}` : ''}.${accepted.note ? ` Note: ‘${accepted.note}’` : ''}`,
+        summary: `New request from the booking page: ${service.name.toLowerCase()}, ${when}${who}${accepted.note ? ` Note: ‘${accepted.note}’` : ''}`,
         attachment: null,
         linkedRecordIds: [],
         provenance: { sourceId: `bkp_req_${n}`, sourceLabel: PAGE_LABEL, observedAt: now, checkedAt: now, recordedBy: PAGE_LABEL, mode: 'demo' },
-        // What it asks for, as chosen, so the desk and UPLIFT AI read the request itself, not its sentence.
-        request: { service: service.name, startsAt: at ? at.startsAt : null, withStaff: withArtist ? withArtist.name : null, note: accepted.note },
+        // What it asks for, as chosen, so the desk and UPLIFT AI read the request itself, not its
+        // sentence. The artist picked and the artist of the time are kept apart: "Any artist" at a
+        // time with Mika did not ask for Mika.
+        request: { service: service.name, startsAt: at ? at.startsAt : null, withStaff: picked ? picked.name : null, timeWith: timeWith ? timeWith.name : null, note: accepted.note },
       });
       if (!result.ok) return result;
       if (!taken.has(key)) {

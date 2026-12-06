@@ -293,26 +293,34 @@ describe('Motherboard · R1 provenance on every intake event', () => {
 describe('Motherboard · R1 a visit request’s detail travels with its event', () => {
   test('R1: what a visit request asks for is kept with the event, as a copy; malformed detail is refused, not listed', async () => {
     const mb = emptyBoard();
-    const request = { service: 'Tattoo consult', startsAt: '2026-12-05T12:00', withStaff: 'Mika', note: '' };
+    const request = { service: 'Tattoo consult', startsAt: '2026-12-05T12:00', withStaff: 'Mika', timeWith: 'Mika', note: '' };
     const good = { ...delivery({ id: 'evt_req', sourceId: 'src_req' }), channel: 'booking' as const, request };
     assert.equal(mb.deliver(good).outcome, 'added');
     request.withStaff = 'changed after delivery';
     const [kept] = (await mb.listEvents({ role: 'staff', ids: ['evt_req'] })).events;
-    assert.deepEqual(kept!.request, { service: 'Tattoo consult', startsAt: '2026-12-05T12:00', withStaff: 'Mika', note: '' });
+    assert.deepEqual(kept!.request, { service: 'Tattoo consult', startsAt: '2026-12-05T12:00', withStaff: 'Mika', timeWith: 'Mika', note: '' });
     // Every other event carries none.
     assert.equal(mb.deliver(delivery({ id: 'evt_plain', sourceId: 'src_plain' })).outcome, 'added');
     const [plain] = (await mb.listEvents({ role: 'staff', ids: ['evt_plain'] })).events;
     assert.equal('request' in plain!, false);
 
     const letThrough: string[] = [];
+    const base = { service: 'Tattoo consult', startsAt: '2026-12-05T12:00', withStaff: 'Mika', timeWith: 'Mika', note: '' };
     const bad: unknown[] = [
       null,
       'Tattoo consult',
-      { ...request, service: '' },
-      { ...request, startsAt: 'noon' },
-      { ...request, startsAt: '2026-02-30T12:00' },
-      { ...request, withStaff: 7 },
-      { service: 'Tattoo consult', startsAt: null, withStaff: null },
+      { ...base, service: '' },
+      { ...base, startsAt: 'noon' },
+      { ...base, startsAt: '2026-02-30T12:00' },
+      { ...base, withStaff: 7 },
+      { service: 'Tattoo consult', startsAt: null, withStaff: null, timeWith: null },
+      // The artist picked and the artist of the time are both said, and must agree with each other and the time.
+      { service: 'Tattoo consult', startsAt: '2026-12-05T12:00', withStaff: null, note: '' },
+      { ...base, timeWith: 7 },
+      { ...base, timeWith: '  ' },
+      { ...base, withStaff: '' },
+      { ...base, startsAt: null, withStaff: null },
+      { ...base, withStaff: 'Jun' },
     ];
     for (const [i, detail] of bad.entries()) {
       const board = emptyBoard();
@@ -326,7 +334,12 @@ describe('Motherboard · R1 a visit request’s detail travels with its event', 
     assert.deepEqual(letThrough, [], 'these malformed request details were accepted');
     // Leaving it to the studio is a well-formed request: no time, no artist.
     const open = emptyBoard();
-    assert.equal(open.deliver({ ...delivery({ id: 'evt_open', sourceId: 'src_open' }), request: { service: 'Piercing', startsAt: null, withStaff: null, note: 'Second lobe' } }).outcome, 'added');
+    assert.equal(open.deliver({ ...delivery({ id: 'evt_open', sourceId: 'src_open' }), request: { service: 'Piercing', startsAt: null, withStaff: null, timeWith: null, note: 'Second lobe' } }).outcome, 'added');
+    // So is any artist at a time that is with Mika, and Jun asked for with the time left to the studio.
+    assert.equal(open.deliver({ ...delivery({ id: 'evt_any', sourceId: 'src_any' }), request: { ...base, withStaff: null } }).outcome, 'added');
+    assert.equal(open.deliver({ ...delivery({ id: 'evt_jun', sourceId: 'src_jun' }), request: { ...base, service: 'Piercing', startsAt: null, withStaff: 'Jun', timeWith: null } }).outcome, 'added');
+    const [any] = (await open.listEvents({ role: 'staff', ids: ['evt_any'] })).events;
+    assert.deepEqual(any!.request, { service: 'Tattoo consult', startsAt: '2026-12-05T12:00', withStaff: null, timeWith: 'Mika', note: '' });
   });
 });
 

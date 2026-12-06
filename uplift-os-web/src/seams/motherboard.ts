@@ -28,8 +28,14 @@ export interface VisitRequestDetail {
   service: string;
   /** The time asked for; null when the customer left it to the studio. */
   startsAt: Stamp | null;
-  /** The artist asked for, or the artist of the time chosen; null when none was chosen. */
+  /** The artist the customer picked; null when they chose "Any artist". */
   withStaff: string | null;
+  /**
+   * The artist of the time asked for; null when no time was chosen. Kept apart from `withStaff`:
+   * a request for any artist at a time that is with Mika did not ask for Mika. When both are set
+   * they name the same artist.
+   */
+  timeWith: string | null;
   /** The customer's note; empty when there is none. */
   note: string;
 }

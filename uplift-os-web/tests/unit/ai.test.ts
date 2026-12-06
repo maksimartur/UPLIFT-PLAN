@@ -11,7 +11,11 @@
  *   R7  the provider can only read
  *   R9  a slow provider does not lock the workspace
  *   R11 a visit request or message from the booking page gets a next step and a reply draft,
- *       sourced to the event, with what is missing said; the draft never says a visit is booked
+ *       sourced to the event, with what is missing said; the draft never says a visit is booked;
+ *       the artist picked and the artist of the time are kept apart; a studio decision for the
+ *       service asked for is stated and answered with
+ *   R12 while a connection is stale, offline or unknown, a brief, its draft and the proposal in
+ *       Review say what may be missing because of it, instead of reading as complete
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +29,8 @@ import type { AppointmentRecord, BrainPort, BrainQuery, BrainRecord, PersonRecor
 import type { IntakeDelivery, MotherboardPort } from '../../src/seams/motherboard.ts';
 import { buildDataset, DEMO_NOW, DEMO_OWNER, DEMO_STAFF, PHOTO_EVENT_ID, SCENARIOS } from '../../src/sample/data.ts';
 import type { Dataset, Scenario } from '../../src/sample/data.ts';
-import { createSampleAi, MESSAGE_NOT_ANSWERED, REQUEST_NOT_BOOKED } from '../../src/sample/sample-ai.ts';
+import { createSampleAi, MESSAGE_NOT_ANSWERED, REQUEST_NOT_BOOKED, SERVICE_RULE_UNREAD } from '../../src/sample/sample-ai.ts';
+import { createSampleBooking } from '../../src/sample/sample-booking.ts';
 import { createSampleBrain } from '../../src/sample/sample-brain.ts';
 import { createSampleMotherboard } from '../../src/sample/sample-motherboard.ts';
 import { createDemoWorld } from '../../src/sample/world.ts';
@@ -308,7 +313,16 @@ function rig(scenario: Scenario, tweak?: (data: Dataset) => void): Rig {
     subscribe: (l) => (motherboardCalls.push({ method: 'subscribe', arg: null }), motherboard.subscribe(l)),
   };
   let status: ProviderStatus = 'ready';
-  const ai = createSampleAi({ brain: watchedBrain, motherboard: watchedMotherboard, now, status: () => status, delayMs: () => 0, scripts: data.scripts });
+  const ai = createSampleAi({
+    brain: watchedBrain,
+    motherboard: watchedMotherboard,
+    now,
+    status: () => status,
+    delayMs: () => 0,
+    scripts: data.scripts,
+    serviceScripts: data.serviceScripts,
+    connectionWords: data.connectionWords,
+  });
   return {
     data,
     brain,
@@ -602,7 +616,7 @@ describe('UPLIFT AI · R3/R5 every item, every scenario, both roles', () => {
     assert.deepEqual(problems, []);
   });
 
-  test('R3/R7: the provider only ever reads — Brain with the "assistant" purpose, Motherboard events — and never writes, delivers or asks for the system map', async () => {
+  test('R3/R7: the provider only ever reads — Brain with the "assistant" purpose, Motherboard events and notices — and never writes, delivers or asks for the system map', async () => {
     for (const scenario of SCENARIOS) {
       const r = rig(scenario);
       r.motherboard.deliver(r.data.photo);
@@ -614,7 +628,9 @@ describe('UPLIFT AI · R3/R5 every item, every scenario, both roles', () => {
       assert.deepEqual([...new Set(r.brainCalls.map((c) => c.method))].filter((m) => m !== 'query'), [], 'only query() is ever called on Brain');
       const purposes = new Set(r.brainCalls.map((c) => (c.arg as BrainQuery).purpose));
       assert.deepEqual([...purposes].filter((p) => p !== 'assistant'), [], 'Brain is only ever asked with purpose "assistant"');
-      assert.deepEqual([...new Set(r.motherboardCalls.map((c) => c.method))].filter((m) => m !== 'listEvents'), [], 'only listEvents() is ever called on Motherboard');
+      // Notices are safe for every role (R4); events and notices are all the provider reads from Motherboard.
+      assert.deepEqual([...new Set(r.motherboardCalls.map((c) => c.method))].filter((m) => m !== 'listEvents' && m !== 'listNotices'), [], 'only listEvents() and listNotices() are ever called on Motherboard');
+      assert.ok(r.motherboardCalls.some((c) => c.method === 'listNotices'), 'R12: it reads where each connection stands before it briefs');
     }
   });
 
@@ -623,7 +639,8 @@ describe('UPLIFT AI · R3/R5 every item, every scenario, both roles', () => {
     r.motherboard.deliver(r.data.photo);
     for (const id of [...SAMPLE_ITEM_IDS, null]) await r.ai.ask({ role: 'staff', aboutItemId: id, text: BRIEF });
     const brainRoles = new Set(r.brainCalls.map((c) => (c.arg as BrainQuery).role));
-    const boardRoles = new Set(r.motherboardCalls.map((c) => (c.arg as { role: Role }).role));
+    // listNotices(role) takes the role itself; listEvents takes a query that carries it.
+    const boardRoles = new Set(r.motherboardCalls.map((c) => (c.method === 'listNotices' ? (c.arg as Role) : (c.arg as { role: Role }).role)));
     assert.deepEqual([...brainRoles], ['staff']);
     assert.deepEqual([...boardRoles], ['staff']);
   });
@@ -1393,7 +1410,7 @@ describe('UPLIFT AI · R11 booking-page requests and messages get a next step an
     return found;
   }
 
-  test('R11: a visit request states its service, day and time, artist and contact, each sourced to the event, and drafts a reply that does not say it is booked', async () => {
+  test('R11: a visit request for any artist states its service, day and time, that any artist will do and whose time it is, and contact, each sourced to the event, and drafts a reply that does not say it is booked', async () => {
     const world = demo('default');
     const slot = (await world.booking.openSlots({ serviceId: 'svc_tattoo_consult' }))[0]!;
     assert.equal(slot.startsAt, '2026-12-05T12:00', 'the first consult time is today at noon');
@@ -1407,7 +1424,8 @@ describe('UPLIFT AI · R11 booking-page requests and messages get a next step an
       for (const [start, text] of [
         ['Service asked for', 'Service asked for: tattoo consult.'],
         ['Day and time asked for', 'Day and time asked for: Saturday, Dec 5 at 12:00 PM, today.'],
-        ['Artist asked for', 'Artist asked for: Mika.'],
+        // "Any artist" was pressed: the time chosen is with Mika, but Mika was not asked for.
+        ['Artist asked for', 'Artist asked for: any artist. The time asked for is with Mika.'],
         ['Contact', 'Contact: Lena Cruz, (555) 0199.'],
       ] as const) {
         const line = fact(answer, start);
@@ -1417,6 +1435,8 @@ describe('UPLIFT AI · R11 booking-page requests and messages get a next step an
       assert.deepEqual(answer.evidence.map((e) => [e.id, e.sourceId, e.sourceLabel]), [[sent.event.id, sent.event.provenance.sourceId, 'Booking page (demo)']]);
       assert.ok(answer.missing.includes('(555) 0199 is not linked to a client record.'), JSON.stringify(answer.missing));
       assert.ok(answer.missing.includes(REQUEST_NOT_BOOKED), JSON.stringify(answer.missing));
+      assert.equal(answer.missing.includes('The request names no artist.'), false, 'the time chosen names its artist');
+      assert.equal(answer.facts.filter((f) => f.text.startsWith('Artist asked for')).length, 1);
       assert.equal(REQUEST_NOT_BOOKED, 'Confirming books it in the booking app. UPLIFT OS does not book.');
       const draft = answer.suggestion;
       assert.ok(draft, 'a reply draft is offered');
@@ -1442,6 +1462,91 @@ describe('UPLIFT AI · R11 booking-page requests and messages get a next step an
     assert.equal(answer.suggestion?.text, 'Hi Ari, thanks for your request for a piercing. We will confirm a time shortly.');
     assert.equal(answer.suggestion?.audience, 'Ari, by mail');
     assert.equal(answer.suggestion?.nextStep, 'Confirm the request in the booking app, then reply to Ari.');
+  });
+
+  test('R11: a visit request with Mika picked by name says "Artist asked for: Mika." and nothing about any artist', async () => {
+    const world = demo('default');
+    const slot = (await world.booking.openSlots({ serviceId: 'svc_tattoo_consult', artistId: 'art_mika' }))[0]!;
+    const sent = await world.booking.requestBooking({ serviceId: 'svc_tattoo_consult', artistId: 'art_mika', slotId: slot.id, name: 'Lena Cruz', contact: '(555) 0199', note: '' });
+    assert.ok(sent.ok);
+    assert.deepEqual(sent.event.request, { service: 'Tattoo consult', startsAt: slot.startsAt, withStaff: 'Mika', timeWith: 'Mika', note: '' });
+    for (const role of ROLES) {
+      const request: AiRequest = { role, aboutItemId: sent.event.id, text: BRIEF };
+      const answer = answered(await world.ports.ai.ask(request));
+      assert.deepEqual(await answerProblems(`[request with Mika, ${role}]`, world.ports, role, request, answer, []), []);
+      const artist = fact(answer, 'Artist asked for');
+      assert.equal(artist.text, 'Artist asked for: Mika.');
+      assert.deepEqual(artist.evidenceIds, [sent.event.id]);
+      assert.equal(said(answer).some((t) => /any artist/i.test(t)), false, 'Mika was asked for by name');
+      assert.equal(answer.missing.includes('The request names no artist.'), false);
+      assert.equal(answer.suggestion?.text, 'Hi Lena, thanks for your request for a tattoo consult on Saturday, Dec 5 at 12:00 PM with Mika. We will confirm it shortly.');
+    }
+  });
+
+  test('R11: the artist picked and the artist of the time are two facts — any artist with no time names no artist; Jun picked with no time is asked for', async () => {
+    const world = demo('default');
+    const open = await world.booking.requestBooking({ serviceId: 'svc_piercing', artistId: null, slotId: null, name: 'Ari', contact: 'ari@example.com', note: '' });
+    assert.ok(open.ok);
+    assert.deepEqual(open.event.request, { service: 'Piercing', startsAt: null, withStaff: null, timeWith: null, note: '' });
+    const none = await brief(world.ports.ai, 'staff', open.event.id);
+    assert.ok(none.missing.includes('The request names no artist.'));
+    assert.equal(none.facts.some((f) => f.text.startsWith('Artist asked for')), false);
+    const jun = await world.booking.requestBooking({ serviceId: 'svc_piercing', artistId: 'art_jun', slotId: null, name: 'Bo', contact: 'bo@example.com', note: '' });
+    assert.ok(jun.ok);
+    assert.deepEqual(jun.event.request, { service: 'Piercing', startsAt: null, withStaff: 'Jun', timeWith: null, note: '' });
+    const asked = await brief(world.ports.ai, 'staff', jun.event.id);
+    assert.equal(fact(asked, 'Artist asked for').text, 'Artist asked for: Jun.');
+    assert.equal(asked.missing.includes('The request names no artist.'), false);
+    assert.equal(asked.suggestion?.text, 'Hi Bo, thanks for your request for a piercing with Jun. We will confirm a time shortly.');
+  });
+
+  test('R11: a request for a healed piercing check is answered with the studio decision that it needs no booking — sourced, with no "we will confirm it" and no booking-app step', async () => {
+    const world = demo('default');
+    const slot = (await world.booking.openSlots({ serviceId: 'svc_healed_check' }))[0]!;
+    const sent = await world.booking.requestBooking({ serviceId: 'svc_healed_check', artistId: null, slotId: slot.id, name: 'Kim Ode', contact: '(555) 0123', note: '' });
+    assert.ok(sent.ok);
+    for (const role of ROLES) {
+      const request: AiRequest = { role, aboutItemId: sent.event.id, text: BRIEF };
+      const answer = answered(await world.ports.ai.ask(request));
+      assert.deepEqual(await answerProblems(`[healed check request, ${role}]`, world.ports, role, request, answer, []), []);
+      const decision = fact(answer, 'Studio decision');
+      assert.equal(decision.text, 'Studio decision: Healed-piercing checks do not need a booking. Clients can come by during open hours.');
+      assert.deepEqual(decision.evidenceIds, ['dec_healed_checks'], 'the decision is cited from Brain');
+      assert.deepEqual(answer.evidence.map((e) => e.id), [sent.event.id, 'dec_healed_checks']);
+      assert.equal(fact(answer, 'Artist asked for').text, 'Artist asked for: any artist. The time asked for is with Jun.');
+      const draft = answer.suggestion;
+      assert.ok(draft, 'a reply draft is offered');
+      assert.equal(draft.nextStep, 'Answer with the studio decision on healed-piercing checks.');
+      assert.equal(draft.text, 'Hi Kim, thanks for your request. No booking is needed for a healed piercing check: you can come by any time we are open.');
+      assert.equal(draft.audience, 'Kim Ode, by text');
+      assert.doesNotMatch(`${draft.text} ${draft.nextStep}`, /confirm|booking app/i, 'nobody is asked to confirm a booking the studio says is not needed');
+      assert.equal(answer.missing.includes(REQUEST_NOT_BOOKED), false);
+    }
+    // The same question on Instagram is answered the same way, from the same decision.
+    const dm = await brief(world.ports.ai, 'staff', 'evt_dm_lowtide');
+    assert.ok(dm.evidence.some((e) => e.id === 'dec_healed_checks'));
+    assert.match(dm.suggestion?.text ?? '', /No booking needed for a healed-piercing check/);
+  });
+
+  test('R11/R5: when the studio decision for a healed piercing check cannot be read, the brief says so and offers no draft', async () => {
+    const r = rig('default', (data) => {
+      data.records = data.records.filter((rec) => rec.id !== 'dec_healed_checks');
+    });
+    const booking = createSampleBooking({ brain: r.brain, motherboard: r.motherboard, now: () => r.data.now });
+    const slot = (await booking.openSlots({ serviceId: 'svc_healed_check' }))[0]!;
+    const sent = await booking.requestBooking({ serviceId: 'svc_healed_check', artistId: null, slotId: slot.id, name: 'Kim Ode', contact: '(555) 0123', note: '' });
+    assert.ok(sent.ok);
+    const answer = await brief(r.ai, 'staff', sent.event.id);
+    assert.equal(answer.suggestion, null, 'no draft rests on a decision that could not be read');
+    assert.ok(answer.missing.includes(SERVICE_RULE_UNREAD), JSON.stringify(answer.missing));
+    assert.equal(SERVICE_RULE_UNREAD, 'A studio rule or decision for this service could not be read, so no draft is offered.');
+    assert.equal(answer.evidence.some((e) => e.id === 'dec_healed_checks'), false);
+    assert.deepEqual(await answerProblems('[decision gone]', r, 'staff', { role: 'staff', aboutItemId: sent.event.id, text: BRIEF }, answer, []), []);
+    // A service with no rule of its own is untouched: the consult still gets its draft.
+    const consult = (await booking.openSlots({ serviceId: 'svc_tattoo_consult' }))[0]!;
+    const other = await booking.requestBooking({ serviceId: 'svc_tattoo_consult', artistId: null, slotId: consult.id, name: 'Lena Cruz', contact: '(555) 0199', note: '' });
+    assert.ok(other.ok);
+    assert.ok((await brief(r.ai, 'staff', other.event.id)).suggestion);
   });
 
   test('R11: a message gets an acknowledging reply draft, and the missing list says nothing on record answers it', async () => {
@@ -1535,5 +1640,159 @@ describe('UPLIFT AI · R11 booking-page requests and messages get a next step an
     });
     const other = await brief(world.ports.ai, 'staff', 'evt_booking_other');
     assert.equal(other.suggestion, null);
+  });
+});
+
+/* ------------------------------------------------------------------ R12 connections that are not current */
+
+describe('UPLIFT AI · R12 a brief says what a stale, offline or unknown connection may be holding back', () => {
+  const IG_DM_LINE = 'Instagram DMs were last checked at 9:58 AM. Newer DMs from @lowtide.ink may be missing. Check the Instagram app before this reply goes out.';
+  const IG_DAY_LINE = 'Instagram DMs were last checked at 9:58 AM. Newer DMs may be missing. Check the Instagram app before telling anyone there is nothing new.';
+  const LINE_DAY = 'The studio line is not confirmed. Texts and photos sent to it may be missing. Check the studio phone before telling anyone there is nothing new.';
+  const MAIL_DAY = 'Studio mail has been offline since 9:55 AM. Mail sent after that may be missing. Check the mail app before telling anyone there is nothing new.';
+  const MAIL_PARK = 'Studio mail has been offline since 9:55 AM. Mail from Ines Park sent after that may be missing. Check the mail app before this reply goes out.';
+
+  /** Queue the provider's draft for an item through the desk's own store, and return the proposal it made or pointed to. */
+  async function queued(world: DemoWorld, itemId: string) {
+    const store = createStore({ ports: world.ports, now: world.now, role: 'staff', viewers: { staff: DEMO_STAFF, owner: DEMO_OWNER }, mode: 'demo', review: world.review });
+    await store.init();
+    await store.openItem(itemId);
+    await store.askForBrief();
+    await flush();
+    const turn = store.getState().turns.find((t) => t.aboutItemId === itemId && t.status === 'answered');
+    assert.ok(turn?.answer?.suggestion, `${itemId}: the desk has a draft`);
+    await store.queueDraft(turn.id);
+    const id = store.getState().turns.find((t) => t.id === turn.id)!.proposalId;
+    const proposal = store.getState().proposals.find((p) => p.id === id);
+    assert.ok(proposal, `${itemId}: the draft is in Review`);
+    store.dispose();
+    return proposal;
+  }
+
+  test("R12: ['default'] the Instagram DM's brief and draft say Instagram DMs were last checked at 9:58, and the proposal queued from it in Review says the same", async () => {
+    const world = demo('default');
+    for (const role of ROLES) {
+      const answer = await brief(world.ports.ai, role, 'evt_dm_lowtide');
+      assert.ok(answer.suggestion, 'the draft is still offered: the caveat goes with it');
+      assert.ok(answer.missing.includes(IG_DM_LINE), JSON.stringify(answer.missing));
+    }
+    const proposal = await queued(world, 'evt_dm_lowtide');
+    assert.ok(proposal.missing.includes(IG_DM_LINE), JSON.stringify(proposal.missing));
+    assert.equal(proposal.externalEffects, 'none');
+  });
+
+  test("R12: ['default'] Today's brief and a visit's brief list the stale Instagram connection, and Today names its newest arrival as the newest that came through", async () => {
+    const world = demo('default');
+    const today = await brief(world.ports.ai, 'staff', null);
+    assert.ok(today.missing.includes(IG_DAY_LINE), JSON.stringify(today.missing));
+    assert.equal(today.facts.find((f) => f.evidenceIds.includes('evt_text_okafor'))?.text, 'Newest arrival that came through: a text message from Rae Okafor at 10:38 AM.');
+    const visit = await brief(world.ports.ai, 'staff', 'apt_1100_okafor');
+    assert.ok(visit.missing.includes(IG_DAY_LINE), JSON.stringify(visit.missing));
+    // Items on a connection that is current carry no such line.
+    for (const id of ['evt_mail_park', 'evt_text_okafor', 'evt_booking_reyes']) {
+      const answer = await brief(world.ports.ai, 'staff', id);
+      assert.equal(answer.missing.some((m) => / may be missing\./.test(m)), false, `${id}: ${JSON.stringify(answer.missing)}`);
+    }
+  });
+
+  test("R12: ['stale'] Today's brief and Rae Okafor's visit brief list the unconfirmed studio line, offline mail and stale Instagram, one line each", async () => {
+    const world = demo('stale');
+    const today = await brief(world.ports.ai, 'staff', null);
+    for (const line of [LINE_DAY, MAIL_DAY, IG_DAY_LINE]) assert.ok(today.missing.includes(line), `${line} — ${JSON.stringify(today.missing)}`);
+    assert.equal(today.facts.find((f) => f.evidenceIds.includes('evt_booking_reyes'))?.text, 'Newest arrival that came through: a booking event from Sam Reyes at 10:05 AM.');
+    assert.equal(today.facts.some((f) => f.text.startsWith('Newest arrival:')), false, 'it never reads as the newest of everything');
+    // Her 10:38 text is the one the unconfirmed line never brought in.
+    const rae = await brief(world.ports.ai, 'staff', 'apt_1100_okafor');
+    for (const line of [LINE_DAY, MAIL_DAY, IG_DAY_LINE]) assert.ok(rae.missing.includes(line), `${line} — ${JSON.stringify(rae.missing)}`);
+    assert.ok(rae.missing.includes('No signed consent form is on file for this client.'));
+  });
+
+  test("R12: ['stale'] Ines Park's mail brief and the proposal waiting in Review for it both say studio mail has been offline since 9:55", async () => {
+    const world = demo('stale');
+    const answer = await brief(world.ports.ai, 'staff', 'evt_mail_park');
+    assert.ok(answer.suggestion);
+    assert.ok(answer.missing.includes(MAIL_PARK), JSON.stringify(answer.missing));
+    const waiting = world.proposals.find((p) => p.id === 'prp_aftercare_park')!;
+    assert.ok(waiting.missing.includes(MAIL_PARK), JSON.stringify(waiting.missing));
+    // Queueing the same draft again points to it, with the same caveat.
+    const proposal = await queued(world, 'evt_mail_park');
+    assert.equal(proposal.id, 'prp_aftercare_park');
+    assert.ok(proposal.missing.includes(MAIL_PARK));
+    // And the DM queued fresh carries the Instagram line into Review.
+    assert.ok((await queued(world, 'evt_dm_lowtide')).missing.includes(IG_DM_LINE));
+  });
+
+  test("R12: ['fresh'] and ['empty'] with every connection current, no brief says anything may be missing because of one", async () => {
+    for (const scenario of ['fresh', 'empty'] as const) {
+      const world = demo(scenario);
+      world.deliverPhoto();
+      const today = await brief(world.ports.ai, 'staff', null);
+      assert.ok(today.facts.every((f) => !f.text.includes('that came through')), scenario);
+      for (const id of [...(await openableItemIds(world)), null]) {
+        const answer = await brief(world.ports.ai, 'staff', id);
+        assert.equal(answer.missing.some((m) => / may be missing\./.test(m)), false, `[${scenario}/${String(id)}] ${JSON.stringify(answer.missing)}`);
+      }
+    }
+    assert.equal((await brief(demo('fresh').ports.ai, 'staff', null)).facts.find((f) => f.evidenceIds.includes('evt_text_okafor'))?.text, 'Newest arrival: a text message from Rae Okafor at 10:38 AM.');
+  });
+
+  for (const scenario of SCENARIOS) {
+    test(`R12: [${scenario}] every arrival on a connection with a notice says so in its brief, and Today and every visit list one line for each such connection`, async () => {
+      const world = demo(scenario);
+      world.deliverPhoto();
+      const notices = await world.ports.motherboard.listNotices('staff');
+      const named = (m: string, label: string): boolean => m.toLowerCase().startsWith(label.toLowerCase()) || m.toLowerCase().startsWith(`the ${label.toLowerCase()}`);
+      const problems: string[] = [];
+      const { events } = await world.ports.motherboard.listEvents({ role: 'staff' });
+      for (const event of events) {
+        const answer = await brief(world.ports.ai, 'staff', event.id);
+        const notice = notices.find((n) => n.connectionId === event.connectionId);
+        const lines = answer.missing.filter((m) => / may be missing\./.test(m));
+        if (notice) {
+          if (lines.length !== 1 || !named(lines[0]!, notice.label) || !lines[0]!.includes(`from ${event.from.displayName}`)) {
+            problems.push(`${event.id} came by ${notice.label} (${notice.state}) but its brief says ${JSON.stringify(lines)}`);
+          }
+        } else if (lines.length > 0) problems.push(`${event.id} came by a current connection but its brief says ${JSON.stringify(lines)}`);
+      }
+      const visits = await world.ports.brain.query({ role: 'staff', purpose: 'workspace', kinds: ['appointment'] });
+      for (const id of [null, ...visits.records.map((v) => v.id)]) {
+        const answer = await brief(world.ports.ai, 'staff', id);
+        const lines = answer.missing.filter((m) => / may be missing\./.test(m));
+        if (lines.length !== notices.length) problems.push(`${id ?? 'Today'} lists ${lines.length} connection lines for ${notices.length} notices: ${JSON.stringify(lines)}`);
+        for (const notice of notices) if (!lines.some((m) => named(m, notice.label))) problems.push(`${id ?? 'Today'} says nothing about ${notice.label}`);
+      }
+      // A proposal waiting in Review lists the line its own brief gives.
+      for (const proposal of world.proposals) {
+        if (!proposal.sourceEventId) continue;
+        const answer = await brief(world.ports.ai, 'staff', proposal.sourceEventId);
+        for (const line of answer.missing.filter((m) => / may be missing\./.test(m))) {
+          if (!proposal.missing.includes(line)) problems.push(`${proposal.id} does not carry "${line}"`);
+        }
+      }
+      assert.deepEqual(problems, []);
+    });
+  }
+
+  test('R12: when the notices cannot be read, the brief says so and drafts nothing, instead of reading as complete', async () => {
+    const data = buildDataset('default');
+    const now = (): string => data.now;
+    const brain = createSampleBrain({ records: data.records, now });
+    const motherboard = createSampleMotherboard({ deliveries: data.deliveries, devices: data.devices, connections: data.connections, relationships: data.relationships, now });
+    const ai = createSampleAi({
+      brain,
+      motherboard: { ...motherboard, listNotices: () => Promise.reject(new Error('Motherboard is not reachable')) },
+      now,
+      status: () => 'ready',
+      delayMs: () => 0,
+      scripts: data.scripts,
+      serviceScripts: data.serviceScripts,
+      connectionWords: data.connectionWords,
+    });
+    for (const id of ['evt_dm_lowtide', 'apt_1100_okafor', null]) {
+      const answer = await brief(ai, 'staff', id);
+      assert.equal(answer.suggestion, null, String(id));
+      assert.deepEqual(answer.facts, [], String(id));
+      assert.equal(answer.missing.length, 1, String(id));
+    }
   });
 });

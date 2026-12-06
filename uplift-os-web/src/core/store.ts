@@ -82,6 +82,8 @@ export const AIM_LAST_PX = 48;
  * The second tap of a double tap can land this far from the first, in screen pixels: a finger rolls
  * or slides between taps. Inside this distance, a press counts on another visit's CHECK IN or NOT
  * HERE YET only when the finger is squarely on it (AIM_SURE_PX), not on its edge or beside it.
+ * When the page around the workspace moved it between the two (rootShift), the distance counts on
+ * the screen, where the finger was, as well as on the workspace, where the drawing was.
  */
 export const AIM_DRIFT_PX = 64;
 
@@ -146,10 +148,11 @@ export function visitPressKey(place: PressPlace, action: VisitAction, visitId: s
  *        page around the workspace moves it (the handoff page scrolled, a frame moved), everything
  *        drawn inside moved with it, so a later press is looked up that much back
  *
- * Whether the person scrolled the view between two presses is not read from scroll positions here:
- * the workspace hears their own scrolling (a wheel, a finger dragged, a scrolling key, the
- * scrollbar), and scrolling done for them (a screen reader, find in page), and says so
- * (noteScrolled). Its own scrolling and the browser's never count (mount.ts).
+ * Whether the person scrolled the view between two presses is not part of the origin: the workspace
+ * watches its scrolling boxes, and when one has moved since and the move was neither its own nor the
+ * browser's, it says so (noteScrolled, ScrollJudge). That covers the person's own scrolling and
+ * scrolling done for them (a screen reader, find in page). Their input alone (a wheel, a finger that
+ * slides a little, a key, the scrollbar) is not scrolling: when nothing moved, nothing drawn moved.
  */
 export interface PressOrigin {
   place: PressPlace;
@@ -174,7 +177,7 @@ interface VisitPress {
   focusHeir: string | null;
   /** The person has moved keyboard focus since (Tab, Shift+Tab, a click): Enter now lands where they put it. */
   focusMoved: boolean;
-  /** The person has scrolled since, or it was scrolled for them (noteScrolled): nothing drawn then is where it was. */
+  /** A scrolling box has moved since, by the person or for them (noteScrolled): nothing drawn then is where it was. */
   scrolled: boolean;
 }
 
@@ -250,6 +253,101 @@ function aimedAt(last: VisitPress, point: ScreenPoint): string | null {
   return null;
 }
 
+/**
+ * For this long after the person's input that may scroll (a wheel, a key that scrolls, a press on a
+ * scrollbar, a finger the browser took for panning), in ms, a box that moves moved for them, even
+ * while the workspace may be moving something after a press (ScrollJudge).
+ */
+export const PERSON_INPUT_MS = 1000;
+
+/** What is read of a box that scrolls (an element, in the browser). */
+export interface ScrollBox {
+  readonly scrollTop: number;
+  readonly scrollLeft: number;
+  readonly scrollHeight: number;
+  readonly scrollWidth: number;
+  readonly clientHeight: number;
+  readonly clientWidth: number;
+}
+
+/**
+ * Tells the person's scrolling from every other move of a scrolling box, and says when the person
+ * scrolled (`scrolled`: the workspace points it at Store.noteScrolled).
+ *
+ * The person scrolled only when a box moved by 1 px or more since it was last seen, and the move was
+ * neither the workspace's own nor the browser's:
+ *   - the workspace's own: what a redraw, keepPlace or the focus it places move is seen as it happens
+ *     and recorded without a verdict (seen, `judge` false). A move seen while the workspace, or the
+ *     browser on a press, may still be moving something (workspaceMoves), or while a smooth scroll of
+ *     the workspace's own runs (workspaceScrolls), is not the person's.
+ *   - the browser's own: a box that got shorter than where it was scrolled to is pulled back to its
+ *     new end. Scroll anchoring is off (shell.css), so the browser moves a box no other way.
+ * The person's input is never scrolling by itself (personInput): a wheel at the end of a list, a
+ * finger that slides a little on a button, a press on a scrollbar can move nothing, and then nothing
+ * drawn has moved. It says only that for PERSON_INPUT_MS a move is theirs even inside workspaceMoves
+ * (a wheel straight after a click). A smooth scroll of the workspace's own stays its own.
+ */
+export interface ScrollJudge {
+  /** The person did something that may scroll. Nothing is marked until a box moves. */
+  personInput(): void;
+  /** The workspace, or the browser on a press, is about to move something. Call the returned function when that is over. */
+  workspaceMoves(): () => void;
+  /** The workspace starts a smooth scroll of its own, which runs at most `ms`. */
+  workspaceScrolls(ms: number): void;
+  /**
+   * A box is where it is now. `still`: it has not moved by 1 px since it was last seen. `moved`: it
+   * moved, and not by the person (or `judge` is false). `scrolled`: the person scrolled, and was said to.
+   */
+  seen(box: ScrollBox, judge?: boolean): 'still' | 'moved' | 'scrolled';
+}
+
+export function createScrollJudge(config: { clock: () => number; scrolled: () => void }): ScrollJudge {
+  /** Where each box was when it was last seen to move; a box starts at its top left. */
+  const lastSeen = new WeakMap<ScrollBox, { top: number; left: number }>();
+  /** Moves of the workspace's own (or the browser's, on a press) that may still be under way. */
+  let moving = 0;
+  let smoothUntil = -Infinity;
+  let personUntil = -Infinity;
+  return {
+    personInput() {
+      personUntil = config.clock() + PERSON_INPUT_MS;
+    },
+    workspaceMoves() {
+      moving += 1;
+      let over = false;
+      return () => {
+        if (over) return;
+        over = true;
+        moving -= 1;
+      };
+    },
+    workspaceScrolls(ms) {
+      smoothUntil = Math.max(smoothUntil, config.clock() + ms);
+    },
+    seen(box, judge = true) {
+      const was = lastSeen.get(box) ?? { top: 0, left: 0 };
+      const now = { top: box.scrollTop, left: box.scrollLeft };
+      const dy = now.top - was.top;
+      const dx = now.left - was.left;
+      const movedY = Math.abs(dy) >= 1;
+      const movedX = Math.abs(dx) >= 1;
+      if (!movedY && !movedX) return 'still';
+      lastSeen.set(box, now);
+      if (!judge) return 'moved';
+      const at = config.clock();
+      if (at < smoothUntil) return 'moved';
+      if (moving > 0 && at >= personUntil) return 'moved';
+      const pulledY = dy < 0 && now.top >= box.scrollHeight - box.clientHeight - 1;
+      const pulledX = dx < 0 && now.left >= box.scrollWidth - box.clientWidth - 1;
+      if ((movedY && !pulledY) || (movedX && !pulledX)) {
+        config.scrolled();
+        return 'scrolled';
+      }
+      return 'moved';
+    },
+  };
+}
+
 export interface Store {
   getState(): AppState;
   subscribe(listener: () => void): () => void;
@@ -286,10 +384,10 @@ export interface Store {
   /** The person moved keyboard focus (Tab, Shift+Tab, a click), not the workspace. Enter now lands where they put it. */
   noteFocusMoved(): void;
   /**
-   * The person scrolled the workspace (a wheel, a finger dragged, a scrolling key, the scrollbar),
-   * or it was scrolled for them (a screen reader, find in page). What was drawn at the last press
-   * is no longer where it was: the next pointer press is on what they see now, and is a press of
-   * its own. The workspace's own scrolling and the browser's never count (mount.ts).
+   * A scrolling box in the workspace moved, by the person (a wheel, a finger, a key, the scrollbar)
+   * or for them (a screen reader, find in page). What was drawn at the last press is no longer where
+   * it was: the next pointer press is on what they see now, and is a press of its own. Only a box
+   * that moved counts, and never by the workspace's own move or the browser's (ScrollJudge).
    */
   noteScrolled(): void;
 
@@ -626,12 +724,12 @@ export function createStore(config: StoreConfig): Store {
    *                                                            the finger is not on it now (a tap
    *                                                            beside it that Chrome moved onto it): held
    *   (a), (c) on another visit's control, within AIM_DRIFT_PX  held, unless the finger is squarely on
-   *       of the last press                                    it (AIM_SURE_PX inside): the second tap
+   *       of the last press, on the workspace or on the screen it (AIM_SURE_PX inside): the second tap
    *                                                            of a double tap slides onto an edge
    *   (d) another control, and this press is on something else held
-   *   (e) the view or the open item changed, or the person     new
-   *       scrolled since (noteScrolled: the workspace tells
-   *       their scrolling from its own and the browser's)
+   *   (e) the view or the open item changed, or a scrolling    new
+   *       box moved since, not by the workspace or the browser
+   *       (noteScrolled, ScrollJudge)
    * A keyboard press lands on the focused control: once the person has moved focus it is new;
    * otherwise focus was moved for them, onto the pressed one's successor on the same visit, Today's
    * one CHECK IN slot, or the CHECK IN after a Calendar check-in, and that is the same press.
@@ -664,8 +762,12 @@ export function createStore(config: StoreConfig): Store {
      */
     const from = last.origin.point;
     const drifted = (): boolean => {
-      if (!point || !from || visitId === last.visitId) return false;
-      if (Math.hypot(point.x - from.x, point.y - from.y) > AIM_DRIFT_PX) return false;
+      if (!point || !from || !origin.point || visitId === last.visitId) return false;
+      // Near on the workspace, or near on the screen: after the page around the workspace scrolled,
+      // a second tap at the same spot on the screen lands somewhere else on the workspace.
+      const onWorkspace = Math.hypot(point.x - from.x, point.y - from.y);
+      const onScreen = Math.hypot(origin.point.x - from.x, origin.point.y - from.y);
+      if (Math.min(onWorkspace, onScreen) > AIM_DRIFT_PX) return false;
       return !now || insideBy(backRect(now.rect, shift), point) < AIM_SURE_PX;
     };
     if (aimed === null) {

@@ -177,3 +177,15 @@
     font-size: clamp(20px, 7.2cqi, 22px);
   }
 }
+
+/* The channel an arrival came by, when it is stale, offline or unknown, beside its Checked time. */
+.facts__conn {
+  display: block;
+  margin-top: 4px;
+  max-width: 60ch;
+  text-wrap: pretty;
+}
+
+.facts__conn .state {
+  margin-right: 2px;
+}

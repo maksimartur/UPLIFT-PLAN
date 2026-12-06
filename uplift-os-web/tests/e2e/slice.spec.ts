@@ -6,7 +6,7 @@
  *   approve / return / dismiss and no external effect → an owner inspects the source in SYSTEM.
  */
 import { test, expect, tid, openDesk, deliverPhoto, goTo, outboundAttempts, focusedHook, PHOTO_EVENT_ID, PHOTO_VISIT_ID } from './fixtures.ts';
-import type { Page } from 'playwright/test';
+import type { Locator, Page } from 'playwright/test';
 
 async function openPhoto(page: Page): Promise<void> {
   await deliverPhoto(page);
@@ -171,5 +171,90 @@ test.describe('Intake to Review', () => {
     await tid(page, 'composer-send').click();
     const turn = tid(tid(page, 'item'), 'ai-turn').last();
     await expect(turn).toHaveAttribute('data-status', 'answered');
+  });
+});
+
+test.describe('A connection that is not current is said beside the item, in the brief and in Review', () => {
+  const IG_LINE = 'Instagram DMs were last checked at 9:58 AM. Newer DMs from @lowtide.ink may be missing. Check the Instagram app before this reply goes out.';
+
+  async function openFromInbox(page: Page, eventId: string): Promise<void> {
+    await goTo(page, 'inbox');
+    const row = page.locator(`[data-testid="intake-row"][data-event-id="${eventId}"]`);
+    await row.locator('a, button').first().click();
+    await expect(tid(page, 'item')).toHaveAttribute('data-item-id', eventId);
+  }
+
+  async function brief(page: Page): Promise<Locator> {
+    await tid(tid(page, 'item'), 'ask-brief').click();
+    const turn = tid(tid(page, 'item'), 'ai-turn').last();
+    await expect(turn).toHaveAttribute('data-status', 'answered');
+    return turn;
+  }
+
+  test('on a normal day the Instagram DM shows its stale channel beside Checked; the brief and the proposal queued from it say newer DMs from the sender may be missing; approving sends nothing', async ({ page }) => {
+    await openDesk(page, 'role=staff');
+    await openFromInbox(page, 'evt_dm_lowtide');
+    const facts = tid(tid(page, 'item'), 'provenance');
+    const channel = facts.locator('[data-connection-state]');
+    await expect(channel).toHaveAttribute('data-connection-state', 'stale');
+    await expect(channel).toContainText('Stale');
+    await expect(channel).toContainText('Instagram DMs were last checked at 9:58 AM. Newer DMs may be missing.');
+    await expect(facts.locator('dt', { hasText: 'Checked' }).locator('xpath=following-sibling::dd[1]')).toContainText('9:58 AM by Instagram reader (demo).');
+
+    const turn = await brief(page);
+    await expect(tid(turn, 'ai-missing')).toContainText(IG_LINE);
+    const draft = tid(turn, 'draft');
+    await expect(draft).toHaveAttribute('data-draft-status', 'draft');
+    await tid(draft, 'queue-draft').click();
+    await expect(tid(turn, 'draft')).toHaveAttribute('data-draft-status', 'queued');
+    const id = await page.evaluate(() => window.__uplift!.getState().proposals.find((p) => p.sourceEventId === 'evt_dm_lowtide')?.id ?? null);
+    expect(id).toBeTruthy();
+    await goTo(page, 'review');
+    await page.locator(`[data-testid="proposal-row"][data-proposal-id="${id}"]`).getByRole('button', { name: /open/i }).click();
+    const proposal = tid(page, 'proposal');
+    await expect(proposal).toHaveAttribute('data-proposal-id', id!);
+    await expect(proposal).toContainText(IG_LINE);
+    await tid(proposal, 'approve').click();
+    await expect(tid(page, 'proposal')).toHaveAttribute('data-status', 'approved');
+    await expect(tid(page, 'no-effect')).toContainText(/nothing was sent/i);
+    expect(await outboundAttempts(page)).toBe(0);
+  });
+
+  test('in Connection trouble, Today’s brief names the newest arrival that came through and lists each connection that is not current; Rae Okafor’s visit brief lists the unconfirmed studio line; the mail shows offline beside Checked', async ({ page }) => {
+    await openDesk(page, 'scenario=stale');
+    await tid(page, 'cloud').click();
+    await tid(page, 'composer').fill('Brief me on today');
+    await tid(page, 'composer-send').click();
+    const today = tid(page, 'ai-turn').last();
+    await expect(today).toHaveAttribute('data-status', 'answered');
+    await expect(today).toContainText('Newest arrival that came through: a booking event from Sam Reyes at 10:05 AM.');
+    const missing = tid(today, 'ai-missing');
+    await expect(missing).toContainText('The studio line is not confirmed. Texts and photos sent to it may be missing.');
+    await expect(missing).toContainText('Studio mail has been offline since 9:55 AM. Mail sent after that may be missing.');
+    await expect(missing).toContainText('Instagram DMs were last checked at 9:58 AM. Newer DMs may be missing.');
+
+    await page.evaluate(() => window.__uplift!.store().openItem('apt_1100_okafor'));
+    await expect(tid(page, 'item')).toHaveAttribute('data-item-id', 'apt_1100_okafor');
+    const rae = await brief(page);
+    await expect(tid(rae, 'ai-missing')).toContainText('The studio line is not confirmed. Texts and photos sent to it may be missing.');
+    await expect(tid(rae, 'ai-missing')).toContainText('No signed consent form is on file for this client.');
+
+    await openFromInbox(page, 'evt_mail_park');
+    const channel = tid(tid(page, 'item'), 'provenance').locator('[data-connection-state]');
+    await expect(channel).toHaveAttribute('data-connection-state', 'offline');
+    await expect(channel).toContainText('Offline');
+    const mail = await brief(page);
+    await expect(tid(mail, 'ai-missing')).toContainText('Studio mail has been offline since 9:55 AM. Mail from Ines Park sent after that may be missing. Check the mail app before this reply goes out.');
+    // The reply to Ines waiting in Review says the same.
+    await page.evaluate(() => window.__uplift!.store().openProposal('prp_aftercare_park'));
+    await expect(tid(page, 'proposal')).toContainText('Studio mail has been offline since 9:55 AM. Mail from Ines Park sent after that may be missing.');
+  });
+
+  test('with every connection current nothing is said beside Checked, and the brief has no such line', async ({ page }) => {
+    await openDesk(page, 'scenario=fresh');
+    await openFromInbox(page, 'evt_dm_lowtide');
+    await expect(tid(tid(page, 'item'), 'provenance').locator('[data-connection-state]')).toHaveCount(0);
+    const turn = await brief(page);
+    await expect(tid(turn, 'ai-missing')).not.toContainText('may be missing');
   });
 });

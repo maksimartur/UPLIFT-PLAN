@@ -17,9 +17,9 @@ import type { ViewProps } from '../app.tsx';
 import { FOCUS, TID } from '../contract.ts';
 import { Answers } from '../parts/answer.tsx';
 import { DemoPhoto } from '../parts/demo-photo.tsx';
-import { Mark } from '../parts/icons.tsx';
+import { Mark, STATE_MARK } from '../parts/icons.tsx';
 import { HeldPress, ignoreHeldKey, pressOrigin } from '../parts/press.tsx';
-import { NOT_LINKED, agoPhrase, bareClock, duePhrase, eventHeading, eventLabel, lowerFirst, sameHandleLine } from '../words.ts';
+import { NOT_LINKED, STATE_WORD, agoPhrase, bareClock, duePhrase, eventHeading, eventLabel, lowerFirst, sameHandleLine } from '../words.ts';
 
 function visitHeading(visit: AppointmentRecord): string {
   const who = visit.personId ? visit.clientName : `A ${lowerFirst(visit.clientName)}`;
@@ -98,6 +98,8 @@ function EventSide({ item, props }: { item: ItemContext; props: ViewProps }): Ch
   const event = item.event!;
   const visit = item.visit;
   const prov = event.provenance;
+  // The channel this came by, when it is stale, offline or unknown: newer messages may not be here.
+  const channel = state.notices.find((notice) => notice.connectionId === event.connectionId) ?? null;
   return (
     <div class="context__item">
       {event.attachment ? (
@@ -148,6 +150,17 @@ function EventSide({ item, props }: { item: ItemContext; props: ViewProps }): Ch
         <dt>Checked</dt>
         <dd>
           {formatWhen(prov.checkedAt, state.now)} by {prov.recordedBy}
+          {channel ? '.' : ''}
+          {channel ? (
+            <span class="facts__conn" key="connection" data-connection-id={channel.connectionId} data-connection-state={channel.state}>
+              <span class="state">
+                <Mark kind={STATE_MARK[channel.state]} />
+                {STATE_WORD[channel.state]}
+                <span class="vh">.</span>
+              </span>{' '}
+              {channel.affectsWork}
+            </span>
+          ) : null}
         </dd>
         <dt>Data</dt>
         <dd>{prov.mode === 'demo' ? 'Demo' : 'Live'}</dd>

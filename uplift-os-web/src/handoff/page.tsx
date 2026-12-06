@@ -409,7 +409,10 @@ export function mountHandoff(rootEl: HTMLElement): void {
           <ol class="ho-steps">
             <li>A demo photo arrives on Today with its channel and time.</li>
             <li>Open it. The photo stays beside the 12:30 visit it belongs to, one tap from the appointment.</li>
-            <li>Tap the cloud or GET BRIEF. UPLIFT AI states what is on record, each line with its source, says what is missing, and writes the next step as a draft.</li>
+            <li>
+              Tap the cloud or GET BRIEF. UPLIFT AI states what is on record, each line with its source, says what is missing, and writes the next step as a draft. While a
+              connection is stale, offline or unknown, it says what may be missing because of it.
+            </li>
             <li>Edit the draft and QUEUE FOR REVIEW. Nothing is sent.</li>
             <li>In Review, see who proposed it and where it came from, then approve, return or dismiss it. Nothing is sent; the decision is kept in Brain.</li>
             <li>Signed in as owner, INSPECT SOURCE opens the photo’s full provenance in System.</li>

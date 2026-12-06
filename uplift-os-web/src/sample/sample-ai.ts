@@ -2,11 +2,14 @@
  * Sample UPLIFT AI provider. It does not call a model: it assembles a brief from what the
  * Brain and Motherboard ports return for the `assistant` purpose, plus a small script of
  * what is known to be missing for each sample item. A visit request or message from the booking
- * page, which no script can name, is briefed from what it says itself, with a reply draft.
+ * page, which no script can name, is briefed from what it says itself and the studio rules and
+ * decisions for the service asked for, with a reply draft.
  * Every fact it states carries evidence.
  * A draft is only offered when everything it rests on (client, visit still expected, the studio
  * rule or decision it states) was found; when Brain or Motherboard cannot be read, the answer
  * says so instead of throwing.
+ * Before each brief it reads Motherboard's notices: while a connection is stale, offline or
+ * unknown, the brief says what may be missing because of it, so it never reads as complete.
  */
 import type { Stamp } from '../core/time.ts';
 import { formatClock, formatDay, formatShortDay, sameDay, weekdayOf } from '../core/time.ts';
@@ -14,10 +17,12 @@ import type { EvidenceRef, Role } from '../core/types.ts';
 import type { AppointmentRecord, BrainPort, BrainQuery, BrainRecord, BrainResult, DecisionRecord, PersonRecord } from '../seams/brain.ts';
 import { NOT_HERE_YET_TITLE, sameHandle } from '../seams/brain.ts';
 import { BOOKING_PAGE_ROUTE } from '../seams/booking.ts';
-import type { EventQuery, EventResult, IntakeEvent, MotherboardPort } from '../seams/motherboard.ts';
+import type { ConnectionNotice, EventQuery, EventResult, IntakeEvent, MotherboardPort } from '../seams/motherboard.ts';
 import { BRIEF_ASK, CHECK_IN_KIND, CHECK_IN_SOURCE, checkInRefId } from '../seams/ai.ts';
 import type { AiAnswer, AiPort, AiRequest, AiResult, Fact, ProviderState, ProviderStatus, Suggestion } from '../seams/ai.ts';
-import type { BriefScript } from './data.ts';
+import type { BriefScript, ServiceScript } from './data.ts';
+import type { ConnectionWords } from './connection-gaps.ts';
+import { dayGapLine, itemGapLine, wordsFor } from './connection-gaps.ts';
 
 export interface SampleAiOptions {
   brain: BrainPort;
@@ -27,6 +32,10 @@ export interface SampleAiOptions {
   /** How long the provider takes to answer, so the pending state can be seen. */
   delayMs: () => number;
   scripts: Record<string, BriefScript>;
+  /** The studio rules and decisions for a visit request from the booking page, by service name. None when left out. */
+  serviceScripts?: Record<string, ServiceScript>;
+  /** How each connection is named while it is not current, by connection ID. Plain generic words when left out. */
+  connectionWords?: Record<string, ConnectionWords>;
 }
 
 /**
@@ -77,6 +86,9 @@ const DUPLICATE_LINE = 'There is more than one record with this name and they ha
 
 /** Said of every visit request from the booking page: a request is not a booking, and this build books nothing. */
 export const REQUEST_NOT_BOOKED = 'Confirming books it in the booking app. UPLIFT OS does not book.';
+
+/** Said when a studio rule or decision for the service asked for could not be read. */
+export const SERVICE_RULE_UNREAD = 'A studio rule or decision for this service could not be read, so no draft is offered.';
 
 /** Said of every message from the booking page: no scripted answer exists for what a customer writes. */
 export const MESSAGE_NOT_ANSWERED = 'Nothing on record answers this message. Someone at the studio has to answer it.';
@@ -235,6 +247,25 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
     return guarded('motherboard', () => options.motherboard.listEvents(q));
   }
 
+  /** Connections that are stale, offline or unknown and affect the work. Safe for every role. */
+  function listNotices(role: Role): Promise<ConnectionNotice[]> {
+    return guarded('motherboard', () => options.motherboard.listNotices(role));
+  }
+
+  function words(notice: ConnectionNotice): ConnectionWords {
+    return wordsFor(options.connectionWords, notice);
+  }
+
+  /** One line per connection that is not current, for the brief of the day or of a visit. */
+  function dayGaps(notices: ConnectionNotice[]): string[] {
+    const lines: string[] = [];
+    for (const notice of notices) {
+      const line = dayGapLine(words(notice), notice, options.now());
+      if (line && !lines.includes(line)) lines.push(line);
+    }
+    return lines;
+  }
+
   async function readRecords(role: Role, ids: string[]): Promise<{ records: BrainRecord[]; duplicateReasons: string[] }> {
     if (ids.length === 0) return { records: [], duplicateReasons: [] };
     // Purpose `assistant`: Brain never hands the owner-financial layer to this provider.
@@ -242,16 +273,21 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
     return { records: result.records, duplicateReasons: result.possibleDuplicates.map((d) => d.reason) };
   }
 
-  /** States the studio rules and decisions the script names. Returns false when any of them could not be found. */
-  async function scriptedRules(role: Role, script: BriefScript | undefined, facts: Fact[], evidence: ReturnType<typeof collector>): Promise<boolean> {
-    if (!script || script.ruleIds.length === 0) return true;
-    const { records } = await readRecords(role, script.ruleIds);
-    const found = records.filter((r) => (r.kind === 'rule' || r.kind === 'decision') && script.ruleIds.includes(r.id));
+  /** States the studio rules and decisions named. Returns false when any of them could not be found. */
+  async function statedRules(role: Role, ruleIds: string[], facts: Fact[], evidence: ReturnType<typeof collector>): Promise<boolean> {
+    if (ruleIds.length === 0) return true;
+    const { records } = await readRecords(role, ruleIds);
+    const found = records.filter((r) => (r.kind === 'rule' || r.kind === 'decision') && ruleIds.includes(r.id));
     for (const record of found) {
       const prefix = record.kind === 'decision' ? 'Studio decision' : 'Studio rule';
       facts.push({ text: `${prefix}: ${record.body}`, evidenceIds: [evidence.add(evidenceFromRecord(record))] });
     }
-    return script.ruleIds.every((id) => found.some((r) => r.id === id));
+    return ruleIds.every((id) => found.some((r) => r.id === id));
+  }
+
+  /** States the studio rules and decisions the script names. Returns false when any of them could not be found. */
+  function scriptedRules(role: Role, script: BriefScript | undefined, facts: Fact[], evidence: ReturnType<typeof collector>): Promise<boolean> {
+    return statedRules(role, script?.ruleIds ?? [], facts, evidence);
   }
 
   /** The latest decision that took a check-in back for this visit ("Not here yet"), if any. */
@@ -320,6 +356,16 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
     const missing: string[] = [];
     const script = own(options.scripts, event.id);
     const eventRef = evidence.add(evidenceFromEvent(event));
+    // Read first: whether the channel this came by is current decides what the brief can claim.
+    const channel = (await listNotices(role)).find((n) => n.connectionId === event.connectionId) ?? null;
+    /** While the channel is not current, the brief and its draft say newer messages may be missing. */
+    const done = (suggestion: Suggestion | null): AiAnswer => {
+      if (channel) {
+        const line = itemGapLine(words(channel), channel, event.from.displayName, suggestion?.kind ?? null, options.now());
+        if (line && !missing.includes(line)) missing.push(line);
+      }
+      return finish(event.id, ask, facts, missing, suggestion, evidence.list());
+    };
 
     facts.push({
       text: `${channelNoun(event.channel)} arrived at ${formatClock(event.provenance.observedAt)} from ${event.from.handle}. Channel: ${event.provenance.sourceLabel}.`,
@@ -371,8 +417,7 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
     // A visit request or message from the booking page gets new IDs as it is sent, so no script
     // can name it: it is briefed from what it says itself.
     if (!script && fromBookingPage(event)) {
-      const suggestion = bookingPageBrief(event, eventRef, person, holders, facts, missing);
-      return finish(event.id, ask, facts, missing, suggestion, evidence.list());
+      return done(await bookingPageBrief(role, event, eventRef, person, holders, facts, missing, evidence));
     }
 
     const rules = await scriptedRules(role, script, facts, evidence);
@@ -386,15 +431,26 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
       { person: person !== null, appointment: appointment !== null, rules, visitStillExpected: appointment?.status === 'expected' },
       missing,
     );
-    return finish(event.id, ask, facts, missing, suggestion, evidence.list());
+    return done(suggestion);
   }
 
   /**
    * What a visit request or message from the booking page says, each line sourced to the event
-   * itself, and a reply draft for Review. The draft says the studio has it; it never says a visit
-   * is booked. A sender's handle that a client record also holds is named as not linked.
+   * itself, the studio rules and decisions for the service asked for, and a reply draft for
+   * Review. The draft says the studio has it; it never says a visit is booked. A sender's handle
+   * that a client record also holds is named as not linked. Null when a studio rule or decision
+   * the reply rests on could not be read.
    */
-  function bookingPageBrief(event: IntakeEvent, eventRef: string, person: PersonRecord | null, holders: PersonRecord[], facts: Fact[], missing: string[]): Suggestion {
+  async function bookingPageBrief(
+    role: Role,
+    event: IntakeEvent,
+    eventRef: string,
+    person: PersonRecord | null,
+    holders: PersonRecord[],
+    facts: Fact[],
+    missing: string[],
+    evidence: ReturnType<typeof collector>,
+  ): Promise<Suggestion | null> {
     const name = event.from.displayName.trim() || event.from.handle.trim();
     const first = firstName(name);
     const audience = `${name}, ${replyWay(event.from.handle)}`;
@@ -408,7 +464,7 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
 
     const request = event.request ?? null;
     if (request) {
-      const service = lowerFirstUnlessName(request.service, [request.withStaff]);
+      const service = lowerFirstUnlessName(request.service, [request.withStaff, request.timeWith]);
       facts.push({ text: `Service asked for: ${service}.`, evidenceIds: [eventRef] });
       const at = request.startsAt;
       facts.push({
@@ -417,14 +473,33 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
           : 'Day and time asked for: any time that suits the studio.',
         evidenceIds: [eventRef],
       });
+      // The artist the customer picked and the artist of the time asked for are two facts: a request
+      // for any artist at a time that is with Mika did not ask for Mika.
       if (request.withStaff) facts.push({ text: `Artist asked for: ${request.withStaff}.`, evidenceIds: [eventRef] });
+      else if (request.timeWith) facts.push({ text: `Artist asked for: any artist. The time asked for is with ${request.timeWith}.`, evidenceIds: [eventRef] });
       else missing.push('The request names no artist.');
+
+      // The studio rules and decisions for this service, read like any other, through Brain.
+      const rules = own(options.serviceScripts ?? {}, request.service) ?? null;
+      const found = await statedRules(role, rules?.ruleIds ?? [], facts, evidence);
+      const title = `Reply to ${name} about the visit request`;
+      if (!found) {
+        // Whether this service is booked or needs no booking at all rests on that rule: draft nothing.
+        missing.push(REQUEST_NOT_BOOKED, SERVICE_RULE_UNREAD);
+        return null;
+      }
+      if (rules?.noBooking) {
+        // The studio decided this service needs no booking: the reply says so, as the studio does on
+        // every other channel, and nobody is asked to confirm a booking that is not needed.
+        return { kind: 'reply', title, nextStep: rules.noBooking.nextStep, text: `Hi ${first}, thanks for your request. ${rules.noBooking.reply}`, audience, status: 'draft' };
+      }
       missing.push(REQUEST_NOT_BOOKED);
       const when = at ? ` on ${weekdayOf(at)}, ${formatShortDay(at)} at ${formatClock(at)}` : '';
-      const withWhom = request.withStaff ? ` with ${request.withStaff}` : '';
+      const artist = request.withStaff ?? request.timeWith;
+      const withWhom = artist ? ` with ${artist}` : '';
       return {
         kind: 'reply',
-        title: `Reply to ${name} about the visit request`,
+        title,
         nextStep: `Confirm the request in the booking app, then reply to ${first}.`,
         text: `Hi ${first}, thanks for your request for ${withArticle(service)}${when}${withWhom}. We will confirm ${at ? 'it' : 'a time'} shortly.`,
         audience,
@@ -449,6 +524,8 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
     const missing: string[] = [];
     const script = own(options.scripts, visit.id);
     const visitRef = evidence.add(evidenceFromRecord(visit));
+    // Read first: a connection that is not current may be holding back something for this visit.
+    const troubled = await listNotices(role);
 
     facts.push({ text: bookedText(visit, options.now()), evidenceIds: [visitRef] });
     facts.push((await arrivalFact(role, visit, visitRef, evidence, false))!);
@@ -482,6 +559,8 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
       { person: visit.personId !== null, appointment: true, rules, visitStillExpected: visit.status === 'expected' },
       missing,
     );
+    // What arrived for the visit is only what came through: say which connections may be holding more back.
+    for (const line of dayGaps(troubled)) if (!missing.includes(line)) missing.push(line);
     return finish(visit.id, ask, facts, missing, suggestion, evidence.list());
   }
 
@@ -490,6 +569,8 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
     const facts: Fact[] = [];
     const missing: string[] = [];
     const now = options.now();
+    // Read first: while any connection is not current, the newest arrival is only the newest that came through.
+    const troubled = await listNotices(role);
 
     const day = await query({ role, purpose: 'assistant', kinds: ['appointment'], day: now.slice(0, 10) });
     const visits = day.records.filter((r): r is AppointmentRecord => r.kind === 'appointment');
@@ -507,12 +588,13 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
     const newest = events[0] ?? null;
     if (newest) {
       facts.push({
-        text: `Newest arrival: ${lowerFirst(channelNoun(newest.channel))} from ${newest.from.displayName} at ${formatClock(newest.provenance.observedAt)}.`,
+        text: `${troubled.length > 0 ? 'Newest arrival that came through' : 'Newest arrival'}: ${lowerFirst(channelNoun(newest.channel))} from ${newest.from.displayName} at ${formatClock(newest.provenance.observedAt)}.`,
         evidenceIds: [evidence.add(evidenceFromEvent(newest))],
       });
     } else {
-      missing.push('Nothing has arrived today.');
+      missing.push(troubled.length > 0 ? 'Nothing has come through today.' : 'Nothing has arrived today.');
     }
+    for (const line of dayGaps(troubled)) if (!missing.includes(line)) missing.push(line);
 
     return finish(null, ask, facts, missing, null, evidence.list());
   }

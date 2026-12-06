@@ -399,6 +399,9 @@ for (const scenario of SCENARIOS) {
         if (secretIds.has(key)) pointers.push(`scripts.${key}`);
         for (const id of script.ruleIds) if (secretIds.has(id)) pointers.push(`scripts.${key}.ruleIds`);
       }
+      for (const [key, script] of Object.entries(data.serviceScripts)) {
+        for (const id of script.ruleIds) if (secretIds.has(id)) pointers.push(`serviceScripts.${key}.ruleIds`);
+      }
       assert.deepEqual(pointers, []);
     });
 
@@ -588,6 +591,38 @@ for (const scenario of SCENARIOS) {
           assert.ok(nonEmpty(s.title) && nonEmpty(s.nextStep) && nonEmpty(s.text) && nonEmpty(s.audience), `scripts.${key}`);
           assert.ok(['reply', 'handoff', 'note'].includes(s.kind));
         }
+      }
+    });
+
+    test(`R5 [${scenario}]: each booking-page service script names a service the booking page offers and real general-layer rules or decisions, and a no-booking answer is complete`, async () => {
+      const services = await createDemoWorld({ scenario }).booking.services();
+      const names = services.map((service) => service.name);
+      assert.ok(Object.keys(data.serviceScripts).length > 0);
+      for (const [name, script] of Object.entries(data.serviceScripts)) {
+        assert.ok(names.includes(name), `serviceScripts.${name} is a service on the booking page (${names.join(', ')})`);
+        assert.ok(script.ruleIds.length > 0, `serviceScripts.${name} names the rule it rests on`);
+        for (const id of script.ruleIds) {
+          const record = byId(data, id);
+          assert.ok(record, `serviceScripts.${name}: ${id} exists`);
+          assert.ok(record.kind === 'rule' || record.kind === 'decision', `serviceScripts.${name}: ${id} is a ${record.kind}`);
+          assert.equal(record.layer, 'general');
+        }
+        if (script.noBooking) {
+          assert.ok(nonEmpty(script.noBooking.nextStep) && nonEmpty(script.noBooking.reply), `serviceScripts.${name}`);
+          assert.doesNotMatch(script.noBooking.reply, /confirm|booked/i, `serviceScripts.${name}: a service that needs no booking is not confirmed or booked`);
+        }
+      }
+      // The healed-piercing check rests on the same decision the Instagram DM about it does.
+      assert.deepEqual(data.serviceScripts['Healed piercing check']?.ruleIds, ['dec_healed_checks']);
+    });
+
+    test(`R5 [${scenario}]: UPLIFT AI has its own words for every connection on the map, so no connection is named by its ID or a made-up phrase`, () => {
+      for (const connection of data.connections) {
+        const words = data.connectionWords[connection.id];
+        assert.ok(words, `${connection.id} has words`);
+        for (const key of ['name', 'things', 'lookIn'] as const) assert.ok(nonEmpty(words[key]), `${connection.id}.${key}`);
+        assert.ok(words.name.toLowerCase().includes(connection.label.toLowerCase()), `${connection.id}: "${words.name}" names ${connection.label}`);
+        assert.doesNotMatch(`${words.name} ${words.things} ${words.lookIn}`, /\b(?:dev|con|job|rel)_/);
       }
     });
 

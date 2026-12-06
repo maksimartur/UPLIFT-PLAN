@@ -109,7 +109,16 @@ export function createDemoWorld(options: DemoWorldOptions): DemoWorld {
     relationships: data.relationships,
     now,
   });
-  const ai = createSampleAi({ brain, motherboard, now, status: () => aiStatus, delayMs: () => aiDelayMs, scripts: data.scripts });
+  const ai = createSampleAi({
+    brain,
+    motherboard,
+    now,
+    status: () => aiStatus,
+    delayMs: () => aiDelayMs,
+    scripts: data.scripts,
+    serviceScripts: data.serviceScripts,
+    connectionWords: data.connectionWords,
+  });
   const outbound = createBlockedOutbound();
   // The booking page is handed busy times alone: it has no way to ask Brain for a record.
   const booking = createSampleBooking({ brain: { busyTimes: (query) => brain.busyTimes(query) }, motherboard, now });

@@ -1125,6 +1125,144 @@ test.describe('One press, one action, in a scrolled view', () => {
   });
 });
 
+test.describe('One press, one action, when nothing moved between the presses', () => {
+  const NEXT = '[data-testid="next-visit"] [data-testid="check-in"]';
+  const NHY = (id: string) => `[data-testid="not-here-yet"][data-visit-id="${id}"]`;
+  const CAL = (id: string) => `[data-testid="visit-row"][data-visit-id="${id}"] [data-testid="check-in"]`;
+
+  /** Which control each click reached, by press key (null for none). */
+  async function watchClicks(page: Page): Promise<void> {
+    await page.evaluate(() => {
+      const w = window as unknown as { __reached: Array<string | null> };
+      w.__reached = [];
+      window.__uplift!.root.addEventListener('click', (event) => w.__reached.push((event.target as Element).closest('[data-press-key]')?.getAttribute('data-press-key') ?? null), true);
+    });
+  }
+
+  async function reached(page: Page): Promise<Array<string | null>> {
+    return page.evaluate(() => (window as unknown as { __reached: Array<string | null> }).__reached);
+  }
+
+  /**
+   * A double press at one spot with the person's input between the two presses that moves nothing.
+   * On the desk: a click, a sideways wheel and a wheel up at the top, a click. On an iPhone: a tap,
+   * then a second tap whose finger slides 12 px down before it lifts (Chrome still clicks it, and
+   * sends no pointercancel: cancelprobe in the review notes). The view must not have moved.
+   */
+  async function pressTwiceStill(page: Page, x: number, y: number, phone: boolean): Promise<void> {
+    const before = await viewTop(page);
+    const cdp = phone ? await page.context().newCDPSession(page) : null;
+    if (phone) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+    await page.waitForTimeout(60);
+    if (cdp) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 12 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+    } else {
+      await page.mouse.wheel(6, 0);
+      await page.mouse.wheel(0, -40);
+      await page.waitForTimeout(60);
+      expect(await viewTop(page), 'the wheels moved nothing').toBe(before);
+      await page.mouse.click(x, y);
+    }
+    await page.waitForTimeout(400);
+    expect(await viewTop(page), 'the view did not move').toBe(before);
+  }
+
+  test('a wheel that moves nothing, or a second tap that slides 12 px, between the two presses of a double press: one action on Today’s next CHECK IN, the Here list’s NOT HERE YET and a Calendar CHECK IN, and the second press is held', async ({ page }, info) => {
+    const phone = isPhone(info.project.name);
+    const how = phone ? 'a second tap that slides 12 px' : 'a sideways wheel and a wheel up at the top';
+
+    // Today's next CHECK IN: Tomás Vidal's takes Rae Okafor's place under the second press.
+    await openDesk(page);
+    await watchClicks(page);
+    const next = await shownBox(page, page.locator(NEXT));
+    await pressTwiceStill(page, next.x + next.width / 2, next.y + next.height / 2, phone);
+    expect(await reached(page), `${how}: Chrome clicked twice`).toHaveLength(2);
+    expect(await arrived(page), `${how}: Rae Okafor only`).toEqual(['apt_1100_okafor']);
+    const held = tid(page, 'held-press');
+    await expect(held, `${how}: the second press is held and shown`).toHaveCount(1);
+    await expect(tid(page, 'live'), 'and said').toHaveText((await held.textContent())!);
+    // Where the layout put Tomás Vidal's CHECK IN or Rae Okafor's NOT HERE YET under it.
+    await expect(held).toHaveText(/^(Tomás Vidal was not checked in|Rae Okafor is still checked in)\./);
+
+    // The Here list, Okafor and Vidal in: Okafor's NOT HERE YET, then the same spot.
+    await openDesk(page);
+    await checkedIn(page, ['apt_1100_okafor', 'apt_1230_vidal']);
+    const undo = page.locator(NHY('apt_1100_okafor'));
+    await undo.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(200);
+    await watchClicks(page);
+    const spot = await shownBox(page, undo);
+    await pressTwiceStill(page, spot.x + spot.width / 2, spot.y + spot.height / 2, phone);
+    const clicks = await reached(page);
+    expect(clicks, `${how}: Chrome clicked twice`).toHaveLength(2);
+    expect(await arrived(page), `${how}: Okafor is taken back and Vidal stays in`).toEqual(['apt_1230_vidal']);
+    await expect(tid(page, 'live')).not.toContainText('Tomás Vidal is not checked in');
+    if (clicks[1] === 'today-here:not-here:apt_1230_vidal') {
+      await expect(held, `${how}: Vidal's NOT HERE YET, moved under the second press, is held and shown`).toHaveCount(1);
+      await expect(tid(page, 'live'), 'and said').toHaveText((await held.textContent())!);
+    }
+    if (!phone || info.project.name === 'iphone-portrait') expect(clicks[1], 'Vidal’s NOT HERE YET moved under the second press').toBe('today-here:not-here:apt_1230_vidal');
+
+    // The Calendar: Vidal's CHECK IN, then the same spot, where his NOT HERE YET took its place.
+    await openDesk(page);
+    await goTo(page, 'calendar');
+    const cal = page.locator(CAL('apt_1230_vidal'));
+    await cal.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(200);
+    await watchClicks(page);
+    const row = await shownBox(page, cal);
+    await pressTwiceStill(page, row.x + row.width / 2, row.y + row.height / 2, phone);
+    expect(await reached(page), `${how}: the second press reached his NOT HERE YET`).toEqual(['calendar:check-in:apt_1230_vidal', 'calendar:not-here:apt_1230_vidal']);
+    expect(await arrived(page), `${how}: Vidal is checked in, and not taken back`).toEqual(['apt_1230_vidal']);
+    await expect(tid(page, 'live')).toContainText('Tomás Vidal checked in');
+    await expect(tid(page, 'held-press'), 'the same press, held without a word').toHaveCount(0);
+  });
+
+  test('the Calendar scrolled to its end, and a wheel of 30 between the two presses of a double press on the last row’s CHECK IN: the view stays at its end and the walk-in is checked in once', async ({ page }, info) => {
+    const phone = isPhone(info.project.name);
+    // At 1440×900 the day fits without scrolling; 200 px shorter, the Calendar scrolls.
+    if (!phone) await page.setViewportSize({ width: 1440, height: 700 });
+    await openDesk(page);
+    await goTo(page, 'calendar');
+    await expect(page.locator(CAL('apt_1615_walkin'))).toBeAttached();
+    expect(await tid(page, 'view').evaluate((el) => el.scrollHeight - el.clientHeight), 'the Calendar scrolls').toBeGreaterThan(40);
+    const view = (await tid(page, 'view').boundingBox())!;
+    if (phone) await touchDrag(page, view.x + view.width - 30, view.y + view.height - 30, -(view.height - 60));
+    else {
+      await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2);
+      await page.mouse.wheel(0, 2000);
+    }
+    let end = 0;
+    await expect
+      .poll(async () => {
+        const [top, left] = await tid(page, 'view').evaluate((el) => [el.scrollTop, el.scrollHeight - el.clientHeight - el.scrollTop]);
+        end = top!;
+        return left;
+      }, 'the person scrolled the Calendar to its end')
+      .toBeLessThan(1);
+    await page.waitForTimeout(300);
+    const walkin = await shownBox(page, page.locator(CAL('apt_1615_walkin')));
+    const x = walkin.x + walkin.width / 2;
+    const y = walkin.y + walkin.height / 2;
+    await pressAt(page, x, y, phone);
+    await page.waitForTimeout(50);
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, 30);
+    await page.waitForTimeout(60);
+    expect(await viewTop(page), 'the wheel moved nothing: the view is at its end').toBe(end);
+    await pressAt(page, x, y, phone);
+    await page.waitForTimeout(400);
+    expect(await viewTop(page)).toBe(end);
+    expect(await arrived(page), 'checked in once, not taken back').toEqual(['apt_1615_walkin']);
+    await expect(tid(page, 'live')).toContainText('checked in at');
+    await expect(tid(page, 'live')).not.toContainText('is not checked in any more');
+  });
+});
+
 test.describe('One press, one action, on the handoff page', () => {
   test('the iPhone frame with its Today scrolled to 260: a double press on the next CHECK IN (a mouse double-click at 1440×900) checks in one client', async ({ page }, info) => {
     const phone = isPhone(info.project.name);
@@ -1156,6 +1294,61 @@ test.describe('One press, one action, on the handoff page', () => {
     expect(after.arrived, 'one client checked in').toEqual(['apt_1100_okafor']);
     expect(after.live).not.toContain('Tomás Vidal checked in');
     expect(Math.abs(after.top - 260), 'the frame’s view did not move by itself').toBeLessThanOrEqual(1);
+  });
+
+  test('the page scrolls the desk frame between two presses at the same spot on the screen: a second press on the edge of another visit’s CHECK IN, now under that spot, is held and said', async ({ page }, info) => {
+    const phone = isPhone(info.project.name);
+    await page.goto(ARTIFACT);
+    const frame = '(window.__preview && window.__preview.desk)';
+    await page.waitForFunction(`!!${frame} && ${frame}.getState().ready`);
+    await page.evaluate(`${frame}.store().go('calendar')`);
+    await page.waitForTimeout(300);
+    // Rae Okafor's CHECK IN a third of the way down the window. The other visit's CHECK IN is the
+    // first one whose bottom edge, less 3 px, is more than AIM_DRIFT_PX (64) + 8 px below its centre:
+    // scrolled up by that much, the page puts 3 px inside that edge under the same spot on the screen.
+    const plan = (await page.evaluate(`(() => {
+      const c = ${frame};
+      const rect = (el) => el.getBoundingClientRect();
+      const okafor = c.root.querySelector('[data-testid="visit-row"][data-visit-id="apt_1100_okafor"] [data-testid="check-in"]');
+      const ho = c.root.host.closest('.ho');
+      const r0 = rect(okafor);
+      ho.scrollTop += r0.top + r0.height / 2 - innerHeight / 3;
+      const r = rect(okafor);
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const other = Array.from(c.root.querySelectorAll('[data-testid="visit-row"] [data-testid="check-in"]'))
+        .filter((el) => el.getAttribute('data-visit-id') !== 'apt_1100_okafor')
+        .map((el) => ({ id: el.getAttribute('data-visit-id'), r: rect(el) }))
+        .find((o) => o.r.left <= x && x <= o.r.right && o.r.bottom - 3 - y > 72);
+      return { x, y, shown: r.top >= 0 && r.bottom <= innerHeight, id: other ? other.id : null, by: other ? other.r.bottom - 3 - y : 0, room: ho.scrollHeight - ho.clientHeight - ho.scrollTop };
+    })()`)) as { x: number; y: number; shown: boolean; id: string | null; by: number; room: number };
+    expect(plan.shown, 'Rae Okafor’s CHECK IN is on the screen').toBe(true);
+    expect(plan.id, 'another visit’s CHECK IN farther than AIM_DRIFT_PX below it').not.toBeNull();
+    expect(plan.room, 'the page can scroll that far').toBeGreaterThan(plan.by);
+    await page.waitForTimeout(300);
+
+    await pressAt(page, plan.x, plan.y, phone);
+    await page.waitForTimeout(80);
+    // The page around the frame scrolls; nothing inside the frame does.
+    const under = (await page.evaluate(`(() => {
+      const c = ${frame};
+      c.root.host.closest('.ho').scrollTop += ${plan.by};
+      const r = c.root.querySelector('[data-testid="visit-row"][data-visit-id="${plan.id}"] [data-testid="check-in"]').getBoundingClientRect();
+      return { inside: Math.min(${plan.x} - r.left, r.right - ${plan.x}, ${plan.y} - r.top, r.bottom - ${plan.y}) };
+    })()`)) as { inside: number };
+    expect(under.inside, 'the same spot on the screen is now 3 px inside the other CHECK IN, on its bottom edge').toBeGreaterThan(1);
+    expect(under.inside).toBeLessThan(5);
+    await page.waitForTimeout(80);
+    await pressAt(page, plan.x, plan.y, phone);
+    await page.waitForTimeout(500);
+
+    const after = (await page.evaluate(`(() => {
+      const c = ${frame};
+      const held = c.root.querySelector('[data-testid="held-press"]');
+      return { arrived: c.getState().visits.filter((v) => v.status === 'arrived').map((v) => v.id), held: held ? held.textContent : null, live: c.root.querySelector('[data-testid="live"]').textContent };
+    })()`)) as { arrived: string[]; held: string | null; live: string };
+    expect(after.arrived, 'one client checked in').toEqual(['apt_1100_okafor']);
+    expect(after.held).toContain('was not checked in. Presses this close together count as one.');
+    expect(after.live).toContain('was not checked in. Presses this close together count as one.');
   });
 });
 

@@ -69,10 +69,17 @@ function deliveryProblems(delivery: unknown): string[] {
       typeof r !== 'object' ||
       !isText(r.service) ||
       (r.startsAt !== null && !isStamp(r.startsAt)) ||
-      (r.withStaff !== null && typeof r.withStaff !== 'string') ||
+      (r.withStaff !== null && !isText(r.withStaff)) ||
+      (r.timeWith !== null && !isText(r.timeWith)) ||
       typeof r.note !== 'string'
     ) {
       problems.push('visit request detail is malformed');
+    } else if (r.timeWith !== null && r.startsAt === null) {
+      // The artist of the time asked for exists only when a time was asked for.
+      problems.push('visit request names the artist of a time it does not ask for');
+    } else if (r.withStaff !== null && r.timeWith !== null && r.withStaff !== r.timeWith) {
+      // A customer who picked an artist can only pick that artist's times.
+      problems.push('visit request asks for one artist at a time that is with another');
     }
   }
 

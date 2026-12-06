@@ -245,13 +245,35 @@ describe('booking page: a request reaches the desk (B1, B2, B3)', () => {
     const sent = await world.booking.requestBooking({ serviceId: 'svc_tattoo_consult', artistId: null, slotId: slot.id, name: 'Lena Cruz', contact: '(555) 0199', note: 'Small, on the wrist' });
     assert.ok(sent.ok);
     const [event] = (await world.ports.motherboard.listEvents({ role: 'staff', ids: [sent.event.id] })).events;
-    assert.deepEqual(event!.request, { service: 'Tattoo consult', startsAt: slot.startsAt, withStaff: 'Mika', note: 'Small, on the wrist' });
+    // "Any artist" was pressed: the time is with Mika, but Mika was not asked for.
+    assert.deepEqual(event!.request, { service: 'Tattoo consult', startsAt: slot.startsAt, withStaff: null, timeWith: 'Mika', note: 'Small, on the wrist' });
     const any = await world.booking.requestBooking({ serviceId: 'svc_piercing', artistId: null, slotId: null, name: 'Ari', contact: 'ari@example.com', note: '' });
     assert.ok(any.ok);
-    assert.deepEqual(any.event.request, { service: 'Piercing', startsAt: null, withStaff: null, note: '' });
+    assert.deepEqual(any.event.request, { service: 'Piercing', startsAt: null, withStaff: null, timeWith: null, note: '' });
     const message = await world.booking.message({ name: 'Ari', contact: 'ari@example.com', text: 'Hello' });
     assert.ok(message.ok);
     assert.equal(message.event.request, undefined);
+  });
+
+  test('B1: the artist picked and the artist of the time are kept apart, on the request and in its sentence', async () => {
+    const world = createDemoWorld({ scenario: 'default' });
+    const slot = (await world.booking.openSlots({ serviceId: 'svc_tattoo_consult' }))[0]!;
+    const any = await world.booking.requestBooking({ serviceId: 'svc_tattoo_consult', artistId: null, slotId: slot.id, name: 'Lena Cruz', contact: '(555) 0199', note: '' });
+    assert.ok(any.ok);
+    assert.equal(any.event.request?.withStaff, null, 'Any artist: nobody was picked');
+    assert.equal(any.event.request?.timeWith, 'Mika');
+    assert.equal(any.event.summary, 'New request from the booking page: tattoo consult, Saturday, Dec 5 at 12:00 PM, any artist. That time is with Mika.');
+    // The confirmation shown to the customer says the same.
+    assert.equal(any.request.artistId, null);
+    const later = (await world.booking.openSlots({ serviceId: 'svc_tattoo_consult', artistId: 'art_mika' }))[0]!;
+    const mika = await world.booking.requestBooking({ serviceId: 'svc_tattoo_consult', artistId: 'art_mika', slotId: later.id, name: 'Lena Cruz', contact: '(555) 0199', note: '' });
+    assert.ok(mika.ok);
+    assert.deepEqual([mika.event.request?.withStaff, mika.event.request?.timeWith], ['Mika', 'Mika']);
+    assert.match(mika.event.summary, /, with Mika\.$/);
+    const jun = await world.booking.requestBooking({ serviceId: 'svc_piercing', artistId: 'art_jun', slotId: null, name: 'Bo', contact: 'bo@example.com', note: '' });
+    assert.ok(jun.ok);
+    assert.deepEqual([jun.event.request?.withStaff, jun.event.request?.timeWith], ['Jun', null]);
+    assert.equal(jun.event.summary, 'New request from the booking page: piercing, any time that suits the studio, with Jun.');
   });
 
   test('the same request twice is kept once', async () => {
@@ -433,7 +455,9 @@ describe('booking page: the customer and the desk agree on the time and the arti
     assert.deepEqual(result.request.slot, slot);
     assert.equal(result.request.artistId, null);
     assert.equal(result.request.serviceId, 'svc_piercing');
-    assert.match(result.event.summary, new RegExp(`at ${formatClock(slot.startsAt)}, with ${artistName(slot.artistId)}\\.`));
+    // "Any artist" was pressed, as the customer is told: "Any artist (that time is with Jun)".
+    assert.match(result.event.summary, new RegExp(`at ${formatClock(slot.startsAt)}, any artist\\. That time is with ${artistName(slot.artistId)}\\.`));
+    assert.doesNotMatch(result.event.summary, /, with \w+\./, 'the desk is not told an artist was asked for');
   });
 
   test('without a time, the request and the desk both say any time', async () => {

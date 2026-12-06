@@ -11,6 +11,8 @@ import type { BrainRecord } from '../seams/brain.ts';
 import type { Connection, Device, IntakeDelivery, Relationship } from '../seams/motherboard.ts';
 import type { DraftKind } from '../seams/ai.ts';
 import type { Proposal } from '../core/workspace.ts';
+import type { ConnectionWords } from './connection-gaps.ts';
+import { itemGapLine, wordsFor } from './connection-gaps.ts';
 
 /**
  * - `default`   a normal Saturday with one stale channel
@@ -57,6 +59,17 @@ export interface BriefScript {
   };
 }
 
+/**
+ * What the scripted demo provider knows about a visit request for one booking-page service: the
+ * studio rules and decisions in Brain that apply to it, and, when one of them says the service
+ * needs no booking, what the reply says instead of "we will confirm it".
+ */
+export interface ServiceScript {
+  ruleIds: string[];
+  /** Null when a request for this service is confirmed in the booking app like any other. */
+  noBooking: null | { nextStep: string; reply: string };
+}
+
 export interface Dataset {
   scenario: Scenario;
   now: Stamp;
@@ -77,6 +90,10 @@ export interface Dataset {
   relationships: Relationship[];
   proposals: Proposal[];
   scripts: Record<string, BriefScript>;
+  /** By booking-page service name (`Service.name` in sample-booking.ts). */
+  serviceScripts: Record<string, ServiceScript>;
+  /** How UPLIFT AI names each connection while it is not current, by connection ID. */
+  connectionWords: Record<string, ConnectionWords>;
 }
 
 const BOOKING_SYNC = 'Booking app sync (demo)';
@@ -474,6 +491,22 @@ function connections(scenario: Scenario): Connection[] {
   ];
 }
 
+/**
+ * How UPLIFT AI names each connection in a brief while it is not current, and where staff look
+ * instead. The state and last check come from Motherboard; these are only the words.
+ */
+const CONNECTION_WORDS: Record<string, ConnectionWords> = {
+  con_studio_line: { name: 'The studio line', plural: false, things: 'texts and photos', lookIn: 'the studio phone' },
+  con_mail: { name: 'Studio mail', plural: false, things: 'mail', lookIn: 'the mail app' },
+  con_instagram: { name: 'Instagram DMs', plural: true, things: 'DMs', lookIn: 'the Instagram app' },
+  con_booking: { name: 'Booking app events', plural: true, things: 'booking events', lookIn: 'the booking app' },
+};
+
+/** Each build gets its own copy. */
+function connectionWords(): Record<string, ConnectionWords> {
+  return JSON.parse(JSON.stringify(CONNECTION_WORDS)) as Record<string, ConnectionWords>;
+}
+
 function devices(scenario: Scenario): Device[] {
   const rough = scenario === 'stale';
   const healthy = scenario === 'fresh' || scenario === 'empty';
@@ -597,7 +630,21 @@ function scriptedProvider(): Actor {
   return { id: 'uplift_ai', name: SCRIPTED_PROVIDER_NAME, kind: 'assistant' };
 }
 
-function proposals(records: BrainRecord[], deliveries: IntakeDelivery[]): Proposal[] {
+/**
+ * What UPLIFT AI says is missing about a draft made from this arrival while the connection it came
+ * by is not current. The provider says the same (connection-gaps.ts), so the proposal and a fresh
+ * draft of the same reply list the same line. Empty while the connection is current.
+ */
+function connectionGap(connections: Connection[], delivery: IntakeDelivery, kind: DraftKind, now: Stamp): string[] {
+  const connection = connections.find((c) => c.id === delivery.connectionId);
+  // Only a problem that affects the work is told to the desk (and to UPLIFT AI) as a notice.
+  if (!connection || connection.state === 'connected' || connection.affectsWork === null) return [];
+  const standing = { connectionId: connection.id, label: connection.label, state: connection.state, lastCheckAt: connection.lastCheckAt };
+  const line = itemGapLine(wordsFor(CONNECTION_WORDS, standing), standing, delivery.from.displayName, kind, now);
+  return line ? [line] : [];
+}
+
+function proposals(records: BrainRecord[], deliveries: IntakeDelivery[], connections: Connection[], now: Stamp): Proposal[] {
   const mail = deliveries.find((d) => d.id === 'evt_mail_park')!;
   // In `stale` the studio-line text never came in, so nothing was drafted from it.
   const text = deliveries.find((d) => d.id === 'evt_text_okafor') ?? null;
@@ -621,7 +668,8 @@ function proposals(records: BrainRecord[], deliveries: IntakeDelivery[]): Propos
         recordEvidence(records, 'rule_aftercare', 'Aftercare answers use the aftercare sheet'),
         recordEvidence(records, 'apt_1400_park', 'Ines Park, 2:00 PM, tattoo session 2 of 3'),
       ],
-      missing: [BALM_GAP],
+      // In `stale` studio mail has been offline since 9:55, before this was drafted: the draft says so.
+      missing: [BALM_GAP, ...connectionGap(connections, mail, 'reply', now)],
       history: [
         { at: at('09:57'), by: scriptedProvider(), action: 'drafted', note: null },
         { at: at('09:58'), by: DEMO_STAFF, action: 'queued', note: null },
@@ -650,7 +698,7 @@ function proposals(records: BrainRecord[], deliveries: IntakeDelivery[]): Propos
               recordEvidence(records, 'psn_okafor', 'Rae Okafor, client record'),
               recordEvidence(records, 'apt_1100_okafor', 'Rae Okafor, 11:00 AM, helix piercing'),
             ],
-            missing: [LATE_GAP],
+            missing: [LATE_GAP, ...connectionGap(connections, text, 'handoff', now)],
             history: [
               { at: at('10:40'), by: scriptedProvider(), action: 'drafted' as const, note: null },
               { at: at('10:41'), by: DEMO_STAFF, action: 'queued' as const, note: null },
@@ -722,6 +770,27 @@ const SCRIPTS: Record<string, BriefScript> = {
   },
 };
 
+/**
+ * The studio rules and decisions that apply to a visit request for each booking-page service, by
+ * the service's name on the booking page. Brain's decision dec_healed_checks says a healed-piercing
+ * check needs no booking, so a request for one is answered with that decision, the way the
+ * Instagram DM asking the same thing is (evt_dm_lowtide), and not with "we will confirm it".
+ */
+const SERVICE_SCRIPTS: Record<string, ServiceScript> = {
+  'Healed piercing check': {
+    ruleIds: ['dec_healed_checks'],
+    noBooking: {
+      nextStep: 'Answer with the studio decision on healed-piercing checks.',
+      reply: 'No booking is needed for a healed piercing check: you can come by any time we are open.',
+    },
+  },
+};
+
+/** Each build gets its own copy. */
+function serviceScripts(): Record<string, ServiceScript> {
+  return JSON.parse(JSON.stringify(SERVICE_SCRIPTS)) as Record<string, ServiceScript>;
+}
+
 /** Each build gets its own scripts, so a change made through one workspace cannot reach another. */
 function scripts(scenario: Scenario): Record<string, BriefScript> {
   const own = JSON.parse(JSON.stringify(SCRIPTS)) as Record<string, BriefScript>;
@@ -734,6 +803,7 @@ export function buildDataset(scenario: Scenario, now: Stamp = DEMO_NOW): Dataset
   const empty = scenario === 'empty';
   const records: BrainRecord[] = empty ? knowledge() : [...people(scenario), ...appointments(), ...knowledge(), ...handoffs()];
   const arrived = empty ? [] : deliveries(scenario);
+  const links = connections(scenario);
   return {
     scenario,
     now,
@@ -743,9 +813,11 @@ export function buildDataset(scenario: Scenario, now: Stamp = DEMO_NOW): Dataset
     photoDeliveries: scenario === 'duplicate' ? 2 : scenario === 'stale' ? 0 : 1,
     photoHeld: scenario === 'stale' ? STALE_PHOTO_HELD : null,
     devices: devices(scenario),
-    connections: connections(scenario),
+    connections: links,
     relationships: relationships(scenario),
-    proposals: empty ? [] : proposals(records, arrived),
+    proposals: empty ? [] : proposals(records, arrived, links, now),
     scripts: scripts(scenario),
+    serviceScripts: serviceScripts(),
+    connectionWords: connectionWords(),
   };
 }
