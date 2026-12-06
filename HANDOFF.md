@@ -48,7 +48,13 @@ The rest of the folder:
 - 915 of 915 unit tests;
 - 603 browser tests passed, 0 skipped, 0 failed, on desktop 1440×900, iPhone 390×844 and iPhone 844×390.
 
-Those results are embedded in `dist/uplift-os.html`, and the page shows that they match the code it was built from. They haven't been re-run from here. Round 8's adversarial review is still going; this folder will be updated if it finds anything.
+Those results are embedded in `dist/uplift-os.html`, and the page shows that they match the code it was built from. They haven't been re-run from here.
+
+Round 8's adversarial review found these open issues in this version, all being fixed in round 9:
+- On the handoff page, a double click on CHECK IN in the iPhone frame's Today, made while the page is still scrolling (a smooth wheel or trackpad momentum), can check in the next client as well. Round 8's fix for presses after a page scroll caused this. It doesn't happen in `?view=app`, where the page never scrolls.
+- In the desk frame on the handoff page, after a short page scroll (16 to 64 px), a deliberate press on the next CHECK IN, or on OPEN CALENDAR after the last one, is held or ignored.
+- A visit brief written before CHECK IN keeps saying "Not checked in yet" afterwards, with no way to ask again. It also names the booking app as the source of that fact, though check-in is kept in UPLIFT OS. Today's "Who is next?" answer goes out of date the same way.
+- On the handoff page at desktop width, moving keyboard focus backwards with Shift+Tab can land on controls hidden under the sticky controls bar.
 
 ## Build and run
 
