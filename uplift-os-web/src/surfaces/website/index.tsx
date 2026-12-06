@@ -20,8 +20,8 @@ export interface WebsiteDeps {
   onBook: (serviceId?: string) => void;
   /** See your cards: open the booking page on the customer's cards, with no request open. */
   onCards: () => void;
-  /** MESSAGE THE STUDIO beside a walk-in service: open the booking page's message form. */
-  onMessage: () => void;
+  /** MESSAGE THE STUDIO beside a walk-in service: open the booking page's message form, about that service. */
+  onMessage: (serviceId: string) => void;
 }
 
 export interface WebsiteController {
@@ -105,7 +105,7 @@ export function mountWebsite(host: HTMLElement, deps: WebsiteDeps): WebsiteContr
     now: deps.now,
     book: (serviceId) => deps.onBook(serviceId),
     cards: () => deps.onCards(),
-    message: () => deps.onMessage(),
+    message: (serviceId) => deps.onMessage(serviceId),
     jump(id) {
       const section = elements.get(`sec:${id}`) as HTMLElement | undefined;
       if (!section) return;

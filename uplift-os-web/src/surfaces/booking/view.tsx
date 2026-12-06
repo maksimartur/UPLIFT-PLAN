@@ -46,7 +46,7 @@ function TopBar(s: State, a: Actions): Child {
           aria-haspopup="dialog"
           data-testid={T.messageStudio}
           data-focus="opener-message"
-          onClick={() => a.openSheet('message', 'opener-message')}
+          onClick={() => a.openMessage('opener-message', null)}
         >
           <Icon name="chat" />
         </button>
@@ -503,7 +503,7 @@ function WalkInPanel(service: Service, s: State, a: Actions): Child {
         class="btn btn--block btn--tall"
         aria-haspopup="dialog"
         data-testid={T.walkInMessage}
-        onClick={() => a.openSheet('message', null)}
+        onClick={() => a.openMessage(null, service.id)}
       >
         Message the studio
       </button>
@@ -687,9 +687,17 @@ function BookedSteps(s: State, a: Actions): Child {
 function MessageSheet(s: State, a: Actions): Child {
   const m = s.message;
   if (m.sent) return SentBlock(m.sent, 'message', s, a);
+  // Written from a service (MESSAGE THE STUDIO beside the healed piercing check): it goes with the message.
+  const about = m.aboutServiceId ? (s.services.find((x) => x.id === m.aboutServiceId) ?? null) : null;
   return (
     <div key="form" class="bk-form">
       <p class="bk-lede">Ask about a visit, aftercare or your cards.</p>
+      {about ? (
+        <p key="about" id="bk-msg-about" class="bk-about" data-service-id={about.id}>
+          <span class="bk-about__label">About: </span>
+          <span class="bk-about__name">{about.name}</span>
+        </p>
+      ) : null}
       <div class="bk-step bk-step--plain">
         {DetailsFields(s, a, 'bk-msg')}
         <div class="bk-field">
@@ -702,6 +710,7 @@ function MessageSheet(s: State, a: Actions): Child {
             rows="4"
             autocomplete="off"
             data-testid={T.messageText}
+            aria-describedby={about ? 'bk-msg-about' : null}
             value={m.text}
             onInput={(e: Event) => a.setMessageText(inputValue(e))}
           />

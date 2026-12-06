@@ -51,8 +51,8 @@ export interface SiteActions {
   book: (serviceId?: string) => void;
   /** See your cards: the booking page's cards, with no request open. */
   cards: () => void;
-  /** MESSAGE THE STUDIO beside a walk-in service: the booking page's message form. */
-  message: () => void;
+  /** MESSAGE THE STUDIO beside a walk-in service: the booking page's message form, about that service. */
+  message: (serviceId: string) => void;
   jump: (id: SectionId) => void;
   top: () => void;
   retry: () => void;
@@ -194,7 +194,7 @@ function ServiceRow({ service, artists, act }: { service: Service; artists: Arti
           <p class="svc__walkin" data-testid={SURFACE_TID.walkIn} data-service-id={service.id}>
             {WALK_IN_LINE}
           </p>
-          <button type="button" class="btn btn--quiet" data-testid={SURFACE_TID.walkInMessage} onClick={() => act.message()}>
+          <button type="button" class="btn btn--quiet" data-testid={SURFACE_TID.walkInMessage} onClick={() => act.message(service.id)}>
             Message the studio<Hidden> about a {service.name.toLowerCase()}</Hidden>
           </button>
         </div>

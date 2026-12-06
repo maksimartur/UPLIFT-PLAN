@@ -43,16 +43,12 @@ function boxOf(el: Element): ScreenRect {
 }
 
 /**
- * Every control a person could press in `root` right now, with its press key and the part of it
- * that can be seen: clipped by the window and by every scrolling or clipping box it sits in, so a
- * control scrolled out of the view is not taken for one under the pointer.
+ * The area each box's descendants can be seen in, inside `root`: the window, cut by every scrolling
+ * or clipping box on the way down. Remembered for one reading of the screen.
  */
-export function drawnControls(root: Element): DrawnControl[] {
-  const win = root.ownerDocument.defaultView;
-  if (!win) return [];
+function clipper(root: Element, win: Window): (el: Element | null) => ScreenRect {
   const screen: ScreenRect = { left: 0, top: 0, right: win.innerWidth, bottom: win.innerHeight };
   const clips = new Map<Element, ScreenRect>();
-  /** The area a box's descendants can be seen in. */
   const clipOf = (el: Element | null): ScreenRect => {
     if (!el) return screen;
     const known = clips.get(el);
@@ -63,6 +59,18 @@ export function drawnControls(root: Element): DrawnControl[] {
     clips.set(el, clipped);
     return clipped;
   };
+  return clipOf;
+}
+
+/**
+ * Every control a person could press in `root` right now, with its press key and the part of it
+ * that can be seen: clipped by the window and by every scrolling or clipping box it sits in, so a
+ * control scrolled out of the view is not taken for one under the pointer.
+ */
+export function drawnControls(root: Element): DrawnControl[] {
+  const win = root.ownerDocument.defaultView;
+  if (!win) return [];
+  const clipOf = clipper(root, win);
   const drawn: DrawnControl[] = [];
   for (const el of Array.from(root.querySelectorAll(PRESSABLE))) {
     if (el.getClientRects().length === 0) continue;
@@ -72,6 +80,17 @@ export function drawnControls(root: Element): DrawnControl[] {
     drawn.push({ key: pressKeyOf(el), rect });
   }
   return drawn;
+}
+
+/**
+ * The part of one control in `root` that can be seen now, clipped as drawnControls clips it; null
+ * when none of it can. The store asks whether a press is squarely on it (store.ts, strayPress).
+ */
+export function seenRect(root: Element, el: Element): ScreenRect | null {
+  const win = root.ownerDocument.defaultView;
+  if (!win || el.getClientRects().length === 0) return null;
+  const rect = intersect(boxOf(el), clipper(root, win)(el.parentElement));
+  return rect.right - rect.left < 1 || rect.bottom - rect.top < 1 ? null : rect;
 }
 
 /**

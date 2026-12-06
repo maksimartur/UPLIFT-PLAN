@@ -202,7 +202,7 @@ export function mountHandoff(rootEl: HTMLElement): void {
         artist: 'Mika',
         onBook: (serviceId) => onBookingFrame((booking) => booking.openRequest(serviceId)),
         onCards: () => onBookingFrame((booking) => booking.showCards()),
-        onMessage: () => onBookingFrame((booking) => booking.openMessage()),
+        onMessage: (serviceId) => onBookingFrame((booking) => booking.openMessage(serviceId)),
       });
     }
     // Beside the desk, the artist calendar follows it: a check-in or NOT HERE YET in either desk

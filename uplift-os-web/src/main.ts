@@ -7,7 +7,7 @@
  *
  * Preview parameters for ?view=app: surface, scenario, role, ai, aiDelay, arrival (auto|manual), artist,
  * and for the booking page open=request (open the visit request), service (open it with that service chosen)
- * and open=message (open the message form).
+ * and open=message (open the message form; with service, a message about that service).
  */
 import type { Role } from './core/types.ts';
 import type { ProviderStatus } from './seams/ai.ts';
@@ -42,28 +42,41 @@ function fillWindow(rootEl: HTMLElement): void {
 /**
  * Same file, different surface: keeps the scenario. Local navigation only. With `request`, the
  * booking page opens on the visit request (with its service chosen when one is given); with
- * 'message', on the message form; without either, the page opens as it is, on the cards.
+ * `message`, on the message form (about its service when one is given); without either, the page
+ * opens as it is, on the cards.
  */
-function goToSurface(kind: SurfaceKind, params: URLSearchParams, request?: { service?: string } | 'message'): void {
+function goToSurface(kind: SurfaceKind, params: URLSearchParams, open?: { request: { service?: string } } | { message: { about?: string } }): void {
   const next = new URLSearchParams(params);
   next.set('view', 'app');
   next.set('surface', kind);
   next.delete('open');
   next.delete('service');
-  if (request === 'message') {
+  if (open && 'message' in open) {
     next.set('open', 'message');
-  } else if (request) {
+    if (open.message.about) next.set('service', open.message.about);
+  } else if (open) {
     next.set('open', 'request');
-    if (request.service) next.set('service', request.service);
+    if (open.request.service) next.set('service', open.request.service);
   }
   location.search = next.toString();
 }
 
 /** The visit request to open as the booking page opens: a service ID, '' for none chosen, or undefined for no request. */
 function requestedService(params: URLSearchParams): string | undefined {
+  // With open=message, service names what the message is about: no request opens.
+  if (params.get('open') === 'message') return undefined;
   const service = params.get('service');
   if (service) return service;
   return params.get('open') === 'request' ? '' : undefined;
+}
+
+/**
+ * What the message opened by open=message is about: the service ID, or undefined for nothing in
+ * particular. The booking page uses it only when the service is on its list.
+ */
+function messageAbout(params: URLSearchParams): string | undefined {
+  if (params.get('open') !== 'message') return undefined;
+  return params.get('service') || undefined;
 }
 
 function boot(): void {
@@ -93,11 +106,12 @@ function boot(): void {
     const mounted = mountSurface(surface, rootEl, world, {
       shared: false,
       artist: params.get('artist') ?? undefined,
-      onBook: (serviceId) => goToSurface('booking', params, { service: serviceId }),
+      onBook: (serviceId) => goToSurface('booking', params, { request: { service: serviceId } }),
       onCards: () => goToSurface('booking', params),
-      onMessage: () => goToSurface('booking', params, 'message'),
+      onMessage: (serviceId) => goToSurface('booking', params, { message: { about: serviceId } }),
       service: requestedService(params),
       message: params.get('open') === 'message',
+      messageAbout: messageAbout(params),
       onClose: () => goToSurface('website', params),
     });
     window.__surface = { kind: surface, world, mounted };

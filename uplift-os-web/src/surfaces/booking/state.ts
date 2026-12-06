@@ -36,6 +36,11 @@ export interface RequestForm {
 }
 
 export interface MessageForm {
+  /**
+   * The service the message is about, shown as "About: …" above it and sent with it: set when the
+   * form is opened from a walk-in service's MESSAGE THE STUDIO, null from the chat button.
+   */
+  aboutServiceId: string | null;
   text: string;
   error: string | null;
   sending: boolean;
@@ -82,6 +87,8 @@ export interface Actions {
   selectFromList(index: number): void;
   activate(): void;
   openSheet(kind: SheetKind, opener: string | null): void;
+  /** The message form, about this service (MESSAGE THE STUDIO beside a walk-in service) or, with null, about nothing in particular. */
+  openMessage(opener: string | null, aboutServiceId: string | null): void;
   closeSheet(): void;
   /** DONE on the confirmation. */
   sentDone(): void;

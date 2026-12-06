@@ -40,6 +40,16 @@ export interface VisitRequestDetail {
   note: string;
 }
 
+/**
+ * What a message from the booking page is about, when the customer wrote it from a service (MESSAGE
+ * THE STUDIO beside the walk-in healed piercing check). Only such a message carries one; a visit
+ * request, a message about nothing in particular and every other event do not.
+ */
+export interface MessageAbout {
+  /** The service as the booking page names it, e.g. "Healed piercing check". */
+  service: string;
+}
+
 export interface IntakeEvent {
   /** Stable Motherboard event ID. */
   id: string;
@@ -65,6 +75,8 @@ export interface IntakeEvent {
   provenance: Provenance;
   /** Only on a visit request from the booking page: what it asks for. */
   request?: VisitRequestDetail;
+  /** Only on a message from the booking page written about a service: that service. Never with `request`. */
+  about?: MessageAbout;
 }
 
 /** A raw delivery from a channel adapter, before dedupe. */

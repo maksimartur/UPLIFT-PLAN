@@ -25,6 +25,11 @@ export interface BookingPageDeps {
   /** Open the message form as the page opens (from the website's MESSAGE THE STUDIO). */
   message?: boolean;
   /**
+   * With `message`: the service the message is about (the website's MESSAGE THE STUDIO beside the
+   * walk-in healed piercing check). Used only when it is on the page's service list.
+   */
+  messageAbout?: string;
+  /**
    * True (the default) when the desk is on the same demo studio, as on the handoff page. False
    * when this window has a studio of its own, so what is sent here reaches no desk.
    */
@@ -35,8 +40,11 @@ export interface BookingPageController {
   readonly root: ShadowRoot;
   /** Open the visit request, with a service already chosen when one is given. */
   openRequest(serviceId?: string): void;
-  /** Open the message form (the website's MESSAGE THE STUDIO beside a walk-in service). */
-  openMessage(): void;
+  /**
+   * Open the message form (the website's MESSAGE THE STUDIO beside a walk-in service), about that
+   * service when one on the page's list is given, else about nothing in particular.
+   */
+  openMessage(serviceId?: string): void;
   /**
    * Show the cards (the website's "See your cards"): close any open sheet, as its close button
    * would, and drop a request still waiting to open. Focus stays with the control that asked.
@@ -97,8 +105,13 @@ function initialState(): State {
       sending: false,
       sent: null,
     },
-    message: { text: '', error: null, sending: false, sent: null },
+    message: freshMessage(),
   };
+}
+
+/** An empty message form, about nothing in particular until it is opened from a service. */
+function freshMessage(): State['message'] {
+  return { aboutServiceId: null, text: '', error: null, sending: false, sent: null };
 }
 
 export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): BookingPageController {
@@ -117,10 +130,36 @@ export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): Book
     pendingFocus = target;
   }
 
+  /** The next frame's live-region text, when the same words have to be said again. */
+  let announceFrame = 0;
+
+  /**
+   * Put these words in the polite live region so they are read now. The same words already there
+   * are no change a screen reader hears, so they are cleared first and said again on the next frame.
+   */
+  function announceAfresh(text: string): void {
+    if (announceFrame) cancelAnimationFrame(announceFrame);
+    announceFrame = 0;
+    if (text === '' || state.announce !== text) {
+      state.announce = text;
+      return;
+    }
+    state.announce = '';
+    handle.invalidate();
+    announceFrame = requestAnimationFrame(() => {
+      announceFrame = 0;
+      if (destroyed) return;
+      state.announce = text;
+      handle.invalidate();
+    });
+  }
+
   /* ---------- cards ---------- */
 
   function announceCurrent(): void {
     const card = state.cards[state.index];
+    if (announceFrame) cancelAnimationFrame(announceFrame);
+    announceFrame = 0;
     state.announce = card ? cardAnnouncement(card, state.index, state.cards.length) : '';
   }
 
@@ -183,6 +222,16 @@ export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): Book
     handle.invalidate();
   }
 
+  /**
+   * The message form, about this service when it is on the page's list, else about nothing in
+   * particular. Already open, it stays open with what was typed and only its subject changes.
+   */
+  function openMessageSheet(from: string | null, aboutServiceId: string | null): void {
+    state.message.aboutServiceId = aboutServiceId !== null && state.services.some((s) => s.id === aboutServiceId) ? aboutServiceId : null;
+    if (state.sheet !== 'message') openSheet('message', from);
+    else handle.invalidate();
+  }
+
   /** `refocus` false when the close was asked from outside this page: focus stays where it is. */
   function closeSheet(refocus = true): void {
     if (!state.sheet) return;
@@ -191,7 +240,7 @@ export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): Book
     state.sheet = null;
     // A finished request or message starts fresh next time; typed details are kept.
     if (wasRequest && state.request.sent) resetRequest();
-    if (wasMessage && state.message.sent) state.message = { text: '', error: null, sending: false, sent: null };
+    if (wasMessage && state.message.sent) state.message = freshMessage();
     if (wasRequest) state.request.error = null;
     if (wasMessage) state.message.error = null;
     if (refocus) focusLater(opener ?? 'opener-new');
@@ -302,9 +351,11 @@ export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): Book
     handle.invalidate();
   }
 
-  /** The confirmation, from the message as the studio took it: the desk has the same words and name. */
+  /** The confirmation, from the message as the studio took it: the desk has the same subject, words and name. */
   function messageLines(taken: TakenMessage): SentLine[] {
+    const about = taken.aboutServiceId ? state.services.find((s) => s.id === taken.aboutServiceId) : undefined;
     return [
+      ...(about ? [{ label: 'About', value: about.name }] : []),
       { label: 'Message', value: taken.text },
       { label: 'Name', value: taken.name },
       { label: 'Phone or email', value: taken.contact },
@@ -319,7 +370,7 @@ export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): Book
     handle.invalidate();
     let result: MessageResult;
     try {
-      result = await deps.booking.message({ name: state.name, contact: state.contact, text: m.text });
+      result = await deps.booking.message({ name: state.name, contact: state.contact, text: m.text, aboutServiceId: m.aboutServiceId });
     } catch {
       result = { ok: false, reason: 'The message could not be sent from this page. Nothing was sent.' };
     }
@@ -412,6 +463,7 @@ export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): Book
       void activate();
     },
     openSheet,
+    openMessage: openMessageSheet,
     closeSheet: () => closeSheet(),
     sentDone() {
       if (state.sentSettling) return;
@@ -435,10 +487,12 @@ export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): Book
         // No booking, so no times to read: the sheet says so in place of WHO, WHEN and REQUEST VISIT.
         slotsToken++;
         r.slotsLoading = false;
-        state.announce = `${service.name}. ${WALK_IN_LINE}`;
+        announceAfresh(`${service.name}. ${WALK_IN_LINE}`);
         handle.invalidate();
         return;
       }
+      // The walk-in line is about the service that was chosen before: it does not stay in the live region.
+      announceAfresh('');
       void loadSlots();
     },
     chooseArtist(id) {
@@ -623,7 +677,8 @@ export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): Book
       openRequest(service || undefined);
     } else if (pendingMessage) {
       pendingMessage = false;
-      openMessage();
+      openMessage(pendingAbout ?? undefined);
+      pendingAbout = null;
     }
   }
 
@@ -631,12 +686,15 @@ export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): Book
   let pendingRequest: string | null = deps.service !== undefined ? deps.service : null;
   /** True when the message form waits to open (and no request does). */
   let pendingMessage = deps.message === true && pendingRequest === null;
+  /** What the message waiting to open is about; null for nothing in particular. */
+  let pendingAbout: string | null = pendingMessage ? (deps.messageAbout ?? null) : null;
 
   function openRequest(serviceId?: string): void {
     if (destroyed) return;
     if (!state.ready) {
       pendingRequest = serviceId ?? '';
       pendingMessage = false;
+      pendingAbout = null;
       return;
     }
     // A confirmation still on screen is finished: BOOK starts a new request, as closing would.
@@ -646,33 +704,38 @@ export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): Book
       handle.invalidate();
     }
     // A finished message also starts fresh next time, as closing its sheet would; typed details are kept.
-    if (state.message.sent) state.message = { text: '', error: null, sending: false, sent: null };
+    if (state.message.sent) state.message = freshMessage();
     if (state.sheet !== 'request') openSheet('request', null);
     if (serviceId && state.services.some((s) => s.id === serviceId)) actions.chooseService(serviceId);
   }
 
-  /** The message form, as the chat button would open it; a finished request or message starts fresh, as closing would. */
-  function openMessage(): void {
+  /**
+   * The message form, about the service given (MESSAGE THE STUDIO beside a walk-in service) or about
+   * nothing in particular; a finished request or message starts fresh, as closing would.
+   */
+  function openMessage(serviceId?: string): void {
     if (destroyed) return;
     if (!state.ready) {
       pendingMessage = true;
+      pendingAbout = serviceId ?? null;
       pendingRequest = null;
       return;
     }
     if (state.request.sent) resetRequest();
     if (state.message.sent) {
-      state.message = { text: '', error: null, sending: false, sent: null };
+      state.message = freshMessage();
       focusLater('sheet-title');
       handle.invalidate();
     }
     // Asked from outside with no sheet open, focus comes back to the chat button when it closes.
-    if (state.sheet !== 'message') openSheet('message', state.sheet === null ? 'opener-message' : null);
+    openMessageSheet(state.sheet === null ? 'opener-message' : null, serviceId ?? null);
   }
 
   function showCards(): void {
     if (destroyed) return;
     pendingRequest = null;
     pendingMessage = false;
+    pendingAbout = null;
     closeSheet(false);
   }
 
@@ -690,6 +753,7 @@ export function mountBookingPage(host: HTMLElement, deps: BookingPageDeps): Book
     destroy() {
       destroyed = true;
       if (settleTimer !== null) clearTimeout(settleTimer);
+      if (announceFrame) cancelAnimationFrame(announceFrame);
       unsubscribe();
       handle.destroy();
     },

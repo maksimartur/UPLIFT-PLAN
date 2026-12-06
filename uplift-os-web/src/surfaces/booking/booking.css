@@ -1013,6 +1013,25 @@ h3[tabindex='-1']:focus {
   color: #333;
 }
 
+/* What a message is about, when it was written from a service: it goes with the message. */
+.bk-about {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fafaf9;
+  font-size: 16px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.bk-about__label {
+  color: var(--graphite);
+}
+
+.bk-about__name {
+  font-weight: 600;
+}
+
 .bk-step {
   display: flex;
   flex-direction: column;

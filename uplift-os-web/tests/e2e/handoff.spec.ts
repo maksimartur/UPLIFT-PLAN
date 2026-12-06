@@ -540,11 +540,11 @@ test.describe('Handoff page', () => {
     await expect(row).not.toContainText('to answer');
   });
 
-  test('the Integrations table and SYSTEM say the healed piercing check needs no booking, and nothing on the page says it can be booked', async ({ page }) => {
+  test('the Integrations table and SYSTEM say the healed piercing check needs no booking and that the message offered instead is about it, and nothing on the page says it can be booked', async ({ page }) => {
     await openHandoff(page);
     const table = tid(page, 'integrations');
-    const website = 'The healed piercing check needs no booking: in place of BOOK its row says so and offers MESSAGE THE STUDIO.';
-    const booking = 'The healed piercing check needs no booking: the page says so and offers a message instead, with no times and no request.';
+    const website = 'The healed piercing check needs no booking: in place of BOOK its row says so and offers MESSAGE THE STUDIO, which opens a message about it.';
+    const booking = 'The healed piercing check needs no booking: the page says so and offers a message about it instead, with no times and no request.';
     await expect(table.locator('tr[data-integration="surface-website"]')).toContainText(website);
     await expect(table.locator('tr[data-integration="surface-booking"]')).toContainText(booking);
     // The page's own words never invite booking one, outside the frames.

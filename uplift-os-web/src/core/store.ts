@@ -68,7 +68,9 @@ export const PRESS_GAP_MS = 800;
 /**
  * A later pointer press that lands this close to a control drawn at the last press, in screen
  * pixels, was aimed at that control (a finger is wider than a pointer, and Chrome moves a tap that
- * falls in a gap onto the nearest control).
+ * falls in a gap onto the nearest control). By the same measure, the page around the workspace
+ * moving it this far or less between two presses (rootShift) is not a scroll the person aimed by:
+ * the press is still judged by what was drawn there (rule (f) in relation).
  */
 export const AIM_NEAR_PX = 12;
 
@@ -83,15 +85,18 @@ export const AIM_LAST_PX = 48;
  * or slides between taps. Inside this distance, a press counts on another visit's CHECK IN or NOT
  * HERE YET only when the finger is squarely on it (AIM_SURE_PX), not on its edge or beside it.
  * When the page around the workspace moved it between the two (rootShift), the distance counts on
- * the screen, where the finger was, as well as on the workspace, where the drawing was.
+ * the screen, where the finger was, as well as on the workspace, where the drawing was. A second
+ * press this near the first on the screen, where the control pressed first was drawn, is still the
+ * second tap of a double tap after the person scrolled the page (rule (f) in relation, pageAimed).
  */
 export const AIM_DRIFT_PX = 64;
 
 /**
  * A pointer press at least this far inside a control, in screen pixels, is squarely on it. When the
- * page around the workspace scrolled between the two presses (rootShift), a control drawn smaller
- * than three times this is squarely pressed a third of its smaller side inside: the centre of a
- * 12 px CHECK IN in the desk frame on the handoff page is on it, its edge is not.
+ * page around the workspace moved it between the two presses (rootShift beyond MOVED_PX), a control
+ * drawn smaller than three times this is squarely pressed a third of its smaller side inside: the
+ * centre of a 12 px CHECK IN in the desk frame on the handoff page is on it, its edge is not. One
+ * measure for every rule that asks it (squarelyOn).
  */
 export const AIM_SURE_PX = 8;
 
@@ -231,6 +236,35 @@ function distanceTo(rect: ScreenRect, point: ScreenPoint): number {
   const dx = Math.max(rect.left - point.x, 0, point.x - rect.right);
   const dy = Math.max(rect.top - point.y, 0, point.y - rect.bottom);
   return Math.hypot(dx, dy);
+}
+
+/**
+ * The finger is squarely on a control as it is drawn now (`rect`): AIM_SURE_PX inside it. Once the
+ * page around the workspace has moved it since the last press (`shift` beyond MOVED_PX), the person
+ * moved the control under the finger rather than the finger onto it, and a control drawn smaller
+ * than three times AIM_SURE_PX (the desk frame on the handoff page) is squarely pressed a third of
+ * its smaller side in. Its edge, or beside it, never is. One measure for every rule that asks it.
+ */
+function squarelyOn(rect: ScreenRect, point: ScreenPoint, shift: ScreenPoint): boolean {
+  const side = Math.min(rect.right - rect.left, rect.bottom - rect.top);
+  if (side <= 0) return false;
+  const sure = Math.hypot(shift.x, shift.y) > MOVED_PX ? Math.min(AIM_SURE_PX, side / 3) : AIM_SURE_PX;
+  return insideBy(rect, point) >= sure;
+}
+
+/**
+ * Rule (f) of the press guard (see relation): the person scrolled the page around the workspace
+ * farther than AIM_NEAR_PX between the two presses (`shift`), and this press at `point` is squarely
+ * on the control it pressed, as drawn now (`rect`). They aimed at what the page shows now, not at
+ * what was drawn there before. Except where the control pressed last was drawn (`onLastSpot`, rule
+ * (b)) within AIM_DRIFT_PX of the last press on the screen: that is the second tap of a double tap
+ * while the page moved, on the control that took the pressed one's place.
+ */
+function pageAimed(last: VisitPress, point: ScreenPoint, rect: ScreenRect, shift: ScreenPoint, onLastSpot: boolean): boolean {
+  if (Math.hypot(shift.x, shift.y) <= AIM_NEAR_PX || !squarelyOn(rect, point, shift)) return false;
+  if (!onLastSpot) return true;
+  const from = last.origin?.point;
+  return !!from && Math.hypot(point.x - from.x, point.y - from.y) > AIM_DRIFT_PX;
 }
 
 /**
@@ -383,9 +417,11 @@ export interface Store {
    * landed where a different control was drawn at that press, and the person has not scrolled
    * since. The layout moved this control under the person's aim (OPEN CALENDAR in place of the
    * last CHECK IN), so the caller ignores it. It extends the gap. `rootAt` is where the workspace's
-   * top left corner sits on the screen now (see PressOrigin).
+   * top left corner sits on the screen now (see PressOrigin). `rect` is the part of the control that
+   * can be seen now: when the person scrolled the page around the workspace and pressed it squarely,
+   * it goes through (rule (f), pageAimed).
    */
-  strayPress(point: ScreenPoint, key: string, rootAt?: ScreenPoint | null): boolean;
+  strayPress(point: ScreenPoint, key: string, rootAt?: ScreenPoint | null, rect?: ScreenRect | null): boolean;
   /** The person moved keyboard focus (Tab, Shift+Tab, a click), not the workspace. Enter now lands where they put it. */
   noteFocusMoved(): void;
   /**
@@ -729,15 +765,26 @@ export function createStore(config: StoreConfig): Store {
    *                                                            the finger is not on it now (a tap
    *                                                            beside it that Chrome moved onto it): held
    *   (a), (c) on another visit's control, within AIM_DRIFT_PX  held, unless the finger is squarely on
-   *       of the last press, on the workspace or on the screen it (AIM_SURE_PX inside): the second tap
-   *                                                            of a double tap slides onto an edge.
-   *                                                            When the page scrolled between the
-   *                                                            presses, a small control's centre is
-   *                                                            squarely on it (AIM_SURE_PX)
+   *       of the last press, on the workspace or on the screen it: the second tap of a double tap
+   *                                                            slides onto an edge, or beside it
    *   (d) another control, and this press is on something else held
    *   (e) the view or the open item changed, or a scrolling    new
    *       box moved since, not by the workspace or the browser
    *       (noteScrolled, ScrollJudge)
+   *   (f) the person scrolled the page around the workspace    new, in place of held in (a), (b) and (d):
+   *       farther than AIM_NEAR_PX, and the finger is          they aimed at what the page shows now,
+   *       squarely on another visit's control as drawn now     not at what was drawn there before. In (b)
+   *                                                            only farther than AIM_DRIFT_PX from the last
+   *                                                            press on the screen: nearer, it is the
+   *                                                            second tap of a double tap while the page
+   *                                                            moved, on the control that took the pressed
+   *                                                            one's place
+   * Squarely on a control is one measure for (a), (c) and (f) (squarelyOn): AIM_SURE_PX inside it as
+   * it is drawn now. Once the page has moved the workspace at all (rootShift beyond MOVED_PX), the
+   * person moved the control under the finger rather than the finger onto it, and a control drawn
+   * smaller than three times AIM_SURE_PX (the desk frame on the handoff page) is squarely pressed a
+   * third of its smaller side in. Its edge, or beside it, never is. Rule (f) is the same for a press
+   * on any other control (strayPress, pageAimed).
    * A keyboard press lands on the focused control: once the person has moved focus it is new;
    * otherwise focus was moved for them, onto the pressed one's successor on the same visit, Today's
    * one CHECK IN slot, or the CHECK IN after a Calendar check-in, and that is the same press.
@@ -763,29 +810,24 @@ export function createStore(config: StoreConfig): Store {
     // When either screen position is not known, it is taken as the same gesture.
     const point = origin.point && last.origin.point ? back(origin.point, shift) : null;
     const aimed = point ? aimedAt(last, point) : last.key;
+    const otherVisit = visitId !== last.visitId;
     /**
-     * Another visit's control, pressed near where the last press landed (AIM_DRIFT_PX) and not
-     * squarely on it as it is drawn now: the second tap of a double tap that slid onto its edge, or
-     * beside it where the browser moved the tap onto it. It may not have been meant.
+     * (a), (c) Another visit's control, pressed near where the last press landed (AIM_DRIFT_PX), on the
+     * workspace or on the screen, and not squarely on it (squarelyOn): the second tap of a double tap
+     * that slid onto its edge, or beside it where the browser moved the tap onto it. It may not have
+     * been meant. Near on the screen as well as on the workspace: after the page moved the workspace,
+     * a second tap at the same spot on the screen lands somewhere else on the workspace.
      */
-    const from = last.origin.point;
     const drifted = (): boolean => {
-      if (!point || !from || !origin.point || visitId === last.visitId) return false;
-      // Near on the workspace, or near on the screen: after the page around the workspace scrolled,
-      // a second tap at the same spot on the screen lands somewhere else on the workspace.
+      const from = last.origin?.point;
+      if (!point || !from || !origin.point || !otherVisit) return false;
       const onWorkspace = Math.hypot(point.x - from.x, point.y - from.y);
       const onScreen = Math.hypot(origin.point.x - from.x, origin.point.y - from.y);
       if (Math.min(onWorkspace, onScreen) > AIM_DRIFT_PX) return false;
-      if (!now) return true;
-      const rect = backRect(now.rect, shift);
-      // The page around the workspace scrolled between the presses: the finger did not slide onto this
-      // control, the person moved it under the finger. A control drawn smaller than three times
-      // AIM_SURE_PX (the desk frame on the handoff page) has no AIM_SURE_PX inside it to be squarely on:
-      // a third of its smaller side in is squarely on it. Its edge, or beside it, is not.
-      const pageMoved = Math.hypot(shift.x, shift.y) > MOVED_PX;
-      const sure = pageMoved ? Math.min(AIM_SURE_PX, Math.min(rect.right - rect.left, rect.bottom - rect.top) / 3) : AIM_SURE_PX;
-      return insideBy(rect, point) < sure;
+      return !now || !squarelyOn(now.rect, origin.point, shift);
     };
+    /** (f) The person scrolled the page to another visit's control and pressed it squarely, as drawn now (pageAimed). */
+    const scrolledTo = (): boolean => otherVisit && !!now && !!origin.point && pageAimed(last, origin.point, now.rect, shift, aimed === last.key);
     if (aimed === null) {
       // (a) Nothing was drawn there. A correction on the same visit goes through: its NOT HERE YET
       // appeared in an empty part of the screen. So does a control that was drawn where it is now.
@@ -794,12 +836,19 @@ export function createStore(config: StoreConfig): Store {
       if (!last.origin.drawn || !origin.drawn) return 'new';
       if (then && now && sameRowPlace(then.rect, backRect(now.rect, shift)) && !drifted()) return 'new';
       // Another visit's CHECK IN or NOT HERE YET that the layout put there since, or reached by a
-      // tap that slid off the last one: it may have been meant.
-      return 'held';
+      // tap that slid off the last one: it may have been meant. Unless the person scrolled the page to it (f).
+      return scrolledTo() ? 'new' : 'held';
     }
-    if (aimed === last.key) return visitId === last.visitId && origin.place === last.origin.place ? 'same-press' : 'held';
-    if (aimed !== key) return 'held';
-    // Pressed where the person saw it. Unless it has moved since and the finger is not on it now:
+    if (aimed === last.key) {
+      // (b) Where the pressed control was drawn: the second half of that press.
+      if (visitId === last.visitId && origin.place === last.origin.place) return 'same-press';
+      // (f) Unless the person scrolled the page and the finger followed what they scrolled, farther on the
+      // screen than a double tap drifts: the control that took the pressed one's place, where it is now.
+      return scrolledTo() ? 'new' : 'held';
+    }
+    // (d) Another control was drawn there, and this press is on something else, unless the person scrolled the page to it (f).
+    if (aimed !== key) return scrolledTo() ? 'new' : 'held';
+    // (c) Pressed where the person saw it. Unless it has moved since and the finger is not on it now:
     // then a tap beside it was moved onto it by the browser, and it was not aimed at where it is.
     if (then && now && origin.point && !inPlace() && distanceTo(now.rect, origin.point) > 0) return 'held';
     // Or it is another visit's, near the last press, and the finger is only on its edge or beside it.
@@ -1004,15 +1053,18 @@ export function createStore(config: StoreConfig): Store {
       if (state.role === 'owner' && !disposed) set({ brainStats: await ports.brain.stats('owner') });
     },
 
-    strayPress(point, key, rootAt) {
+    strayPress(point, key, rootAt, rect) {
       const last = lastVisitPress;
       // After a keyboard press focus decides where Enter lands, so other controls are left alone.
       if (!last?.origin?.point || last.origin.by !== 'pointer') return false;
       const at = clock();
       if (at - last.at >= PRESS_GAP_MS) return false;
       if (last.where !== whereNow() || last.scrolled) return false;
-      const aimed = aimedAt(last, back(point, rootShift(last, rootAt)));
+      const shift = rootShift(last, rootAt);
+      const aimed = aimedAt(last, back(point, shift));
       if (aimed === null || aimed === key) return false;
+      // (f) The person scrolled the page to it and pressed it squarely, as it is drawn now.
+      if (rect && pageAimed(last, point, rect, shift, aimed === last.key)) return false;
       last.at = at;
       return true;
     },

@@ -14,7 +14,7 @@
  *       through the `booking-availability` purpose: no record, name, contact or note reaches it
  *   B9  a walk-in service (the healed piercing check) has no open times and cannot be requested,
  *       and its walk-in mark in the booking app's service list agrees with the studio decision
- *       in Brain that says it needs no booking
+ *       in Brain that says it needs no booking; a message written from it carries what it is about
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -273,6 +273,48 @@ describe('booking page: a walk-in service needs no booking (B9)', () => {
     assert.ok(reads > 0);
   });
 
+  test('B9: a message written from the healed piercing check carries the service: on the event, in its summary and in the message as taken; one about nothing in particular carries none', async () => {
+    const world = createDemoWorld({ scenario: 'default' });
+    const text = 'Can I come by at 3?';
+    const about = await world.booking.message({ name: 'Kim Ode', contact: '(555) 0123', text, aboutServiceId: 'svc_healed_check' });
+    assert.ok(about.ok);
+    if (!about.ok) return;
+    assert.deepEqual(about.message, { name: 'Kim Ode', contact: '(555) 0123', text, aboutServiceId: 'svc_healed_check' });
+    assert.deepEqual(about.event.about, { service: 'Healed piercing check' });
+    assert.equal(about.event.summary, 'Message from the booking page about a healed piercing check: ‘Can I come by at 3?’');
+    assert.equal('request' in about.event, false, 'a message is not a visit request');
+    // The desk lists it with the subject, as a copy.
+    const [kept] = (await world.ports.motherboard.listEvents({ role: 'staff', ids: [about.event.id] })).events;
+    assert.deepEqual(kept!.about, { service: 'Healed piercing check' });
+    // The same words about nothing in particular are another message, with no subject.
+    for (const none of [undefined, null]) {
+      const plain = await world.booking.message({ name: 'Kim Ode', contact: '(555) 0123', text, aboutServiceId: none });
+      assert.ok(plain.ok);
+      if (!plain.ok) return;
+      assert.notEqual(plain.event.id, about.event.id);
+      assert.equal(plain.message.aboutServiceId, null);
+      assert.equal('about' in plain.event, false);
+      assert.equal(plain.event.summary, 'Message from the booking page: ‘Can I come by at 3?’');
+    }
+    // Sent again from the healed check, it is the same message, kept once.
+    const again = await world.booking.message({ name: 'kim ode', contact: '(555) 0123', text, aboutServiceId: 'svc_healed_check' });
+    assert.ok(again.ok && again.duplicate);
+    if (!again.ok) return;
+    assert.equal(again.event.id, about.event.id);
+    assert.deepEqual(again.message, about.message);
+  });
+
+  test('B3/B9: a message about a service that is not on the booking page is refused in plain words, and nothing reaches the desk', async () => {
+    const world = createDemoWorld({ scenario: 'default' });
+    const before = (await world.ports.motherboard.listEvents({ role: 'staff' })).events.length;
+    for (const id of ['svc_nope', '', 'constructor', 'Healed piercing check']) {
+      const result = await world.booking.message({ name: 'Kim Ode', contact: '(555) 0123', text: 'Can I come by?', aboutServiceId: id });
+      assert.equal(result.ok, false, JSON.stringify(id));
+      if (!result.ok) assert.equal(result.reason, 'The service this message is about is not on this page. Nothing was sent.');
+    }
+    assert.equal((await world.ports.motherboard.listEvents({ role: 'staff' })).events.length, before);
+  });
+
   test('B9: a request for a walk-in service is refused, with or without a time, and nothing reaches the desk', async () => {
     const world = createDemoWorld({ scenario: 'default' });
     const piercing = await firstSlot(world, 'svc_piercing');
@@ -438,7 +480,7 @@ describe('booking page: a request reaches the desk (B1, B2, B3)', () => {
     const again = await world.booking.message({ name: '  DESK   MATCH ', contact: 'DESK@example.com', text: 'Can I bring a friend?' });
     assert.ok(first.ok && again.ok);
     if (!first.ok || !again.ok) return;
-    assert.deepEqual(first.message, { name: 'Desk Match', contact: 'desk@example.com', text: 'Can I bring a friend?' });
+    assert.deepEqual(first.message, { name: 'Desk Match', contact: 'desk@example.com', text: 'Can I bring a friend?', aboutServiceId: null });
     assert.equal(again.duplicate, true);
     assert.equal(again.requestId, first.requestId);
     assert.deepEqual(again.message, first.message, 'the message comes back as the desk has it, not as just typed');

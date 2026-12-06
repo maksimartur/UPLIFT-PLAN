@@ -725,6 +725,106 @@ describe('CHECK IN and NOT HERE YET · a pointer press is judged by what was dra
     heldSaid(slid.store, 'the finger slid 27 px, nothing scrolled');
   });
 
+  test('R10 (f): on Today the person scrolls the handoff page between two presses — the centre of the next visit’s CHECK IN, which the page brought under the finger, goes through; a finger that moved to it with no scroll, a press on its edge or beside it, or at the same spot while the page moved a little, is held and said', async () => {
+    // The iPhone frame on the handoff page, Today: Rae Okafor's CHECK IN (Today's one slot), 40 px tall,
+    // pressed at its centre. Her check-in grows the Here list and draws Tomás Vidal's CHECK IN, now the
+    // next one, 57 px lower on the workspace. The page then scrolls the frame `by` px up, and the second
+    // press lands at `at` on the screen. Where it lands on the workspace (57 px below the first), nothing
+    // was drawn at the first press, or a name was: never Vidal's CHECK IN.
+    const okafor = visitPressKey('today-next', 'check-in', 'apt_1100_okafor');
+    const vidal = visitPressKey('today-next', 'check-in', 'apt_1230_vidal');
+    const okaforIn = visitPressKey('today-here', 'not-here', 'apt_1100_okafor');
+    const spot = { x: 700, y: 300 };
+    const second = async (by: number, at: ScreenPoint, under: Array<[string, ScreenRect]> = []): Promise<Store> => {
+      const { store, wait } = await desk();
+      await store.checkIn('apt_1100_okafor', { ...tap('today-next', spot, controls([okafor, box(600, 280, 200, 40)], ...under)), rootAt: { x: 500, y: 100 } });
+      wait(200);
+      const after = controls([okaforIn, box(650, 240 - by, 100, 30)], [vidal, box(600, 337 - by, 200, 40)]);
+      await store.checkIn('apt_1230_vidal', { ...tap('today-next', at, after), rootAt: { x: 500, y: 100 - by } });
+      return store;
+    };
+    const through = (store: Store, where: string): void => {
+      assert.deepEqual(arrivedIds(store), ['apt_1100_okafor', 'apt_1230_vidal'], `${where}: Tomás Vidal is checked in`);
+      assert.equal(store.getState().heldPress, null, where);
+    };
+    const heldSaid = (store: Store, where: string): void => {
+      assert.deepEqual(arrivedIds(store), ['apt_1100_okafor'], `${where}: Tomás Vidal is not checked in`);
+      assert.equal(store.getState().heldPress?.visitId, 'apt_1230_vidal', where);
+      assert.match(store.getState().announcement, /^Tomás Vidal was not checked in\. Presses this close together count as one\./, where);
+    };
+
+    // Scrolled 57 px, which brings his CHECK IN under the spot pressed first: its centre goes through,
+    // whether nothing or a name was drawn there on the workspace. Scrolled 150 px, its centre 93 px above
+    // the first spot on the screen: the same.
+    assert.ok(57 > AIM_NEAR_PX);
+    through(await second(57, spot), 'scrolled 57 px, nothing drawn there');
+    through(await second(57, spot, [['a:Tomás Vidal', box(620, 345, 160, 24)]]), 'scrolled 57 px, a name drawn there');
+    through(await second(150, { x: 700, y: 207 }), 'scrolled 150 px');
+
+    // Nothing scrolled: the finger moved 57 px onto the CHECK IN the layout put there. Scrolled only
+    // AIM_NEAR_PX: not a scroll the person aimed by. Held and said, as before.
+    heldSaid(await second(0, { x: 700, y: 357 }), 'nothing scrolled, the finger moved to it');
+    heldSaid(await second(AIM_NEAR_PX, { x: 700, y: 357 - AIM_NEAR_PX }), `scrolled ${AIM_NEAR_PX} px`);
+
+    // Scrolled 57 px, the press 3 px inside its bottom edge, or 6 px below it where the browser moves the
+    // tap onto it: not squarely on it. Held and said.
+    heldSaid(await second(57, { x: 700, y: 317 }), '3 px inside the bottom edge');
+    heldSaid(await second(57, { x: 700, y: 326 }), '6 px below it');
+
+    // The desk frame: Today's one slot, Vidal's CHECK IN (216 × 44) drawn where Okafor's was. The page
+    // scrolled 150 px: its centre, 150 px from the first spot on the screen, goes through; 3 px inside its
+    // edge, held. A double click while the page moves 13 px: the second click lands at the same spot on the
+    // screen, which is now 9 px inside Vidal's CHECK IN, squarely on it. The second tap of a double tap,
+    // within AIM_DRIFT_PX of the first on the screen: held and said.
+    const slot = async (by: number, at: ScreenPoint): Promise<Store> => {
+      const { store, wait } = await desk();
+      await store.checkIn('apt_1100_okafor', { ...tap('today-next', { x: 1268, y: 300 }, controls([okafor, box(1160, 278, 216, 44)])), rootAt: { x: 900, y: 120 } });
+      wait(200);
+      await store.checkIn('apt_1230_vidal', { ...tap('today-next', at, controls([vidal, box(1160, 278 - by, 216, 44)])), rootAt: { x: 900, y: 120 - by } });
+      return store;
+    };
+    through(await slot(150, { x: 1268, y: 150 }), 'the desk frame scrolled 150 px, at its centre');
+    heldSaid(await slot(150, { x: 1268, y: 128 + 44 - 3 }), 'the desk frame scrolled 150 px, 3 px inside its bottom edge');
+    assert.ok(278 - 13 + 44 - 300 >= AIM_SURE_PX, 'the same spot on the screen is squarely on it, 9 px inside its bottom edge');
+    heldSaid(await slot(13, { x: 1268, y: 300 }), 'a double click while the page moved 13 px');
+  });
+
+  test('R10 (f): after the person scrolls the handoff page, any other control pressed squarely where it is drawn now goes through — OPEN CALENDAR in place of the last CHECK IN, OPEN INBOX the layout moved', async () => {
+    // The desk frame, Today: the walk-in's CHECK IN (216 × 44) is the last one. Its check-in draws OPEN
+    // CALENDAR (216 × 33) in its place, and OPEN INBOX 40 px lower than it was.
+    const walkin = visitPressKey('today-next', 'check-in', 'apt_1615_walkin');
+    const drawn = controls([walkin, box(1160, 278, 216, 44)], ['open-inbox', box(1160, 340, 216, 44)], ['open-review', box(1160, 384, 216, 44)]);
+    const pressed = async (): Promise<Desk> => {
+      const d = await desk();
+      await d.store.checkIn('apt_1615_walkin', { ...tap('today-next', { x: 1268, y: 300 }, drawn), rootAt: { x: 900, y: 120 } });
+      d.wait(200);
+      return d;
+    };
+    const calendarAt = (by: number): ScreenRect => box(1160, 283.5 - by, 216, 33);
+    const rootAt = (by: number): ScreenPoint => ({ x: 900, y: 120 - by });
+
+    // Scrolled 150 px: OPEN CALENDAR's centre, 150 px above the first spot on the screen, goes through.
+    // Without its box the store cannot tell, and ignores it as before.
+    const far = await pressed();
+    assert.equal(far.store.strayPress({ x: 1268, y: 150 }, 'open-calendar', rootAt(150), calendarAt(150)), false, 'scrolled 150 px, at its centre');
+    assert.equal(far.store.strayPress({ x: 1268, y: 150 }, 'open-calendar', rootAt(150)), true, 'its box not known');
+    // 3 px inside its edge: ignored.
+    assert.equal((await pressed()).store.strayPress({ x: 1268, y: 133.5 + 3 }, 'open-calendar', rootAt(150), calendarAt(150)), true, '3 px inside its top edge');
+    // A double click while the page moves 13 or 20 px, or a finger that follows it 20 px: within AIM_DRIFT_PX
+    // of the first click on the screen, where the CHECK IN was drawn. The second click of a double click: ignored.
+    assert.equal((await pressed()).store.strayPress({ x: 1268, y: 300 }, 'open-calendar', rootAt(13), calendarAt(13)), true, 'the page moved 13 px, the same spot');
+    assert.equal((await pressed()).store.strayPress({ x: 1268, y: 300 }, 'open-calendar', rootAt(20), calendarAt(20)), true, 'the page moved 20 px, the same spot');
+    assert.equal((await pressed()).store.strayPress({ x: 1268, y: 280 }, 'open-calendar', rootAt(20), calendarAt(20)), true, 'the page moved 20 px, the finger followed it');
+    // Nothing scrolled: OPEN CALENDAR in the CHECK IN's place is ignored, wherever on it.
+    assert.equal((await pressed()).store.strayPress({ x: 1268, y: 300 }, 'open-calendar', rootAt(0), calendarAt(0)), true, 'nothing scrolled');
+
+    // OPEN INBOX, drawn 40 px lower after the check-in, where OPEN REVIEW was. The page scrolled 40 px
+    // brings it under the spot where OPEN INBOX was: its centre goes through. Nothing scrolled, a press
+    // at its centre where OPEN REVIEW was drawn: ignored, as before.
+    assert.equal((await pressed()).store.strayPress({ x: 1268, y: 362 }, 'open-inbox', rootAt(40), box(1160, 340, 216, 44)), false, 'OPEN INBOX, scrolled 40 px');
+    assert.equal((await pressed()).store.strayPress({ x: 1268, y: 402 }, 'open-inbox', rootAt(0), box(1160, 380, 216, 44)), true, 'OPEN INBOX, nothing scrolled');
+  });
+
   test('R10 (a): nothing was drawn where the press landed — another visit’s CHECK IN the layout moved there is held and said; a control drawn where it is now goes through', async () => {
     // iPhone upright: Rae Okafor's CHECK IN at y 322–376, nothing drawn near y 403–409. Her check-in grows
     // the Here list and moves Tomás Vidal's CHECK IN (Today's one slot) down under a tap 54 or 60 px lower.

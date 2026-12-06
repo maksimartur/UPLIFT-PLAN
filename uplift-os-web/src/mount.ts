@@ -14,7 +14,7 @@ import type { ProviderStatus } from './seams/ai.ts';
 import type { DemoWorld, Scenario } from './sample/world.ts';
 import { DEMO_OWNER, DEMO_STAFF, createDemoWorld } from './sample/world.ts';
 import { App } from './ui/app.tsx';
-import { PRESSABLE, notePointerDown, pressKeyOf, pressPoint, rootAt } from './ui/parts/press.tsx';
+import { PRESSABLE, notePointerDown, pressKeyOf, pressPoint, rootAt, seenRect } from './ui/parts/press.tsx';
 import { STYLES } from './ui/styles/index.ts';
 
 export interface MountOptions {
@@ -122,8 +122,9 @@ export function mountUpliftOS(host: HTMLElement, options: MountOptions = {}): Co
   // in place of Today's last CHECK IN, a name, a link. Inside the gap, a press on another control
   // is resolved by what was drawn where it landed when that CHECK IN or NOT HERE YET went through
   // (store.ts, strayPress): aimed at a different control, it is ignored; aimed at this one, or at
-  // nothing, it goes through. CHECK IN and NOT HERE YET themselves go to the store, which holds the
-  // press and says so where it may have been meant (store.ts, relation).
+  // nothing, it goes through. So does a press squarely on this control after the person scrolled the
+  // page around the workspace to it (store.ts, pageAimed). CHECK IN and NOT HERE YET themselves go to
+  // the store, which holds the press and says so where it may have been meant (store.ts, relation).
   container.addEventListener(
     'click',
     (event) => {
@@ -135,7 +136,7 @@ export function mountUpliftOS(host: HTMLElement, options: MountOptions = {}): Co
         visitPressedAt = performance.now();
         return;
       }
-      if (!store.strayPress(pressPoint(container, event), pressKeyOf(control), rootAt(container))) return;
+      if (!store.strayPress(pressPoint(container, event), pressKeyOf(control), rootAt(container), seenRect(container, control))) return;
       event.preventDefault();
       event.stopPropagation();
     },

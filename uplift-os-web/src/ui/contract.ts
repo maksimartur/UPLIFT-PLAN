@@ -200,7 +200,7 @@ export const SURFACE_TID = {
    * REQUEST VISIT. data-service-id.
    */
   walkIn: 'walk-in',
-  /** Beside it, MESSAGE THE STUDIO: opens the booking page's message form. */
+  /** Beside it, MESSAGE THE STUDIO: opens the booking page's message form, about that service ("About: …", .bk-about). */
   walkInMessage: 'walk-in-message',
 
   /* ---- booking page: cards ---- */

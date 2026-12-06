@@ -29,7 +29,7 @@ import type { AppointmentRecord, BrainPort, BrainQuery, BrainRecord, PersonRecor
 import type { IntakeDelivery, MotherboardPort } from '../../src/seams/motherboard.ts';
 import { buildDataset, DEMO_NOW, DEMO_OWNER, DEMO_STAFF, PHOTO_EVENT_ID, SCENARIOS } from '../../src/sample/data.ts';
 import type { Dataset, Scenario } from '../../src/sample/data.ts';
-import { createSampleAi, MESSAGE_NOT_ANSWERED, REQUEST_NOT_BOOKED, SERVICE_RULE_UNREAD } from '../../src/sample/sample-ai.ts';
+import { createSampleAi, MESSAGE_NOT_ANSWERED, MESSAGE_SUBJECT_ONLY, REQUEST_NOT_BOOKED, SERVICE_RULE_UNREAD } from '../../src/sample/sample-ai.ts';
 import { createSampleBooking } from '../../src/sample/sample-booking.ts';
 import { BOOKING_PAGE_ROUTE } from '../../src/seams/booking.ts';
 import { createSampleBrain } from '../../src/sample/sample-brain.ts';
@@ -1574,7 +1574,7 @@ describe('UPLIFT AI · R11 booking-page requests and messages get a next step an
     assert.ok((await brief(r.ai, 'staff', other.event.id)).suggestion);
   });
 
-  test('R11: a message gets an acknowledging reply draft, and the missing list says nothing on record answers it', async () => {
+  test('R11/R5: a message about nothing in particular gets an acknowledging reply draft, and the missing list says the provider does not read what a customer writes', async () => {
     const world = demo('default');
     const sent = await world.booking.message({ name: 'Ada Moss', contact: 'ada.moss@example.com', text: 'Can I bring a friend to watch?' });
     assert.ok(sent.ok);
@@ -1586,6 +1586,11 @@ describe('UPLIFT AI · R11 booking-page requests and messages get a next step an
       assert.deepEqual(fact(answer, 'Contact').evidenceIds, [sent.event.id]);
       assert.ok(answer.facts.some((f) => f.text.includes('Can I bring a friend to watch?') && f.evidenceIds.includes(sent.event.id)));
       assert.ok(answer.missing.includes(MESSAGE_NOT_ANSWERED), JSON.stringify(answer.missing));
+      // True for any message: it says what this provider did not do, never that Brain holds nothing.
+      assert.equal(MESSAGE_NOT_ANSWERED, 'The demo provider does not read what a customer writes, so it offers no answer. Someone at the studio has to answer it.');
+      assert.equal(answer.missing.some((m) => /nothing on record/i.test(m)), false, JSON.stringify(answer.missing));
+      assert.equal(answer.missing.includes(MESSAGE_SUBJECT_ONLY), false, 'it is about nothing in particular');
+      assert.equal(answer.facts.some((f) => f.text.startsWith('Service it is about')), false);
       assert.ok(answer.missing.includes('ada.moss@example.com is not linked to a client record.'));
       assert.equal(answer.missing.includes(REQUEST_NOT_BOOKED), false, 'a message is not a request');
       const draft = answer.suggestion;
@@ -1596,6 +1601,86 @@ describe('UPLIFT AI · R11 booking-page requests and messages get a next step an
       assert.equal(draft.nextStep, 'Tell Ada the studio has the message, then answer it once someone has checked.');
       assert.doesNotMatch(draft.text, /\byes\b|\bno\b|\bbooked\b/i, 'the draft answers nothing it has no record for');
     }
+  });
+
+  test('R11: a message written from the healed piercing check is briefed with the studio decision — sourced, what it is about stated, and a draft that answers with the decision', async () => {
+    const world = demo('default');
+    // The same words as the seeded Instagram DM, sent from the booking page's walk-in panel.
+    const text = 'Do I need to book for a healed piercing check, or can I just come by?';
+    const sent = await world.booking.message({ name: 'Lee Demo', contact: '(555) 0100', text, aboutServiceId: 'svc_healed_check' });
+    assert.ok(sent.ok);
+    if (!sent.ok) return;
+    assert.deepEqual(sent.event.about, { service: 'Healed piercing check' });
+    for (const role of ROLES) {
+      const request: AiRequest = { role, aboutItemId: sent.event.id, text: BRIEF };
+      const answer = answered(await world.ports.ai.ask(request));
+      assert.deepEqual(await answerProblems(`[healed check message, ${role}]`, world.ports, role, request, answer, []), []);
+      assert.deepEqual(fact(answer, 'Service it is about').evidenceIds, [sent.event.id]);
+      assert.equal(fact(answer, 'Service it is about').text, 'Service it is about: healed piercing check.');
+      const decision = fact(answer, 'Studio decision');
+      assert.equal(decision.text, 'Studio decision: Healed-piercing checks do not need a booking. Clients can come by during open hours.');
+      assert.deepEqual(decision.evidenceIds, ['dec_healed_checks'], 'the decision is cited from Brain');
+      assert.ok(answer.evidence.some((e) => e.id === 'dec_healed_checks' && e.from === 'brain'));
+      assert.equal(answer.missing.includes(MESSAGE_NOT_ANSWERED), false, JSON.stringify(answer.missing));
+      assert.equal(answer.missing.some((m) => /nothing on record/i.test(m)), false, JSON.stringify(answer.missing));
+      // It answers from what the message is about, and says the words themselves were not read.
+      assert.ok(answer.missing.includes(MESSAGE_SUBJECT_ONLY), JSON.stringify(answer.missing));
+      assert.equal(answer.missing.includes(REQUEST_NOT_BOOKED), false, 'a message is not a request');
+      const draft = answer.suggestion;
+      assert.ok(draft, 'a reply draft is offered');
+      assert.equal(draft.kind, 'reply');
+      assert.equal(draft.title, 'Reply to Lee Demo about the message');
+      assert.equal(draft.nextStep, 'Answer with the studio decision on healed-piercing checks.');
+      assert.equal(draft.text, 'Hi Lee, thanks for your message. No booking is needed for a healed piercing check: you can come by any time we are open.');
+      assert.equal(draft.audience, 'Lee Demo, by text');
+      assert.doesNotMatch(`${draft.text} ${draft.nextStep}`, /confirm|booking app|get back to you/i);
+    }
+    // The desk answers the same question the same way on Instagram, from the same decision.
+    const dm = await brief(world.ports.ai, 'staff', 'evt_dm_lowtide');
+    assert.ok(dm.evidence.some((e) => e.id === 'dec_healed_checks'));
+    // The Brain read went through the assistant's purpose, as every other read does.
+    const r = rig('default');
+    const booking = createSampleBooking({ brain: r.brain, motherboard: r.motherboard, now: () => r.data.now });
+    const again = await booking.message({ name: 'Kim Ode', contact: '(555) 0123', text: 'Can I come by at 3?', aboutServiceId: 'svc_healed_check' });
+    assert.ok(again.ok);
+    if (!again.ok) return;
+    r.brainCalls.length = 0;
+    const answer = await brief(r.ai, 'staff', again.event.id);
+    assert.equal(answer.suggestion?.text, 'Hi Kim, thanks for your message. No booking is needed for a healed piercing check: you can come by any time we are open.');
+    const reads = r.brainCalls.filter((c) => c.method === 'query').map((c) => c.arg as BrainQuery);
+    assert.ok(reads.some((q) => q.ids?.includes('dec_healed_checks')), JSON.stringify(reads));
+    assert.ok(reads.every((q) => q.purpose === 'assistant'), JSON.stringify(reads));
+    assert.equal(r.brainCalls.some((c) => c.method !== 'query'), false, 'the brief only reads');
+  });
+
+  test('R11/R5: when the studio decision cannot be read, a message about the healed piercing check says so and offers no draft', async () => {
+    const r = rig('default', (data) => {
+      data.records = data.records.filter((rec) => rec.id !== 'dec_healed_checks');
+    });
+    const booking = createSampleBooking({ brain: r.brain, motherboard: r.motherboard, now: () => r.data.now });
+    const sent = await booking.message({ name: 'Kim Ode', contact: '(555) 0123', text: 'Can I come by at 3?', aboutServiceId: 'svc_healed_check' });
+    assert.ok(sent.ok);
+    if (!sent.ok) return;
+    const answer = await brief(r.ai, 'staff', sent.event.id);
+    assert.equal(answer.suggestion, null, 'no draft rests on a decision that could not be read');
+    assert.ok(answer.missing.includes(SERVICE_RULE_UNREAD), JSON.stringify(answer.missing));
+    assert.equal(answer.missing.includes(MESSAGE_SUBJECT_ONLY), false);
+    assert.equal(answer.evidence.some((e) => e.id === 'dec_healed_checks'), false);
+    assert.equal(fact(answer, 'Service it is about').text, 'Service it is about: healed piercing check.');
+    assert.deepEqual(await answerProblems('[decision gone, message]', r, 'staff', { role: 'staff', aboutItemId: sent.event.id, text: BRIEF }, answer, []), []);
+  });
+
+  test('R11: a message about a service the studio has decided nothing on states what it is about and keeps the acknowledging draft', async () => {
+    const world = demo('default');
+    const sent = await world.booking.message({ name: 'Ada Moss', contact: 'ada.moss@example.com', text: 'Do you have titanium studs?', aboutServiceId: 'svc_piercing' });
+    assert.ok(sent.ok);
+    if (!sent.ok) return;
+    const answer = await brief(world.ports.ai, 'staff', sent.event.id);
+    assert.equal(fact(answer, 'Service it is about').text, 'Service it is about: piercing.');
+    assert.equal(answer.facts.some((f) => f.text.startsWith('Studio decision') || f.text.startsWith('Studio rule')), false);
+    assert.ok(answer.missing.includes(MESSAGE_NOT_ANSWERED), JSON.stringify(answer.missing));
+    assert.equal(answer.missing.includes(MESSAGE_SUBJECT_ONLY), false);
+    assert.equal(answer.suggestion?.text, 'Hi Ada, thanks for your message. The studio has it and will get back to you shortly.');
   });
 
   test('R11: a message from a phone a client record holds carries the not-linked caveat into the missing list, and is never treated as that client', async () => {

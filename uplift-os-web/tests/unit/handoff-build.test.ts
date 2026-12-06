@@ -670,9 +670,9 @@ describe('the studio surfaces list', () => {
     assert.match(diagram, /<Edge [^>]*label="busy times, read only"[^>]*name="brain-booking"/, 'the diagram draws the edge');
   });
 
-  test('the website and booking page rows, and the README, say the healed piercing check needs no booking; nothing says it can be booked', () => {
-    assert.equal(WALK_IN_WEBSITE, 'The healed piercing check needs no booking: in place of BOOK its row says so and offers MESSAGE THE STUDIO.');
-    assert.equal(WALK_IN_BOOKING, 'The healed piercing check needs no booking: the page says so and offers a message instead, with no times and no request.');
+  test('the website and booking page rows, and the README, say the healed piercing check needs no booking and that the message offered instead is about it; nothing says it can be booked', () => {
+    assert.equal(WALK_IN_WEBSITE, 'The healed piercing check needs no booking: in place of BOOK its row says so and offers MESSAGE THE STUDIO, which opens a message about it.');
+    assert.equal(WALK_IN_BOOKING, 'The healed piercing check needs no booking: the page says so and offers a message about it instead, with no times and no request.');
     const website = STUDIO_SURFACES.find((row) => row.key === 'surface-website')!;
     assert.ok(website.words.endsWith(` ${WALK_IN_WEBSITE}`), website.words);
     const booking = STUDIO_SURFACES.find((row) => row.key === 'surface-booking')!;
@@ -680,7 +680,8 @@ describe('the studio surfaces list', () => {
     assert.ok(booking.words.endsWith(` ${WALK_IN_BOOKING} ${BOOKING_BUSY_TIMES}`), booking.words);
     const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
     const row = (name: string) => readme.split('\n').find((line) => line.startsWith(`| ${name} |`)) ?? '';
-    assert.match(row('Website'), /The healed piercing check needs no booking: in place of BOOK its row says so and offers MESSAGE THE STUDIO/);
+    assert.match(row('Website'), /The healed piercing check needs no booking: in place of BOOK its row says so and offers MESSAGE THE STUDIO, which opens a message about it/);
+    assert.match(row('Booking page'), /A message sent from there, or from the website's MESSAGE THE STUDIO beside it, says it is about the healed piercing check, and UPLIFT AI answers it with that decision/);
     assert.match(row('Booking page'), /The healed piercing check is walk-in in the booking app's own service list, as Brain's decision `dec_healed_checks` says/);
     assert.match(row('Booking page'), /with no times and no request/);
     assert.match(row('Booking page'), /Open times leave out the busy times of visits booked in Brain \(artist, start, length only\), read only/);

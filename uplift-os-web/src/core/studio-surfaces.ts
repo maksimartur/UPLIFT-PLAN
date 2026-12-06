@@ -34,9 +34,11 @@ export const BOOKING_BUSY_TIMES = 'The booking page works out open times from th
  * The healed piercing check is walk-in: Brain's decision dec_healed_checks says it needs no booking,
  * and the booking app's own service list marks it so (src/sample/sample-booking.ts). The website and
  * the booking page read that mark, not Brain, so the booking page still reads only busy times there.
+ * The message they offer in place of a booking says it is about the healed piercing check (the
+ * event's `about`), as the README rows do.
  */
-export const WALK_IN_WEBSITE = 'The healed piercing check needs no booking: in place of BOOK its row says so and offers MESSAGE THE STUDIO.';
-export const WALK_IN_BOOKING = 'The healed piercing check needs no booking: the page says so and offers a message instead, with no times and no request.';
+export const WALK_IN_WEBSITE = 'The healed piercing check needs no booking: in place of BOOK its row says so and offers MESSAGE THE STUDIO, which opens a message about it.';
+export const WALK_IN_BOOKING = 'The healed piercing check needs no booking: the page says so and offers a message about it instead, with no times and no request.';
 
 export const STUDIO_SURFACES: readonly StudioSurface[] = [
   {

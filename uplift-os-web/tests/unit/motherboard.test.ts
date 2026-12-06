@@ -343,6 +343,45 @@ describe('Motherboard · R1 a visit request’s detail travels with its event', 
   });
 });
 
+describe('Motherboard · R1 what a booking-page message is about travels with its event', () => {
+  test('R1: the service a message is about is kept with the event, as a copy; a malformed subject, or one on a visit request, is refused, not listed', async () => {
+    const mb = emptyBoard();
+    const about = { service: 'Healed piercing check' };
+    assert.equal(mb.deliver({ ...delivery({ id: 'evt_msg', sourceId: 'src_msg' }), channel: 'booking' as const, about }).outcome, 'added');
+    about.service = 'changed after delivery';
+    const [kept] = (await mb.listEvents({ role: 'staff', ids: ['evt_msg'] })).events;
+    assert.deepEqual(kept!.about, { service: 'Healed piercing check' });
+    assert.equal('request' in kept!, false);
+    // Every other event carries none.
+    assert.equal(mb.deliver(delivery({ id: 'evt_plain', sourceId: 'src_plain' })).outcome, 'added');
+    const [plain] = (await mb.listEvents({ role: 'staff', ids: ['evt_plain'] })).events;
+    assert.equal('about' in plain!, false);
+
+    const request = { service: 'Piercing', startsAt: null, withStaff: null, timeWith: null, note: '' };
+    const letThrough: string[] = [];
+    const bad: Array<Record<string, unknown>> = [
+      { about: null },
+      { about: 'Healed piercing check' },
+      { about: {} },
+      { about: { service: '' } },
+      { about: { service: '   ' } },
+      { about: { service: 7 } },
+      // One event is a message about a service or a visit request, never both.
+      { about: { service: 'Healed piercing check' }, request },
+    ];
+    for (const [i, extra] of bad.entries()) {
+      const board = emptyBoard();
+      try {
+        board.deliver({ ...delivery({ id: `evt_bad_${i}`, sourceId: `src_bad_${i}` }), ...extra } as unknown as IntakeDelivery);
+      } catch {
+        /* refusing by throwing is acceptable */
+      }
+      if ((await listed(board)).length > 0) letThrough.push(JSON.stringify(extra));
+    }
+    assert.deepEqual(letThrough, [], 'these malformed subjects were accepted');
+  });
+});
+
 /* ------------------------------------------------------------------ R2 */
 
 describe('Motherboard · R2 dedupe by source ID', () => {

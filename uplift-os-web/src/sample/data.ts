@@ -60,9 +60,10 @@ export interface BriefScript {
 }
 
 /**
- * What the scripted demo provider knows about a visit request for one booking-page service: the
- * studio rules and decisions in Brain that apply to it, and, when one of them says the service
- * needs no booking, what the reply says instead of "we will confirm it".
+ * What the scripted demo provider knows about a visit request for, or a message about, one
+ * booking-page service: the studio rules and decisions in Brain that apply to it, and, when one of
+ * them says the service needs no booking, what the reply says instead of "we will confirm it" (or,
+ * for a message, instead of "we will get back to you").
  */
 export interface ServiceScript {
   ruleIds: string[];
@@ -771,9 +772,10 @@ const SCRIPTS: Record<string, BriefScript> = {
 };
 
 /**
- * The studio rules and decisions that apply to a visit request for each booking-page service, by
- * the service's name on the booking page. Brain's decision dec_healed_checks says a healed-piercing
- * check needs no booking, so a request for one is answered with that decision, the way the
+ * The studio rules and decisions that apply to a visit request for, or a message about, each
+ * booking-page service, by the service's name on the booking page. Brain's decision
+ * dec_healed_checks says a healed-piercing check needs no booking, so a request for one, or a
+ * message written from its MESSAGE THE STUDIO, is answered with that decision, the way the
  * Instagram DM asking the same thing is (evt_dm_lowtide), and not with "we will confirm it".
  */
 const SERVICE_SCRIPTS: Record<string, ServiceScript> = {

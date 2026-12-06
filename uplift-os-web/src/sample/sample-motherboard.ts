@@ -82,6 +82,15 @@ function deliveryProblems(delivery: unknown): string[] {
       problems.push('visit request asks for one artist at a time that is with another');
     }
   }
+  if (d.about !== undefined) {
+    const a = d.about as Record<string, unknown> | null;
+    if (!a || typeof a !== 'object' || !isText(a.service)) {
+      problems.push('message subject is malformed');
+    } else if (d.request !== undefined) {
+      // A message names what it is about; a visit request says what it asks for. One event is not both.
+      problems.push('a visit request cannot also be a message about a service');
+    }
+  }
 
   const p = d.provenance as Record<string, unknown> | null | undefined;
   if (!p || typeof p !== 'object') {
@@ -161,6 +170,7 @@ export function createSampleMotherboard(options: SampleMotherboardOptions): Moth
       deliveries: 1,
       provenance: raw.provenance,
       ...(raw.request ? { request: raw.request } : {}),
+      ...(raw.about ? { about: raw.about } : {}),
     };
     events.push(event);
     bySourceId.set(event.provenance.sourceId, event);

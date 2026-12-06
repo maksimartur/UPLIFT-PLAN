@@ -3,7 +3,7 @@
  * Brain and Motherboard ports return for the `assistant` purpose, plus a small script of
  * what is known to be missing for each sample item. A visit request or message from the booking
  * page, which no script can name, is briefed from what it says itself and the studio rules and
- * decisions for the service asked for, with a reply draft.
+ * decisions for the service asked for or written about, with a reply draft.
  * Every fact it states carries evidence.
  * A draft is only offered when everything it rests on (client, visit still expected, the studio
  * rule or decision it states) was found; when Brain or Motherboard cannot be read, the answer
@@ -32,7 +32,7 @@ export interface SampleAiOptions {
   /** How long the provider takes to answer, so the pending state can be seen. */
   delayMs: () => number;
   scripts: Record<string, BriefScript>;
-  /** The studio rules and decisions for a visit request from the booking page, by service name. None when left out. */
+  /** The studio rules and decisions for a visit request for, or a message about, a booking-page service, by service name. None when left out. */
   serviceScripts?: Record<string, ServiceScript>;
   /** How each connection is named while it is not current, by connection ID. Plain generic words when left out. */
   connectionWords?: Record<string, ConnectionWords>;
@@ -90,8 +90,18 @@ export const REQUEST_NOT_BOOKED = 'Confirming books it in the booking app. UPLIF
 /** Said when a studio rule or decision for the service asked for could not be read. */
 export const SERVICE_RULE_UNREAD = 'A studio rule or decision for this service could not be read, so no draft is offered.';
 
-/** Said of every message from the booking page: no scripted answer exists for what a customer writes. */
-export const MESSAGE_NOT_ANSWERED = 'Nothing on record answers this message. Someone at the studio has to answer it.';
+/**
+ * Said of a message from the booking page that is about nothing the studio has decided: this
+ * provider does not read what a customer writes, so it has no answer to offer. It says nothing
+ * about what Brain holds.
+ */
+export const MESSAGE_NOT_ANSWERED = 'The demo provider does not read what a customer writes, so it offers no answer. Someone at the studio has to answer it.';
+
+/**
+ * Said of a message from the booking page about a service with a studio decision: the draft answers
+ * with that decision, from what the message is about, not from its words, which may ask more.
+ */
+export const MESSAGE_SUBJECT_ONLY = 'The demo provider does not read what a customer writes, so the draft answers only what the message is about. Check that it asks nothing more.';
 
 /** A visit request or a message sent from the customer booking page, which comes by its own route. */
 function fromBookingPage(event: IntakeEvent): boolean {
@@ -436,8 +446,8 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
 
   /**
    * What a visit request or message from the booking page says, each line sourced to the event
-   * itself, the studio rules and decisions for the service asked for, and a reply draft for
-   * Review. The draft says the studio has it; it never says a visit is booked. A sender's handle
+   * itself, the studio rules and decisions for the service asked for (or that a message was written
+   * about), and a reply draft for Review. The draft says the studio has it; it never says a visit is booked. A sender's handle
    * that a client record also holds is named as not linked. Null when a studio rule or decision
    * the reply rests on could not be read.
    */
@@ -507,10 +517,33 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
       };
     }
 
+    const title = `Reply to ${name} about the message`;
+    const about = event.about ?? null;
+    if (about) {
+      // Written from a service (the walk-in healed piercing check's MESSAGE THE STUDIO): say what it
+      // is about, and read that service's studio rules and decisions as a request for it would be.
+      facts.push({ text: `Service it is about: ${lowerFirst(about.service)}.`, evidenceIds: [eventRef] });
+      const rules = own(options.serviceScripts ?? {}, about.service) ?? null;
+      if (rules) {
+        const found = await statedRules(role, rules.ruleIds, facts, evidence);
+        if (!found) {
+          // The answer rests on that rule or decision: draft nothing rather than guess.
+          missing.push(SERVICE_RULE_UNREAD);
+          return null;
+        }
+        if (rules.noBooking) {
+          // The studio decided this service needs no booking: answer with that, as the studio does on
+          // every other channel (the Instagram DM asking the same thing, evt_dm_lowtide).
+          missing.push(MESSAGE_SUBJECT_ONLY);
+          return { kind: 'reply', title, nextStep: rules.noBooking.nextStep, text: `Hi ${first}, thanks for your message. ${rules.noBooking.reply}`, audience, status: 'draft' };
+        }
+      }
+    }
+
     missing.push(MESSAGE_NOT_ANSWERED);
     return {
       kind: 'reply',
-      title: `Reply to ${name} about the message`,
+      title,
       nextStep: `Tell ${first} the studio has the message, then answer it once someone has checked.`,
       text: `Hi ${first}, thanks for your message. The studio has it and will get back to you shortly.`,
       audience,

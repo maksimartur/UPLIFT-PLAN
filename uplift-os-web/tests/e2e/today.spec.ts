@@ -1410,6 +1410,124 @@ test.describe('One press, one action, on the handoff page', () => {
       expect(after.live).not.toContain('Presses this close together count as one.');
     }
   });
+
+  test('the iPhone frame on Today: after Rae Okafor’s CHECK IN, the person scrolls the page until Tomás Vidal’s CHECK IN, drawn lower by her check-in, is under the spot just pressed: a press at its centre checks him in', async ({ page }, info) => {
+    const phone = isPhone(info.project.name);
+    const frame = '(window.__preview && window.__preview.phone)';
+    await page.goto(ARTIFACT);
+    await page.waitForFunction(`!!${frame} && ${frame}.getState().ready`);
+    await page.evaluate(`${frame}.store().go('today')`);
+    await page.waitForTimeout(300);
+    // Rae Okafor's CHECK IN (Today's one slot) a third of the way down the window.
+    const plan = (await page.evaluate(`(() => {
+      const c = ${frame};
+      const ho = c.root.host.closest('.ho');
+      const button = c.root.querySelector('[data-testid="next-visit"] [data-testid="check-in"]');
+      const r0 = button.getBoundingClientRect();
+      ho.scrollTop += r0.top + r0.height / 2 - innerHeight / 3;
+      const r = button.getBoundingClientRect();
+      return { id: button.getAttribute('data-visit-id'), x: r.left + r.width / 2, y: r.top + r.height / 2, shown: r.top >= 0 && r.bottom <= innerHeight };
+    })()`)) as { id: string; x: number; y: number; shown: boolean };
+    expect(plan.id).toBe('apt_1100_okafor');
+    expect(plan.shown, 'Rae Okafor’s CHECK IN is on the screen').toBe(true);
+    await page.waitForTimeout(300);
+
+    const t0 = Date.now();
+    await pressAt(page, plan.x, plan.y, phone);
+    await page.waitForTimeout(100);
+    // Her check-in grew the Here list: Tomás Vidal's CHECK IN, the next one now, is drawn lower. The page
+    // around the frame scrolls until its centre is under the spot pressed first; nothing inside the frame moves.
+    const target = (await page.evaluate(`(() => {
+      const c = ${frame};
+      const ho = c.root.host.closest('.ho');
+      const button = c.root.querySelector('[data-testid="next-visit"] [data-testid="check-in"][data-visit-id="apt_1230_vidal"]');
+      if (!button) return null;
+      const r0 = button.getBoundingClientRect();
+      const lower = r0.top + r0.height / 2 - ${plan.y};
+      const top = ho.scrollTop;
+      ho.scrollTop += lower;
+      const r = button.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      let el = document.elementFromPoint(x, y);
+      while (el && el.shadowRoot) { const inner = el.shadowRoot.elementFromPoint(x, y); if (!inner || inner === el) break; el = inner; }
+      return { lower, scrolled: ho.scrollTop - top, x, y, onIt: !!el && button.contains(el) };
+    })()`)) as { lower: number; scrolled: number; x: number; y: number; onIt: boolean } | null;
+    expect(target, 'Tomás Vidal’s CHECK IN is the next one').not.toBeNull();
+    expect(target!.lower, 'her check-in drew his CHECK IN farther below than a press can be nudged (AIM_NEAR_PX, 12)').toBeGreaterThan(12);
+    expect(Math.abs(target!.scrolled - target!.lower), 'the page scrolled that far').toBeLessThanOrEqual(1);
+    expect(Math.abs(target!.y - plan.y), 'his CHECK IN’s centre is under the spot pressed first').toBeLessThanOrEqual(1);
+    expect(target!.onIt, 'nothing covers it').toBe(true);
+    await page.waitForTimeout(80);
+    await pressAt(page, target!.x, target!.y, phone);
+    expect(Date.now() - t0, 'both presses inside the store’s gap, so the press guard judges the second').toBeLessThan(PRESS_GAP_MS);
+    await page.waitForTimeout(500);
+
+    const after = (await page.evaluate(`(() => {
+      const c = ${frame};
+      return { arrived: c.getState().visits.filter((v) => v.status === 'arrived').map((v) => v.id), held: c.root.querySelectorAll('[data-testid="held-press"]').length, live: c.root.querySelector('[data-testid="live"]').textContent };
+    })()`)) as { arrived: string[]; held: number; live: string };
+    expect(after.arrived, `a deliberate press on the CHECK IN the person scrolled the page ${target!.lower.toFixed(0)} px to`).toEqual(['apt_1100_okafor', 'apt_1230_vidal']);
+    expect(after.held, 'nothing is held').toBe(0);
+    expect(after.live).toContain('Tomás Vidal checked in');
+  });
+
+  test('the desk frame on Today: after the last CHECK IN, the person scrolls the page and presses OPEN CALENDAR, drawn in its place, at its centre: the Calendar opens; at the same spot with nothing scrolled it does not', async ({ page }, info) => {
+    const phone = isPhone(info.project.name);
+    const frame = '(window.__preview && window.__preview.desk)';
+    for (const scroll of [150, 0]) {
+      await page.goto(ARTIFACT);
+      await page.waitForFunction(`!!${frame} && ${frame}.getState().ready`);
+      await page.evaluate(`${frame}.store().go('today')`);
+      // Everyone but the walk-in is in, as CHECK IN would put them (the press guard is what the test is about, not this).
+      await page.evaluate(`(async () => {
+        const c = ${frame};
+        const world = c.world();
+        for (const id of ['apt_1100_okafor', 'apt_1230_vidal', 'apt_1400_park']) await world.ports.brain.checkIn({ appointmentId: id, by: c.getState().viewer, at: world.now() });
+      })()`);
+      await page.waitForFunction(`${frame}.root.querySelector('[data-testid="next-visit"] [data-testid="check-in"][data-visit-id="apt_1615_walkin"]') !== null`);
+      await page.waitForTimeout(300);
+      // The walk-in's CHECK IN, the last one, two thirds of the way down the window.
+      const plan = (await page.evaluate(`(() => {
+        const c = ${frame};
+        const ho = c.root.host.closest('.ho');
+        const button = c.root.querySelector('[data-testid="next-visit"] [data-testid="check-in"]');
+        const r0 = button.getBoundingClientRect();
+        ho.scrollTop += r0.top + r0.height / 2 - innerHeight * 2 / 3;
+        const r = button.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, shown: r.top >= 0 && r.bottom <= innerHeight, room: ho.scrollHeight - ho.clientHeight - ho.scrollTop };
+      })()`)) as { x: number; y: number; shown: boolean; room: number };
+      expect(plan.shown, 'the last CHECK IN is on the screen').toBe(true);
+      expect(plan.room, 'the page can scroll that far').toBeGreaterThan(scroll);
+      await page.waitForTimeout(300);
+
+      const t0 = Date.now();
+      await pressAt(page, plan.x, plan.y, phone);
+      await page.waitForTimeout(100);
+      // OPEN CALENDAR took its place. The page around the frame scrolls by `scroll` px; nothing inside the frame moves.
+      const target = (await page.evaluate(`(() => {
+        const c = ${frame};
+        c.root.host.closest('.ho').scrollTop += ${scroll};
+        const button = c.root.querySelector('[data-testid="open-calendar"]');
+        if (!button) return null;
+        const r = button.getBoundingClientRect();
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        let el = document.elementFromPoint(x, y);
+        while (el && el.shadowRoot) { const inner = el.shadowRoot.elementFromPoint(x, y); if (!inner || inner === el) break; el = inner; }
+        return { x, y, onIt: !!el && button.contains(el) };
+      })()`)) as { x: number; y: number; onIt: boolean } | null;
+      expect(target, 'OPEN CALENDAR in place of the last CHECK IN').not.toBeNull();
+      expect(target!.onIt, 'nothing covers it').toBe(true);
+      expect(Math.abs(target!.y - (plan.y - scroll)), 'it moved with the page').toBeLessThanOrEqual(12);
+      await page.waitForTimeout(80);
+      await pressAt(page, target!.x, target!.y, phone);
+      expect(Date.now() - t0, 'both presses inside the store’s gap').toBeLessThan(PRESS_GAP_MS);
+      await page.waitForTimeout(400);
+      const view = await page.evaluate(`${frame}.getState().view`);
+      if (scroll > 0) expect(view, `scrolled ${scroll} px, a press at its centre opens the Calendar`).toBe('calendar');
+      else expect(view, 'nothing scrolled, a press where the last CHECK IN was is the second half of that press').toBe('today');
+      expect(await page.evaluate(`${frame}.getState().visits.filter((v) => v.status === 'arrived').length`), 'everyone is in, once each').toBe(4);
+    }
+  });
 });
 
 test.describe('Everyday navigation', () => {

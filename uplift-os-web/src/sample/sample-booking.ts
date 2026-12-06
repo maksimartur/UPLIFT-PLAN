@@ -6,7 +6,8 @@
  *
  * Nothing here leaves the page. Activating a card changes this page only; no payment is
  * taken. A booking request is a request: it never creates an appointment in Brain. A walk-in
- * service (the healed piercing check) has no open times and cannot be requested.
+ * service (the healed piercing check) has no open times and cannot be requested; a message written
+ * from it names that service on its event.
  */
 import type { Stamp } from '../core/time.ts';
 import { addMinutes, formatClock, formatShortDay, sameDay, toMinutes, weekdayOf } from '../core/time.ts';
@@ -187,6 +188,11 @@ function overlaps(startA: Stamp, minA: number, startB: Stamp, minB: number): boo
   const a = toMinutes(startA);
   const b = toMinutes(startB);
   return a < b + minB && b < a + minA;
+}
+
+/** "a healed piercing check", "an ear piercing". */
+function withArticle(phrase: string): string {
+  return `${/^[aeiou]/i.test(phrase) ? 'an' : 'a'} ${phrase}`;
 }
 
 function dayStamp(now: Stamp, offsetDays: number): Stamp {
@@ -371,23 +377,31 @@ export function createSampleBooking(options: SampleBookingOptions): BookingPort 
       const name = clean(input.name);
       const contact = clean(input.contact);
       const text = clean(input.text);
+      const aboutId = input.aboutServiceId ?? null;
+      // What the message is about, from the booking app's own list: an ID that is not on it is refused, never dropped.
+      const about = aboutId === null ? null : (SERVICES.find((s) => s.id === aboutId) ?? undefined);
+      if (about === undefined) return { ok: false, reason: 'The service this message is about is not on this page. Nothing was sent.' };
       if (!text) return { ok: false, reason: 'Write a message first.' };
       if (!name) return { ok: false, reason: 'Add your name so the studio knows who is asking.' };
       if (!contact) return { ok: false, reason: 'Add a phone number or email so the studio can reply.' };
-      const key = JSON.stringify(['msg', name.toLowerCase(), contact.toLowerCase(), text]);
+      const key = JSON.stringify(['msg', about?.id ?? '', name.toLowerCase(), contact.toLowerCase(), text]);
       // The same message again is answered with the message as first taken, so the customer and the desk agree.
-      const first: TakenMessage = messages.get(key) ?? { name, contact, text };
+      const first: TakenMessage = messages.get(key) ?? { name, contact, text, aboutServiceId: about?.id ?? null };
       const n = messageNumber(key);
       const now = options.now();
+      const subject = about ? ` about ${withArticle(about.name.toLowerCase())}` : '';
       const result = deliver({
         id: `evt_bkm_${n}`,
         channel: 'booking',
         connectionId: BOOKING_PAGE_ROUTE,
         from: { displayName: first.name, handle: first.contact, personId: null },
-        summary: `Message from the booking page: ‘${first.text}’`,
+        summary: `Message from the booking page${subject}: ‘${first.text}’`,
         attachment: null,
         linkedRecordIds: [],
         provenance: { sourceId: `bkp_msg_${n}`, sourceLabel: PAGE_LABEL, observedAt: now, checkedAt: now, recordedBy: PAGE_LABEL, mode: 'demo' },
+        // What it is about, as the booking page names the service, so the desk and UPLIFT AI read
+        // the subject itself, not the sentence: "Can I come by at 3?" from the healed check is about that.
+        ...(about ? { about: { service: about.name } } : {}),
       });
       if (!result.ok) return result;
       if (!messages.has(key)) messages.set(key, first);

@@ -142,16 +142,25 @@ export interface MessageInput {
   name: string;
   contact: string;
   text: string;
+  /**
+   * The service the message is about, when the customer wrote it from one: MESSAGE THE STUDIO
+   * beside the walk-in healed piercing check, on the website or the booking page. Left out or
+   * null for a message about nothing in particular (the booking page's chat button). It must be
+   * a service on the booking app's list; any other ID is refused and nothing is sent.
+   */
+  aboutServiceId?: string | null;
 }
 
 /**
- * A message as the studio took it: the same name, contact and text the desk has. A
+ * A message as the studio took it: the same name, contact, text and subject the desk has. A
  * confirmation shown to the customer is built from this, never from the form.
  */
 export interface TakenMessage {
   name: string;
   contact: string;
   text: string;
+  /** The service it is about; null for a message about nothing in particular. */
+  aboutServiceId: string | null;
 }
 
 export type MessageResult =
@@ -182,7 +191,8 @@ export interface BookingPort {
    */
   requestBooking(input: BookingRequestInput): Promise<VisitRequestResult>;
   /**
-   * A message to the studio from the booking page. Arrives in Motherboard as a booking event.
+   * A message to the studio from the booking page. Arrives in Motherboard as a booking event;
+   * one written about a service names that service on the event (`about`) and in its summary.
    * The same message again comes back as a duplicate with the message as first taken. On
    * success `message` is what the desk has.
    */
