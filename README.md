@@ -13,6 +13,7 @@ Reviewing or deploying this? Start with [HANDOFF.md](HANDOFF.md).
 | `uplift-racing-cards/` | Animated UPLIFT Racing membership cards (Solo, Buddies, Founders) in Remotion. | `npm install`, then `npm run studio` to preview or `npm run render` for videos. `web/index.html` is a browser preview. |
 | `uplift-widget-lab/card-deck/` | UPLIFT card deck page: swipeable card stack, island, balance pill, ID scan. `index.html` is the latest; `v1.html` the first take. | Open `index.html` in a browser. |
 | `uplift-widget-lab/ui-builder/` | Simple UI builder: one phone, add heading, text, button, switch; pick switch, button and font styles; copy CSS. | Open `index.html` in a browser. |
+| `uplift-card-versions/` | Ten takes on the UPLIFT card. Each has its own synthesised sound, three modes, a flip style and a reveal; flipping a card brings in five more categories. | Open `index.html` in a browser. |
 | `pages/` | Copies of the pages published in Claude (list below). | Open each folder's `index.html` in a browser. Fonts load from Google Fonts. |
 | `docs/` | UPLIFT OS 10 builder notes and the UPLIFT Fable prompt library, as Markdown. | Any text editor, or GitHub's preview. |
 

@@ -1,0 +1,83 @@
+/* UPLIFT card versions: shared look. Off-white ground, ink, Playfair 900 wordmark with the slash, Jost labels. */
+:root{--bg:#F7F7F5;--ink:#111;--muted:rgba(17,17,17,.55);--line:rgba(17,17,17,.12);--card:#fff;--cardink:#111;--sp:1;--cw:230px;--ch:322px;--chw:64px;--chh:84px;color-scheme:light}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:16px/1.35 Jost,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;touch-action:manipulation;transition:background .5s,color .5s}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+#app{height:100dvh;display:flex;flex-direction:column;max-width:560px;margin:0 auto;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;justify-content:space-between;height:64px;flex:none}
+.logo{position:relative;display:inline-block;font:900 26px/1 'Playfair Display',Georgia,serif;letter-spacing:.01em;padding:0 2px}
+.logo i{position:absolute;width:1px;height:18px;background:currentColor;opacity:.8;transform:rotate(28deg)}
+.logo i:first-of-type{left:62%;top:-17px}.logo i:last-of-type{left:6%;bottom:-17px}
+.hr{display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.snd{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center}
+.snd svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.snd.off .w{display:none}
+.stage{position:relative;flex:1;min-height:0;perspective:1300px;touch-action:pan-y}
+.card{position:absolute;left:50%;top:46%;width:var(--cw);height:var(--ch);margin:calc(var(--ch)/-2) 0 0 calc(var(--cw)/-2);transition:transform calc(.7s*var(--sp)) cubic-bezier(.3,1.2,.5,1),opacity calc(.45s*var(--sp));cursor:pointer;will-change:transform}
+.card.intro{animation:intro .9s calc(var(--i)*90ms) both cubic-bezier(.2,.9,.3,1)}
+@keyframes intro{from{opacity:0;transform:translateY(60px) scale(.9)}}
+.lift{position:absolute;inset:0;transform:translateY(var(--ly,0px)) scale(var(--ls,1)) rotateX(var(--ty,0deg)) rotateY(var(--tx,0deg));transition:transform calc(.7s*var(--sp)) cubic-bezier(.3,1.2,.5,1);transform-style:preserve-3d}
+.amb{position:absolute;inset:0;transform-style:preserve-3d}
+.in{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:var(--fo,50% 50%);transition:transform var(--fd,760ms) var(--fe,cubic-bezier(.4,.1,.2,1))}
+.card.open .in{transform:var(--ff)}
+.face{position:absolute;inset:0;border-radius:22px;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);color:var(--cardink);padding:20px 20px 18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 26px 40px -22px rgba(0,0,0,.45),0 2px 0 rgba(0,0,0,.08),0 0 0 .5px rgba(0,0,0,.08);transition:background .4s,color .4s}
+.back{transform:var(--fb);background:var(--cardink);color:var(--card)}
+.top{display:flex;justify-content:space-between;align-items:flex-start;height:38px}
+.top .logo{font-size:19px}
+.num{width:34px;height:34px;border-radius:50%;background:var(--cardink);color:var(--card);display:grid;place-items:center;font:600 14px Jost}
+.art{width:100%;flex:1;min-height:0;margin:2px 0}
+.art .rot{transform-origin:130px 95px;animation:rot 46s linear infinite}
+.art .rev{transform-origin:130px 95px;animation:rot 70s linear infinite reverse}
+@keyframes rot{to{transform:rotate(360deg)}}
+.art .drift{animation:drift 5s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translateY(5px)}}
+.art .tw{animation:tw 2.4s ease-in-out infinite alternate}
+@keyframes tw{from{opacity:.25}}
+.art .dash{stroke-dasharray:6 6;animation:dash 6s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-96}}
+.bot{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.bot h2{margin:0;font:600 17px/1.15 Jost;letter-spacing:.22em;text-transform:uppercase}
+.bot p{margin:6px 0 2px;font-size:15px;opacity:.55}
+.bot b{font:600 24px Jost;letter-spacing:.01em}
+.act{flex:none;border:1.6px solid currentColor;border-radius:20px;padding:7px 18px;font:500 15px Jost;letter-spacing:.04em}
+.back .bn{font:900 120px/0.9 'Playfair Display',serif;opacity:.14;position:absolute;right:14px;top:4px}
+.back small{letter-spacing:.3em;font-size:11px;text-transform:uppercase;opacity:.6;margin-top:6px}
+.back h3{margin:10px 0 0;font:600 26px/1.1 Jost;letter-spacing:.14em;text-transform:uppercase;position:relative}
+.back p{margin:12px 0 0;font-size:16px;opacity:.75;position:relative}
+.back .more{margin-top:auto;display:flex;align-items:center;gap:12px;font-size:14px;letter-spacing:.08em}
+.back .more em{font:900 24px 'Playfair Display',serif;font-style:normal;border:1.6px solid currentColor;border-radius:50%;width:48px;height:48px;display:grid;place-items:center}
+.back .lines{position:absolute;inset:0;opacity:.07;background:repeating-linear-gradient(28deg,currentColor 0 1px,transparent 1px 22px);pointer-events:none}
+/* ambient */
+body.amb-float .card.cur:not(.open) .amb{animation:bob 3.4s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-9px)}}
+body.amb-glow .card.cur:not(.open) .front{animation:glow 3s ease-in-out infinite alternate}
+@keyframes glow{to{box-shadow:0 26px 60px -18px rgba(0,0,0,.5),0 0 0 3px var(--cardink)}}
+body.amb-shine .front::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.6) 50%,transparent 62%);transform:translateX(-130%);animation:shine 4.5s 1s infinite;pointer-events:none}
+@keyframes shine{40%,100%{transform:translateX(130%)}}
+/* chips */
+.chip{position:absolute;left:50%;top:0;width:var(--chw);height:var(--chh);margin:calc(var(--chh)/-2) 0 0 calc(var(--chw)/-2);opacity:0;pointer-events:none;z-index:20;will-change:transform}
+.ci{width:100%;height:100%;border-radius:15px;background:var(--card);color:var(--cardink);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 3px 7px;box-shadow:0 14px 20px -12px rgba(0,0,0,.5),0 0 0 .5px rgba(0,0,0,.1);transition:transform .25s cubic-bezier(.3,1.6,.5,1),background .3s}
+body.fl .chip .ci{animation:bob 2.2s calc(var(--i)*.28s) ease-in-out infinite alternate}
+.chip:active .ci{transform:scale(.9)}
+.chip.sel .ci{box-shadow:0 0 0 2.5px var(--ink),0 14px 20px -12px rgba(0,0,0,.5);transform:translateY(-6px)}
+.chip svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.chip span{font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;text-align:center;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:clip}
+.chip small{position:absolute;top:-7px;right:-5px;width:18px;height:18px;border-radius:50%;background:var(--ink);color:var(--bg);font:600 10px/18px Jost;text-align:center}
+/* bottom */
+.dock{flex:none;padding:6px 0 14px;display:flex;flex-direction:column;align-items:center;gap:12px}
+#say{min-height:22px;font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);text-align:center;transition:opacity .2s}
+#say.pop{animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.9);opacity:.3}}
+.dots{display:flex;gap:8px}
+.dots button{width:8px;height:8px;border-radius:4px;background:var(--ink);opacity:.2;transition:width .3s,opacity .3s}
+.dots button.on{width:26px;opacity:1}
+.sw{display:flex;gap:10px}
+.sw button{width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 1.5px var(--line) inset;position:relative}
+.sw button.on::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--ink)}
+.modes{display:flex;border:1px solid var(--line);border-radius:22px;padding:3px}
+.modes button{padding:8px 18px;border-radius:19px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:500;color:var(--muted);transition:background .3s,color .3s}
+.modes button.on{background:var(--ink);color:var(--bg)}
+@media (max-height:700px){.dock{gap:8px}.sw button{width:26px;height:26px}}
+@media (prefers-reduced-motion:reduce){.art *,.amb,.front,.ci{animation:none!important}}
