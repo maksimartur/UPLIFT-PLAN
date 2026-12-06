@@ -113,7 +113,9 @@ const REV = {
 };
 const R = REV[C.reveal] || REV.fan;
 
-let cur = 0, open = false, modeI = 0, swI = 0, selChip = -1, moved = false;
+let cur = 0, open = false, modeI = 0, selChip = -1, moved = false, edit = false, motionOn = false, snapOn = true, UID = 0;
+const mkCat = (c, k) => ({ ...JSON.parse(JSON.stringify(c)), k, uid: ++UID, col: null, hsv: null, xf: { x: 0, y: 0, s: 1, r: 0, ax: 50, ay: 50 } });
+let cats = window.CFG.cats.map(mkCat), undoS = [], redoS = [], clip = [];
 const dim = {};
 
 /* ---------------- ART ---------------- */
@@ -141,25 +143,49 @@ const GLYPH = (i, k) => {
 const logo = '<span class="logo">UPLIFT<i></i><i></i></span>';
 const ICON = '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const pad = n => String(n).padStart(2, '0');
+const IC = {
+  undo: '<svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12" transform="translate(0 -6)"/></svg>',
+  redo: '<svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 0 0 0 12" transform="translate(0 -6)"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/><circle cx="5" cy="5" r="1.8"/><circle cx="19" cy="19" r="1.8"/><circle cx="19" cy="5" r="1.8"/><circle cx="5" cy="19" r="1.8"/></svg>',
+  clip: '<svg viewBox="0 0 24 24"><rect x="8" y="3" width="12" height="15" rx="2"/><path d="M16 21H6a2 2 0 0 1-2-2V8"/></svg>',
+  tilt: '<svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="16" rx="2" transform="rotate(18 12 11)"/><path d="M5 21q7 2 14 0"/></svg>',
+};
 $('#app').innerHTML = `
 <header>${logo}<div class="hr"><span>${C.id} · ${C.name}</span><button class="snd" id="snd" aria-label="Sound on or off" aria-pressed="true">${ICON}</button></div></header>
 <main class="stage" id="stage" aria-label="${C.name} cards">
-${C.cats.map((c, i) => `<div class="card intro" data-i="${i}" style="--i:${i}" role="button" tabindex="0" aria-label="${c.n}. Tap to flip.">
-<div class="lift"><div class="amb"><div class="in" style="--fo:${FL.o};--fd:${FL.d}ms;--fe:${FL.e};--ff:${FL.f};--fb:${FL.b}">
-<div class="face front"><div class="top">${logo}<span class="num">${i + 1}</span></div><svg class="art" viewBox="0 0 260 190" aria-hidden="true">${ART[C.art](i)}</svg><div class="bot"><div><h2>${c.n}</h2><p>${c.s}</p><b>${c.p}</b></div><span class="act">Active</span></div></div>
-<div class="face back"><div class="lines"></div><span class="bn">${i + 1}</span><small>Category ${pad(i + 1)}</small><h3>${c.n}</h3><p>${c.b}</p><div class="more"><em>+5</em><span>more in ${c.n}</span></div></div>
-</div></div></div></div>`).join('')}
 <div id="chips"></div>
+<div id="etools" hidden><button id="tSnap" aria-pressed="true">Snap on</button><button id="tReset">Reset card</button><button id="tPivot">Reset pivot</button></div>
+<div id="help" hidden><b>Edit mode</b><span>Drag to move · pinch to scale and rotate</span><span>Drag the dot to move the pivot</span><span>2-finger tap undo · 3-finger tap redo</span><span>3-finger swipe down: cut, copy, paste</span></div>
+<div id="cp" class="sheet" hidden><button data-a="cut">Cut</button><button data-a="copy">Copy</button><button data-a="all">Copy all</button><button data-a="paste">Paste</button><button data-a="dup">Duplicate</button></div>
 </main>
-<div class="dock"><div id="say" aria-live="polite"></div><div class="dots" id="dots">${C.cats.map((c, i) => `<button aria-label="${c.n}"></button>`).join('')}</div><div class="sw" id="sw"></div><div class="modes" id="modes">${C.modes.map(m => `<button>${m.n}</button>`).join('')}</div></div>`;
+<div id="cpick" class="sheet" hidden><div class="wheel" id="wheel"><canvas id="wc" width="360" height="360"></canvas><div class="wv" id="wv"></div><i class="ret" id="ret"></i></div><div class="vrow"><input type="range" id="val" min="0" max="100" value="100" aria-label="Brightness"><button id="colReset">Reset</button></div><div class="hex" id="hex"></div></div>
+<div class="dock"><div id="say" aria-live="polite"></div><div class="dots" id="dots"></div>
+<div class="tools"><button class="bub" id="bubble" aria-label="Card colour"><i></i></button><button id="tUndo" aria-label="Undo">${IC.undo}</button><button id="tRedo" aria-label="Redo">${IC.redo}</button><button id="tEdit" aria-label="Edit mode" aria-pressed="false">${IC.edit}</button><button id="tClip" aria-label="Cut, copy, paste">${IC.clip}</button><button id="tMotion" aria-label="Motion nudge" aria-pressed="false">${IC.tilt}</button></div>
+<div class="modes" id="modes">${C.modes.map(m => `<button>${m.n}</button>`).join('')}</div></div>`;
 
-const stage = $('#stage'), cards = $$('.card'), chipsBox = $('#chips'), say = $('#say');
+const stage = $('#stage'), chipsBox = $('#chips'), say = $('#say');
+let cards = [];
 document.body.classList.add('amb-' + C.amb);
-setTimeout(() => cards.forEach(c => c.classList.remove('intro')), 1400);
+const cardHTML = (c, i, intro) => `<div class="card${intro ? ' intro' : ''}" data-i="${i}" style="--i:${i}" role="button" tabindex="0" aria-label="${c.n}. Tap to flip.">
+<div class="xf"><div class="lift"><div class="amb"><div class="in" style="--fo:${FL.o};--fd:${FL.d}ms;--fe:${FL.e};--ff:${FL.f};--fb:${FL.b}">
+<div class="face front"><div class="top">${logo}<span class="num">${i + 1}</span></div><svg class="art" viewBox="0 0 260 190" aria-hidden="true">${ART[C.art](c.k)}</svg><div class="bot"><div><h2>${c.n}</h2><p>${c.s}</p><b>${c.p}</b></div><span class="act">Active</span></div></div>
+<div class="face back"><div class="lines"></div><span class="bn">${i + 1}</span><small>Category ${pad(i + 1)}</small><h3>${c.n}</h3><p>${c.b}</p><div class="more"><em>+5</em><span>more in ${c.n}</span></div></div>
+</div></div></div>
+<div class="hdl" aria-hidden="true"><i class="fr"></i><i class="hs" data-h="s"></i><i class="hr2" data-h="r"></i><i class="ha" data-h="a"></i></div></div></div>`;
+function renderCards(intro, popIdx) {
+  $$('.card', stage).forEach(c => c.remove());
+  stage.insertAdjacentHTML('afterbegin', cats.map((c, i) => cardHTML(c, i, intro)).join(''));
+  cards = $$('.card', stage);
+  cards.forEach(bindCard);
+  $('#dots').innerHTML = cats.map(c => `<button aria-label="${c.n}"></button>`).join('');
+  $$('#dots button').forEach((b, i) => b.onclick = () => go(i));
+  if (intro) setTimeout(() => cards.forEach(c => c.classList.remove('intro')), 1400);
+  if (popIdx !== undefined && cards[popIdx]) { cards[popIdx].classList.add('pop'); setTimeout(() => cards[popIdx] && cards[popIdx].classList.remove('pop'), 700); }
+}
 
 const chips = Array.from({ length: 5 }, (_, i) => { const b = document.createElement('button'); b.className = 'chip'; b.style.setProperty('--i', i); chipsBox.appendChild(b); b.addEventListener('click', e => { e.stopPropagation(); pickChip(i); }); return b; });
 function fillChips() {
-  const c = C.cats[cur];
+  const c = cats[cur];
   chips.forEach((b, i) => { b.innerHTML = `<div class="ci">${GLYPH(i, cur)}<span>${c.subs[i]}</span></div><small>${i + 1}</small>`; b.setAttribute('aria-label', c.subs[i]); b.classList.remove('sel'); });
 }
 
@@ -184,9 +210,10 @@ function deckState(o) {
 function layout() {
   cards.forEach((el, i) => {
     const s = deckState(i - cur);
-    el.style.transform = s.t; el.style.opacity = s.op; el.style.zIndex = s.z;
-    el.style.pointerEvents = s.pe || 'auto'; el.style.transformOrigin = s.org || '50% 50%';
+    el.style.transform = s.t; el.style.opacity = edit && i !== cur ? s.op * .25 : s.op; el.style.zIndex = s.z;
+    el.style.pointerEvents = edit && i !== cur ? 'none' : (s.pe || 'auto'); el.style.transformOrigin = s.org || '50% 50%';
     el.classList.toggle('cur', i === cur);
+    paintCard(el, cats[i]);
     el.setAttribute('aria-pressed', i === cur && open);
     const lf = $('.lift', el);
     if (i === cur && open) { lf.style.setProperty('--ly', (dim.cy - dim.H * .46) + 'px'); lf.style.setProperty('--ls', .8); }
@@ -194,7 +221,7 @@ function layout() {
     el.classList.toggle('open', i === cur && open);
   });
   $$('#dots button').forEach((b, i) => b.classList.toggle('on', i === cur));
-  placeChips();
+  placeChips(); paintAll();
 }
 function placeChips() {
   const L = LAY[R.lay], sp = +getComputedStyle(root).getPropertyValue('--sp') || 1;
@@ -221,10 +248,10 @@ function vib(n = 8) { try { navigator.vibrate && navigator.vibrate(n); } catch (
 /* ---------------- ACTIONS ---------------- */
 function setSay(t) { say.textContent = t; say.classList.remove('pop'); void say.offsetWidth; say.classList.add('pop'); }
 function go(n) {
-  if (open || n === cur || n < 0 || n >= C.cats.length) return;
+  if (open || n === cur || n < 0 || n >= cats.length) return;
   const up = n > cur; cur = n; layout(); fillChips();
   note(cur, .28, 0, up ? 0 : -1); note(cur + 2, .15, .07, up ? 0 : -1);
-  setSay(`${pad(cur + 1)} · ${C.cats[cur].n}`); vib(6);
+  setSay(`${pad(cur + 1)} · ${cats[cur].n}`); vib(6);
 }
 function toggle(force) {
   open = force === undefined ? !open : force;
@@ -234,22 +261,13 @@ function toggle(force) {
   fx(C.flipFx, open);
   [0, 2, 4].forEach((k, j) => note(open ? k : 4 - k, .22, j * .07 + .05, 0));
   if (open) for (let i = 0; i < 5; i++) note(i, .09, .4 + (60 + i * R.st) * ((+getComputedStyle(root).getPropertyValue('--sp') || 1)) / 1000, 1);
-  setSay(open ? `5 more in ${C.cats[cur].n}` : `${pad(cur + 1)} · ${C.cats[cur].n}`);
+  setSay(open ? `5 more in ${cats[cur].n}` : `${pad(cur + 1)} · ${cats[cur].n}`);
   vib(open ? 14 : 8);
 }
 function pickChip(i) {
   selChip = i; chips.forEach((b, j) => b.classList.toggle('sel', j === i));
   note(i, .38, 0, 1); note(i + 2, .14, .08, 1);
-  setSay(`${C.cats[cur].subs[i]} · ${C.cats[cur].n}`); vib(10);
-}
-function setSwatch(i) {
-  swI = i;
-  const col = C.sw[i];
-  root.style.setProperty('--card', col);
-  const h = col.replace('#', ''), r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
-  const dark = (.299 * r + .587 * g + .114 * b) < 140;
-  root.style.setProperty('--cardink', dark ? '#F7F7F5' : '#111');
-  $$('#sw button').forEach((x, j) => { x.classList.toggle('on', j === i); x.setAttribute('aria-pressed', j === i); });
+  setSay(`${cats[cur].subs[i]} · ${cats[cur].n}`); vib(10);
 }
 function setMode(i, quiet) {
   modeI = i; const m = M();
@@ -258,38 +276,270 @@ function setMode(i, quiet) {
   root.style.setProperty('--sp', reduce ? .3 : (m.sp || 1));
   const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = m.bg;
   $$('#modes button').forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-pressed', j === i); });
-  setSwatch(m.c);
   if (!quiet) { [0, 2, 4].forEach((k, j) => note(k, .2, j * .09)); setSay(`${m.n} mode`); vib(10); layout(); }
 }
-$('#sw').innerHTML = C.sw.map((c, i) => `<button style="background:${c}" aria-label="Card colour ${i + 1}"></button>`).join('');
-$$('#sw button').forEach((b, i) => b.onclick = () => { setSwatch(i); INST.click(1200, 0, .5); note(i, .12); vib(5); });
+/* ---------------- COLOUR (Procreate-style disc) ---------------- */
+const SW = C.sw;
+const hsv2hex = (h, s, v) => { const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return '#' + [f(5), f(3), f(1)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join(''); };
+const hex2hsv = hex => { const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return { h, s: mx ? d / mx : 0, v: mx }; };
+const inkFor = col => { const r = parseInt(col.slice(1, 3), 16), g = parseInt(col.slice(3, 5), 16), b = parseInt(col.slice(5, 7), 16); return (.299 * r + .587 * g + .114 * b) < 140 ? '#F7F7F5' : '#111'; };
+const colOf = c => c.col || SW[M().c];
+const wc = $('#wc'), wheel = $('#wheel'), ret = $('#ret'), valEl = $('#val'), cpick = $('#cpick');
+(function drawWheel() {
+  const n = wc.width, r = n / 2, g = wc.getContext('2d'), img = g.createImageData(n, n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dx = x - r + .5, dy = y - r + .5, d = Math.hypot(dx, dy) / r; if (d > 1) continue;
+    const hex = hsv2hex((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, d, 1), i = (y * n + x) * 4;
+    img.data[i] = parseInt(hex.slice(1, 3), 16); img.data[i + 1] = parseInt(hex.slice(3, 5), 16); img.data[i + 2] = parseInt(hex.slice(5, 7), 16);
+    img.data[i + 3] = Math.min(255, (1 - d) * r * 255);
+  }
+  g.putImageData(img, 0, 0);
+})();
+let HSV = { h: 0, s: 0, v: 1 };
+function syncPicker() {
+  const c = cats[cur], hv = c.hsv || hex2hsv(colOf(c)); HSV = { ...hv };
+  const a = HSV.h * Math.PI / 180;
+  ret.style.left = (50 + Math.cos(a) * HSV.s * 50) + '%'; ret.style.top = (50 + Math.sin(a) * HSV.s * 50) + '%';
+  valEl.value = Math.round(HSV.v * 100); $('#wv').style.opacity = 1 - HSV.v;
+  $('#hex').textContent = colOf(c).toUpperCase();
+  valEl.style.background = `linear-gradient(90deg,#000,${hsv2hex(HSV.h, HSV.s, 1)})`;
+}
+function applyHSV() {
+  const c = cats[cur]; c.col = hsv2hex(HSV.h, HSV.s, HSV.v); c.hsv = { ...HSV };
+  syncPicker(); paintAll();
+}
+let wDown = false;
+function pickAt(e) {
+  const r = wheel.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  HSV.h = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360; HSV.s = Math.min(1, Math.hypot(dx, dy) / (r.width / 2));
+  applyHSV();
+}
+wheel.addEventListener('pointerdown', e => { e.preventDefault(); wDown = true; pushH(); wheel.setPointerCapture(e.pointerId); pickAt(e); });
+wheel.addEventListener('pointermove', e => { if (wDown) pickAt(e); });
+wheel.addEventListener('pointerup', () => { wDown = false; note(Math.floor(HSV.h / 72), .1, 0, 1); });
+valEl.addEventListener('pointerdown', () => pushH());
+valEl.addEventListener('input', () => { HSV.v = valEl.value / 100; applyHSV(); });
+$('#colReset').onclick = () => { pushH(); cats[cur].col = null; cats[cur].hsv = null; syncPicker(); paintAll(); };
+function paintAll() {
+  if (cards[cur]) paintCard(cards[cur], cats[cur]);
+  const col = colOf(cats[cur]);
+  chipsBox.style.setProperty('--card', col); chipsBox.style.setProperty('--cardink', inkFor(col));
+  $('#bubble').style.setProperty('--bc', col);
+  $('#tUndo').classList.toggle('dis', !undoS.length); $('#tRedo').classList.toggle('dis', !redoS.length);
+}
+
+/* ---------------- HISTORY, CLIPBOARD ---------------- */
+const snapState = () => JSON.stringify({ cats, cur });
+const clone = o => JSON.parse(JSON.stringify(o));
+function pushH() { undoS.push(snapState()); if (undoS.length > 80) undoS.shift(); redoS = []; paintAll(); }
+function smooth() { stage.classList.add('smooth'); clearTimeout(smooth.t); smooth.t = setTimeout(() => stage.classList.remove('smooth'), 450); }
+function restore(js) {
+  const o = JSON.parse(js); if (open) { open = false; }
+  const same = o.cats.length === cats.length && o.cats.every((c, i) => c.uid === cats[i].uid);
+  cats = o.cats; cur = Math.min(o.cur, cats.length - 1);
+  if (same) smooth(); else renderCards(false);
+  fillChips(); layout();
+}
+function undo() {
+  if (!undoS.length) { setSay('Nothing to undo'); return false; }
+  redoS.push(snapState()); restore(undoS.pop()); setSay('Undo'); note(2, .18); note(0, .18, .07); vib(8); return true;
+}
+function redo() {
+  if (!redoS.length) { setSay('Nothing to redo'); return false; }
+  undoS.push(snapState()); restore(redoS.pop()); setSay('Redo'); note(0, .18); note(2, .18, .07); vib(8); return true;
+}
+function doCopy(all) { clip = (all ? cats : [cats[cur]]).map(clone); setSay(all ? `Copied all (${clip.length})` : 'Copied'); note(1, .2); INST.click(1500, 0, .4); }
+function doCut() {
+  if (cats.length < 2) { setSay("Can't cut the last card"); return; }
+  if (open) toggle(false);
+  pushH(); clip = [clone(cats[cur])]; cats.splice(cur, 1); cur = Math.min(cur, cats.length - 1);
+  renderCards(false); fillChips(); layout(); setSay('Cut'); note(3, .2); noise(.12, { f: 3500, type: 'highpass', v: .2 });
+}
+function doPaste() {
+  if (!clip.length) { setSay('Clipboard is empty'); return; }
+  if (cats.length + clip.length > 12) { setSay('Deck is full (12)'); return; }
+  if (open) toggle(false);
+  pushH(); const add = clip.map(c => ({ ...clone(c), uid: ++UID })); cats.splice(cur + 1, 0, ...add); cur += 1;
+  renderCards(false, cur); fillChips(); layout(); setSay(`Pasted ${add.length > 1 ? add.length + ' cards' : ''}`.trim()); note(4, .22); note(2, .15, .06);
+}
+const doDup = () => { doCopy(false); doPaste(); setSay('Duplicated'); };
+const cpMenu = $('#cp');
+function openCP(x, y) { cpMenu.hidden = false; cpick.hidden = true; vib(12); note(0, .12); }
+$$('#cp button').forEach(b => b.addEventListener('click', e => {
+  e.stopPropagation(); const a = b.dataset.a; cpMenu.hidden = true;
+  ({ cut: doCut, copy: () => doCopy(false), all: () => doCopy(true), paste: doPaste, dup: doDup })[a]();
+}));
+
+/* ---------------- EDIT: move, scale, rotate, pivot ---------------- */
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const xfOf = () => cats[cur].xf;
+function paintCard(el, c) {
+  const x = c.xf, col = colOf(c);
+  const st = el.style;
+  st.setProperty('--x', x.x + 'px'); st.setProperty('--y', x.y + 'px'); st.setProperty('--r', x.r + 'deg'); st.setProperty('--s', x.s);
+  st.setProperty('--ax', x.ax + '%'); st.setProperty('--ay', x.ay + '%'); st.setProperty('--inv', 1 / x.s);
+  st.setProperty('--card', col); st.setProperty('--cardink', inkFor(col));
+}
+function setAnchor(x, nax, nay) {
+  const dx = (nax - x.ax) / 100 * dim.cw, dy = (nay - x.ay) / 100 * dim.ch, a = x.r * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  x.x += -dx + x.s * (c * dx - s * dy); x.y += -dy + x.s * (s * dx + c * dy); x.ax = nax; x.ay = nay;
+}
+const snapR = r => { if (!snapOn) return r; const k = Math.round(r / 15) * 15; return Math.abs(r - k) < 3.5 ? k : r; };
+const snapS = s => (snapOn && Math.abs(s - 1) < .035) ? 1 : s;
+const snapP = v => (snapOn && Math.abs(v) < 7) ? 0 : v;
+function setEdit(on) {
+  if (on && open) toggle(false);
+  edit = on; document.body.classList.toggle('edit', on);
+  $('#etools').hidden = !on; $('#tEdit').classList.toggle('on', on); $('#tEdit').setAttribute('aria-pressed', on);
+  $$('.lift').forEach(l => { l.style.setProperty('--tx', '0deg'); l.style.setProperty('--ty', '0deg'); });
+  clearTimeout(setEdit.t); $('#help').hidden = !on;
+  if (on) setEdit.t = setTimeout(() => $('#help').hidden = true, 7000);
+  setSay(on ? 'Edit mode' : 'View mode'); note(on ? 2 : 0, .2); note(on ? 4 : 2, .14, .07); vib(10); layout();
+}
+$('#tEdit').onclick = () => setEdit(!edit);
+$('#tSnap').onclick = e => { snapOn = !snapOn; e.currentTarget.textContent = snapOn ? 'Snap on' : 'Snap off'; e.currentTarget.setAttribute('aria-pressed', snapOn); INST.click(1500, 0, .4); };
+$('#tReset').onclick = () => { pushH(); cats[cur].xf = { x: 0, y: 0, s: 1, r: 0, ax: 50, ay: 50 }; smooth(); layout(); setSay('Card reset'); note(0, .2); };
+$('#tPivot').onclick = () => { pushH(); setAnchor(xfOf(), 50, 50); smooth(); paintAll(); setSay('Pivot centred'); INST.click(1500, 0, .4); };
+$('#tUndo').onclick = undo; $('#tRedo').onclick = redo;
+$('#tClip').onclick = e => { e.stopPropagation(); cpMenu.hidden = !cpMenu.hidden; cpick.hidden = true; };
+
+/* handles */
+let D = null;
+const ancCentre = () => { const r = cards[cur].querySelector('.ha').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest && e.target.closest('.hdl [data-h]'); if (!h || !edit) return;
+  e.preventDefault(); e.stopPropagation(); ctx();
+  const ac = ancCentre(); D = { t: h.dataset.h, id: e.pointerId, x: e.clientX, y: e.clientY, x0: { ...xfOf() }, ac, a0: Math.atan2(e.clientY - ac.y, e.clientX - ac.x), d0: Math.hypot(e.clientX - ac.x, e.clientY - ac.y) || 1 };
+  pushH(); document.body.classList.add('drag');
+}, true);
+addEventListener('pointermove', e => {
+  if (!D || e.pointerId !== D.id) return;
+  const x = xfOf();
+  if (D.t === 'r') x.r = snapR(D.x0.r + (Math.atan2(e.clientY - D.ac.y, e.clientX - D.ac.x) - D.a0) * 180 / Math.PI);
+  else if (D.t === 's') x.s = snapS(clamp(D.x0.s * Math.hypot(e.clientX - D.ac.x, e.clientY - D.ac.y) / D.d0, .3, 3));
+  else {
+    const dx = e.clientX - D.x, dy = e.clientY - D.y, a = D.x0.r * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    const lx = (dx * c + dy * s) / D.x0.s, ly = (-dx * s + dy * c) / D.x0.s, t = { ...D.x0 };
+    setAnchor(t, clamp(D.x0.ax + lx / dim.cw * 100, -20, 120), clamp(D.x0.ay + ly / dim.ch * 100, -20, 120));
+    Object.assign(x, t);
+  }
+  paintAll();
+});
+const endD = e => { if (D && e.pointerId === D.id) { D = null; document.body.classList.remove('drag'); note(1, .1, 0, 1); } };
+addEventListener('pointerup', endD); addEventListener('pointercancel', endD);
+
+/* ---------------- GESTURES (Procreate-style) ---------------- */
+const P = new Map(); let G = null;
+const mid = ps => ({ x: ps.reduce((a, p) => a + p.x, 0) / ps.length, y: ps.reduce((a, p) => a + p.y, 0) / ps.length });
+function closePops() { cpMenu.hidden = true; cpick.hidden = true; }
+document.addEventListener('pointerdown', e => { if (!e.target.closest(".sheet") && !e.target.closest('.tools') && !e.target.closest('#cp')) closePops(); });
+stage.addEventListener('pointerdown', e => {
+  if (e.target.closest('.chip') || e.target.closest('#etools') || e.target.closest('.hdl [data-h]') || e.target.closest('#cp')) return;
+  P.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+  if (P.size === 1) G = { t0: performance.now(), max: 1, moved: false, pre: false, onCard: !!e.target.closest('.card.cur'), sw3: false, hold: 0, held: false, raw: null, base: null };
+  G.max = Math.max(G.max, P.size); G.base = null;
+  if (P.size === 2) { clearTimeout(G.hold); G.hold = setTimeout(() => { if (G.moved || P.size !== 2) return; G.held = true; undo(); G.rep = setInterval(() => { if (!undo()) clearInterval(G.rep); }, 170); }, 480); }
+  if (P.size === 3) { clearTimeout(G.hold); }
+});
+addEventListener('pointermove', e => {
+  const p = P.get(e.pointerId); if (!p || !G) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  const tot = Math.hypot(p.x - p.x0, p.y - p.y0);
+  if (tot > 10 && !G.moved) { G.moved = true; clearTimeout(G.hold); }
+  const ps = [...P.values()];
+  if (ps.length === 3 && !G.sw3 && ps.every(q => q.y - q.y0 > 55) && Math.abs(mid(ps).x - mid(ps.map(q => ({ x: q.x0, y: q.y0 }))).x) < 80) { G.sw3 = true; openCP(); return; }
+  if (!edit || open || D) return;
+  const x = xfOf();
+  if (ps.length === 1 && G.onCard && tot > 4) {
+    if (!G.pre) { pushH(); G.pre = true; G.raw = { x: x.x, y: x.y }; }
+    G.raw.x += dx; G.raw.y += dy; x.x = snapP(G.raw.x); x.y = snapP(G.raw.y); paintAll();
+  } else if (ps.length === 2) {
+    const a = ps[0], b = ps[1], d = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x), m = mid(ps);
+    if (!G.base) { if (!G.pre) { pushH(); G.pre = true; } G.base = { d: d || 1, an, s: x.s, r: x.r, m }; return; }
+    x.s = snapS(clamp(G.base.s * d / G.base.d, .3, 3)); x.r = snapR(G.base.r + (an - G.base.an) * 180 / Math.PI);
+    x.x += m.x - G.base.m.x; x.y += m.y - G.base.m.y; G.base.m = m; paintAll();
+  }
+});
+function gUp(e) {
+  const p = P.get(e.pointerId); if (!p || !G) return;
+  P.delete(e.pointerId);
+  if (P.size > 0) { G.base = null; return; }
+  clearTimeout(G.hold); clearInterval(G.rep);
+  const dt = performance.now() - G.t0, dx = p.x - p.x0, dy = p.y - p.y0;
+  if (!G.moved && dt < 320 && !G.held && !G.sw3) { if (G.max === 2) undo(); else if (G.max === 3) redo(); }
+  else if (G.max === 1 && !edit && !open && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(cur + (dx < 0 ? 1 : -1));
+  moved = G.moved || G.max > 1; setTimeout(() => moved = false, 90); G = null;
+}
+addEventListener('pointerup', gUp); addEventListener('pointercancel', gUp);
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+/* ---------------- MOTION: tilt to nudge, shake to undo ---------------- */
+let oG = 0, oB = 0, g0 = 0, b0 = 0, lastNudge = 0, shakeAt = 0;
+const onOri = e => { oG = e.gamma || 0; oB = e.beta || 0; };
+const onMot = e => {
+  const a = e.accelerationIncludingGravity; if (!a) return;
+  const m = Math.hypot(a.x || 0, a.y || 0, a.z || 0), t = performance.now();
+  if (m > 26 && t - shakeAt > 900) { shakeAt = t; undo(); }
+};
+function motionLoop() {
+  if (!motionOn) return;
+  if (edit && !open && !G && !D) {
+    const f = (v, z) => Math.abs(v) < z ? 0 : (Math.abs(v) - z) * Math.sign(v) * .1;
+    const vx = clamp(f(oG - g0, 4), -3.5, 3.5), vy = clamp(f(oB - b0, 4), -3.5, 3.5);
+    if (vx || vy) {
+      const now = performance.now(); if (now - lastNudge > 900) pushH(); lastNudge = now;
+      const x = xfOf(); x.x += vx; x.y += vy; paintAll();
+    }
+  }
+  requestAnimationFrame(motionLoop);
+}
+async function motionToggle() {
+  if (motionOn) { motionOn = false; removeEventListener('deviceorientation', onOri); removeEventListener('devicemotion', onMot); $('#tMotion').classList.remove('on'); $('#tMotion').setAttribute('aria-pressed', false); setSay('Motion off'); return; }
+  try {
+    for (const K of [window.DeviceOrientationEvent, window.DeviceMotionEvent]) if (K && K.requestPermission) { const r = await K.requestPermission(); if (r !== 'granted') { setSay('Motion permission denied'); return; } }
+  } catch (err) { setSay('Motion not available'); return; }
+  if (!('DeviceOrientationEvent' in window)) { setSay('No motion sensors here'); return; }
+  addEventListener('deviceorientation', onOri); addEventListener('devicemotion', onMot);
+  g0 = oG; b0 = oB; motionOn = true; $('#tMotion').classList.add('on'); $('#tMotion').setAttribute('aria-pressed', true);
+  setSay('Motion on · tilt to nudge · shake to undo'); note(3, .2); vib(12); if (!edit) setEdit(true);
+  setTimeout(() => { g0 = oG; b0 = oB; }, 350); requestAnimationFrame(motionLoop);
+}
+$('#tMotion').onclick = motionToggle;
+
+/* ---------------- WIRING ---------------- */
+$('#bubble').onclick = e => {
+  e.stopPropagation(); cpMenu.hidden = true;
+  cpick.hidden = !cpick.hidden;
+  if (!cpick.hidden) { cpick.style.bottom = ($('.dock').offsetHeight + 6) + 'px'; syncPicker(); note(1, .15); }
+};
 $$('#modes button').forEach((b, i) => b.onclick = () => setMode(i));
-$$('#dots button').forEach((b, i) => b.onclick = () => go(i));
 $('#snd').onclick = e => {
   soundOn = !soundOn; e.currentTarget.classList.toggle('off', !soundOn); e.currentTarget.setAttribute('aria-pressed', soundOn);
   if (soundOn) { note(0, .25); setSay('Sound on'); } else setSay('Sound off');
 };
-cards.forEach((el, i) => {
-  el.addEventListener('click', () => { if (moved) return; if (i !== cur) go(i); else toggle(); });
-  el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (i !== cur) go(i); else toggle(); } });
-});
+function bindCard(el, i) {
+  const act = () => { if (moved || edit) return; if (i !== cur) go(i); else toggle(); };
+  el.addEventListener('click', act);
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } });
+}
 stage.addEventListener('click', e => { if (open && !e.target.closest('.card') && !e.target.closest('.chip')) toggle(false); });
 addEventListener('keydown', e => {
-  if (e.key === 'ArrowRight') go(cur + 1); else if (e.key === 'ArrowLeft') go(cur - 1);
-  else if (e.key === 'Escape' && open) toggle(false);
+  const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if (mod && k === 'y') { e.preventDefault(); redo(); }
+  else if (mod && k === 'c') { e.preventDefault(); doCopy(e.shiftKey); }
+  else if (mod && k === 'x') { e.preventDefault(); doCut(); }
+  else if (mod && k === 'v') { e.preventDefault(); doPaste(); }
+  else if (mod && k === 'd') { e.preventDefault(); doDup(); }
+  else if (e.target.tagName === 'INPUT') return;
+  else if (k === 'e') setEdit(!edit);
+  else if (e.key === 'ArrowRight') go(cur + 1); else if (e.key === 'ArrowLeft') go(cur - 1);
+  else if (e.key === 'Escape') { if (!cpMenu.hidden || !cpick.hidden) closePops(); else if (open) toggle(false); else if (edit) setEdit(false); }
   else if (open && /^[1-5]$/.test(e.key)) pickChip(+e.key - 1);
-});
-/* swipe + tilt */
-let sx = 0, sy = 0, down = false;
-stage.addEventListener('pointerdown', e => { down = true; moved = false; sx = e.clientX; sy = e.clientY; });
-addEventListener('pointerup', e => {
-  if (!down) return; down = false;
-  const dx = e.clientX - sx;
-  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - sy)) { moved = true; if (!open) go(cur + (dx < 0 ? 1 : -1)); setTimeout(() => moved = false, 60); }
 });
 if (C.amb === 'tilt') {
   stage.addEventListener('pointermove', e => {
-    if (open) return;
+    if (open || edit || P.size) return;
     const r = stage.getBoundingClientRect(), lf = $('.card.cur .lift');
     if (!lf) return;
     lf.style.setProperty('--tx', ((e.clientX - r.left) / r.width - .5) * 22 + 'deg');
@@ -299,7 +549,7 @@ if (C.amb === 'tilt') {
 }
 addEventListener('resize', () => { measure(); layout(); });
 
-measure(); setMode(C.mode0 || 0, true); fillChips(); layout();
+measure(); renderCards(true); setMode(C.mode0 || 0, true); fillChips(); layout();
 setSay('Tap the card · swipe for more');
 document.addEventListener('pointerdown', () => ctx(), { once: true });
 })();
