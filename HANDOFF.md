@@ -16,19 +16,17 @@ Everything in this repo is sample data: names, balances, member details, habits 
 | `docs/` | `UPLIFT OS 10 builder notes.md` (the spec the native app was built from) and `UPLIFT Fable prompt library.md`. | Reference only. |
 | `uplift-os-web/` | The Fable run's web app: the UPLIFT OS front desk (Today, Calendar, Inbox, Review, and SYSTEM for the owner), UPLIFT AI, and the website, booking page (with the prepaid cards) and artist calendar, all on one demo studio. Zero-dependency TypeScript, built into one HTML file, `dist/uplift-os.html`. | Under review. See below. |
 
-`uplift-os-web/` comes from a separate Claude Code session, where it lives in the private repo `maksimartur/ARTHUR-AI` on branch `claude/new-session-fuaqq8` (this copy is commit 178a338, review round 7). That session's checks on this code reported:
+`uplift-os-web/` comes from a separate Claude Code session, where it lives in the private repo `maksimartur/ARTHUR-AI` on branch `claude/new-session-fuaqq8` (this copy is commit 0a92e41, review round 7). A full run on this code reported:
 - type check clean;
 - 907 of 907 unit tests;
 - 585 browser tests passed, 0 skipped, 0 failed, on desktop 1440×900, iPhone 390×844 and iPhone 844×390.
 
-Those results haven't been re-run from here. Adversarial review rounds are still going, and this folder is updated after each round.
+Those results are embedded in `dist/uplift-os.html`, and the page shows that they match the code it was built from. They haven't been re-run from here. Adversarial review rounds are still going, and this folder is updated after each round.
 
 Known open issues in this version, all being fixed in round 8:
 - A message sent with MESSAGE THE STUDIO from the healed piercing check loses what it is about. The desk's brief then says nothing on record answers it, though the studio's decision does.
 - On the booking page, the screen-reader line for the healed check ("No booking needed") is read only the first time it is chosen.
 - On the handoff page's Today, after the page is scrolled, a deliberate press on the next client's CHECK IN can be held as a repeat of the first press.
-
-`dist/uplift-os.html` was rebuilt from this code, so the test results embedded in it are from an earlier version. The page says so. The final run will embed fresh results.
 
 ## Build and run
 
