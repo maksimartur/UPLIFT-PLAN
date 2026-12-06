@@ -19,6 +19,21 @@ export interface Attachment {
   demoArt: string;
 }
 
+/**
+ * What a visit request from the booking page asks for, as the customer chose it. Only a visit
+ * request carries one; a message, and every other event, does not. A request is not a booking.
+ */
+export interface VisitRequestDetail {
+  /** The service as the booking page names it, e.g. "Tattoo consult". */
+  service: string;
+  /** The time asked for; null when the customer left it to the studio. */
+  startsAt: Stamp | null;
+  /** The artist asked for, or the artist of the time chosen; null when none was chosen. */
+  withStaff: string | null;
+  /** The customer's note; empty when there is none. */
+  note: string;
+}
+
 export interface IntakeEvent {
   /** Stable Motherboard event ID. */
   id: string;
@@ -42,6 +57,8 @@ export interface IntakeEvent {
   /** How many times the same source ID was delivered. Shown once however many times it came. */
   deliveries: number;
   provenance: Provenance;
+  /** Only on a visit request from the booking page: what it asks for. */
+  request?: VisitRequestDetail;
 }
 
 /** A raw delivery from a channel adapter, before dedupe. */

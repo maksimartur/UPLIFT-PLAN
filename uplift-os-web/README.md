@@ -19,7 +19,7 @@ Open the file in Chrome straight from disk. It makes no network requests: the sc
 | Motherboard | Connections, devices, capability, intake events with provenance, deduplicated by source ID | DEMO |
 | UPLIFT AI | Sourced answers beside the item, missing evidence stated, drafts go to Review | DEMO |
 | Website | Services, artists, hours, aftercare, BOOK A VISIT | DEMO |
-| Booking page | A visit request and a message to the studio; each arrives at the desk as a booking event | DEMO |
+| Booking page | A visit request and a message to the studio; each arrives at the desk as a booking event, and UPLIFT AI drafts a reply for Review. A request is confirmed in the booking app: UPLIFT OS does not book. Open times leave out the busy times of visits booked in Brain (artist, start, length only), read only | DEMO |
 | Prepaid cards on the booking page | The customer's prepaid UPLIFT cards, with demo balances. Activating a card changes the booking page only | DEMO |
 | Artist calendar | One artist's day, what arrived for their clients, handoffs, a note back to the desk | DEMO |
 | Live website and booking page | Not read, not changed, not connected | BLOCKED |

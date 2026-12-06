@@ -78,6 +78,16 @@ export const AIM_NEAR_PX = 12;
  */
 export const AIM_LAST_PX = 48;
 
+/**
+ * The second tap of a double tap can land this far from the first, in screen pixels: a finger rolls
+ * or slides between taps. Inside this distance, a press counts on another visit's CHECK IN or NOT
+ * HERE YET only when the finger is squarely on it (AIM_SURE_PX), not on its edge or beside it.
+ */
+export const AIM_DRIFT_PX = 64;
+
+/** A pointer press at least this far inside a control, in screen pixels, is squarely on it. */
+export const AIM_SURE_PX = 8;
+
 /** Where on the screen a pointer press landed (the click's clientX and clientY). */
 export interface ScreenPoint {
   x: number;
@@ -132,15 +142,21 @@ export function visitPressKey(place: PressPlace, action: VisitAction, visitId: s
  *        keyboard    Enter or Space
  * point  where a pointer press landed; null for a keyboard press, or when the screen position is not known
  * drawn  every control drawn in the workspace when a pointer press landed, before the store acted
- * viewAt where the view's content sat on the screen then (press.tsx, viewAt): once the person has
- *        scrolled, what was drawn at the last press is somewhere else, and they see what they press
+ * rootAt where the workspace's top left corner sat on the screen then (press.tsx, rootAt): when the
+ *        page around the workspace moves it (the handoff page scrolled, a frame moved), everything
+ *        drawn inside moved with it, so a later press is looked up that much back
+ *
+ * Whether the person scrolled the view between two presses is not read from scroll positions here:
+ * the workspace hears their own scrolling (a wheel, a finger dragged, a scrolling key, the
+ * scrollbar), and scrolling done for them (a screen reader, find in page), and says so
+ * (noteScrolled). Its own scrolling and the browser's never count (mount.ts).
  */
 export interface PressOrigin {
   place: PressPlace;
   by: 'pointer' | 'keyboard';
   point?: ScreenPoint | null;
   drawn?: DrawnControl[] | null;
-  viewAt?: string | null;
+  rootAt?: ScreenPoint | null;
 }
 
 /** The last CHECK IN or NOT HERE YET that went through, what was on the screen then, and when the last press of its run was seen. */
@@ -158,6 +174,8 @@ interface VisitPress {
   focusHeir: string | null;
   /** The person has moved keyboard focus since (Tab, Shift+Tab, a click): Enter now lands where they put it. */
   focusMoved: boolean;
+  /** The person has scrolled since, or it was scrolled for them (noteScrolled): nothing drawn then is where it was. */
+  scrolled: boolean;
 }
 
 /** A control that moved less than this, in screen pixels, between two presses is where it was. */
@@ -168,10 +186,36 @@ function movedBy(a: ScreenRect, b: ScreenRect): number {
   return Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.right - b.right), Math.abs(a.bottom - b.bottom));
 }
 
-/** The person scrolled the view (or the page around it) since the last press: nothing drawn then is where it was. */
-function scrolledSince(last: VisitPress, viewAt: string | null | undefined): boolean {
-  const then = last.origin?.viewAt;
-  return then != null && viewAt != null && then !== viewAt;
+/**
+ * A control drawn where it is now: in the same row (its top and bottom within MOVED_PX) and from the
+ * same edge (its left or its right within MOVED_PX). It may have grown or shrunk along the row, as a
+ * Calendar row's CHECK IN widens in place when its visit becomes the next one.
+ */
+function sameRowPlace(then: ScreenRect, now: ScreenRect): boolean {
+  const near = (a: number, b: number): boolean => Math.abs(a - b) <= MOVED_PX;
+  return near(then.top, now.top) && near(then.bottom, now.bottom) && (near(then.left, now.left) || near(then.right, now.right));
+}
+
+/** How far the workspace itself moved on the screen since the last press (the page around it scrolled); 0 when either place is not known. */
+function rootShift(last: VisitPress, rootAt: ScreenPoint | null | undefined): ScreenPoint {
+  const then = last.origin?.rootAt;
+  if (!then || !rootAt) return { x: 0, y: 0 };
+  return { x: rootAt.x - then.x, y: rootAt.y - then.y };
+}
+
+/** A point on the screen now, where it was on the screen at the last press: the workspace moved by `shift` since. */
+function back(point: ScreenPoint, shift: ScreenPoint): ScreenPoint {
+  return { x: point.x - shift.x, y: point.y - shift.y };
+}
+
+/** A box on the screen now, where it was on the screen at the last press. */
+function backRect(rect: ScreenRect, shift: ScreenPoint): ScreenRect {
+  return { left: rect.left - shift.x, top: rect.top - shift.y, right: rect.right - shift.x, bottom: rect.bottom - shift.y };
+}
+
+/** How far inside a box a point is, to its nearest edge: 0 on the edge, below 0 outside. */
+function insideBy(rect: ScreenRect, point: ScreenPoint): number {
+  return Math.min(point.x - rect.left, rect.right - point.x, point.y - rect.top, rect.bottom - point.y);
 }
 
 /** How far a point is from a box: 0 inside it. */
@@ -184,7 +228,8 @@ function distanceTo(rect: ScreenRect, point: ScreenPoint): number {
 /**
  * The control a later pointer press at `point` was aimed at, by what was drawn when `last` went
  * through: the control drawn there; else the nearest within AIM_NEAR_PX; else, within AIM_LAST_PX
- * of the last press, the control pressed then; else nothing (null).
+ * of the last press, the control pressed then; else nothing (null). `point` is where the press
+ * landed as the screen was at the last press (see rootShift).
  */
 function aimedAt(last: VisitPress, point: ScreenPoint): string | null {
   let best: DrawnControl | null = null;
@@ -232,13 +277,21 @@ export interface Store {
   /**
    * A pointer press on any other control (OPEN CALENDAR, a name, a link), with that control's press
    * key: true when, inside the gap after a pointer CHECK IN or NOT HERE YET on the same view, it
-   * landed where a different control was drawn at that press. The layout moved this control under
-   * the person's aim (OPEN CALENDAR in place of the last CHECK IN), so the caller ignores it. It
-   * extends the gap. `viewAt` is where the view's content sits now (see PressOrigin).
+   * landed where a different control was drawn at that press, and the person has not scrolled
+   * since. The layout moved this control under the person's aim (OPEN CALENDAR in place of the
+   * last CHECK IN), so the caller ignores it. It extends the gap. `rootAt` is where the workspace's
+   * top left corner sits on the screen now (see PressOrigin).
    */
-  strayPress(point: ScreenPoint, key: string, viewAt?: string | null): boolean;
+  strayPress(point: ScreenPoint, key: string, rootAt?: ScreenPoint | null): boolean;
   /** The person moved keyboard focus (Tab, Shift+Tab, a click), not the workspace. Enter now lands where they put it. */
   noteFocusMoved(): void;
+  /**
+   * The person scrolled the workspace (a wheel, a finger dragged, a scrolling key, the scrollbar),
+   * or it was scrolled for them (a screen reader, find in page). What was drawn at the last press
+   * is no longer where it was: the next pointer press is on what they see now, and is a press of
+   * its own. The workspace's own scrolling and the browser's never count (mount.ts).
+   */
+  noteScrolled(): void;
 
   focusComposer(): void;
   setComposerText(text: string): void;
@@ -561,15 +614,24 @@ export function createStore(config: StoreConfig): Store {
    *   new         a press of its own: it goes through
    *
    * A pointer press is resolved to the control the person was aiming at, by what was drawn where it
-   * landed when the last press went through (aimedAt), whatever the distance:
-   *   (a) nothing was drawn there                              new
+   * landed when the last press went through (aimedAt), whatever the distance. Where the workspace
+   * itself moved on the screen since (the page around it scrolled), the press is looked up that much
+   * back (rootShift).
+   *   (a) nothing was drawn there                              new when it is on the same visit as the
+   *                                                            last press (a correction), or on a control
+   *                                                            drawn where it is now; held when the
+   *                                                            layout moved another visit's control there
    *   (b) the control pressed last: the same gesture           same-press on the same visit in the same place, else held
    *   (c) another control, and this press is on that control   new, unless that control moved and
    *                                                            the finger is not on it now (a tap
    *                                                            beside it that Chrome moved onto it): held
+   *   (a), (c) on another visit's control, within AIM_DRIFT_PX  held, unless the finger is squarely on
+   *       of the last press                                    it (AIM_SURE_PX inside): the second tap
+   *                                                            of a double tap slides onto an edge
    *   (d) another control, and this press is on something else held
    *   (e) the view or the open item changed, or the person     new
-   *       scrolled it, since
+   *       scrolled since (noteScrolled: the workspace tells
+   *       their scrolling from its own and the browser's)
    * A keyboard press lands on the focused control: once the person has moved focus it is new;
    * otherwise focus was moved for them, onto the pressed one's successor on the same visit, Today's
    * one CHECK IN slot, or the CHECK IN after a Calendar check-in, and that is the same press.
@@ -585,18 +647,45 @@ export function createStore(config: StoreConfig): Store {
       if (origin.place === 'today-next' && last.origin.place === 'today-next') return 'same-press';
       return action === 'check-in' && visitId === last.focusHeir ? 'same-press' : 'new';
     }
-    if (scrolledSince(last, origin.viewAt)) return 'new';
-    // When either screen position is not known, it is taken as the same gesture.
-    const aimed = origin.point && last.origin.point ? aimedAt(last, origin.point) : last.key;
-    if (aimed === null) return 'new';
-    if (aimed === last.key) return visitId === last.visitId && origin.place === last.origin.place ? 'same-press' : 'held';
+    if (last.scrolled) return 'new';
+    const shift = rootShift(last, origin.rootAt);
     const key = visitPressKey(origin.place, action, visitId);
+    const then = last.origin.drawn?.find((control) => control.key === key);
+    const now = origin.drawn?.find((control) => control.key === key);
+    /** The pressed control is drawn where it was at the last press, give or take MOVED_PX. */
+    const inPlace = (): boolean => !!then && !!now && movedBy(then.rect, backRect(now.rect, shift)) <= MOVED_PX;
+    // When either screen position is not known, it is taken as the same gesture.
+    const point = origin.point && last.origin.point ? back(origin.point, shift) : null;
+    const aimed = point ? aimedAt(last, point) : last.key;
+    /**
+     * Another visit's control, pressed near where the last press landed (AIM_DRIFT_PX) and not
+     * squarely on it as it is drawn now: the second tap of a double tap that slid onto its edge, or
+     * beside it where the browser moved the tap onto it. It may not have been meant.
+     */
+    const from = last.origin.point;
+    const drifted = (): boolean => {
+      if (!point || !from || visitId === last.visitId) return false;
+      if (Math.hypot(point.x - from.x, point.y - from.y) > AIM_DRIFT_PX) return false;
+      return !now || insideBy(backRect(now.rect, shift), point) < AIM_SURE_PX;
+    };
+    if (aimed === null) {
+      // (a) Nothing was drawn there. A correction on the same visit goes through: its NOT HERE YET
+      // appeared in an empty part of the screen. So does a control that was drawn where it is now.
+      if (visitId === last.visitId) return 'new';
+      // Nothing is known of what was drawn, or where the pressed control is now: as before, its own press.
+      if (!last.origin.drawn || !origin.drawn) return 'new';
+      if (then && now && sameRowPlace(then.rect, backRect(now.rect, shift)) && !drifted()) return 'new';
+      // Another visit's CHECK IN or NOT HERE YET that the layout put there since, or reached by a
+      // tap that slid off the last one: it may have been meant.
+      return 'held';
+    }
+    if (aimed === last.key) return visitId === last.visitId && origin.place === last.origin.place ? 'same-press' : 'held';
     if (aimed !== key) return 'held';
     // Pressed where the person saw it. Unless it has moved since and the finger is not on it now:
     // then a tap beside it was moved onto it by the browser, and it was not aimed at where it is.
-    const then = last.origin.drawn?.find((control) => control.key === key);
-    const now = origin.drawn?.find((control) => control.key === key);
-    if (then && now && origin.point && movedBy(then.rect, now.rect) > MOVED_PX && distanceTo(now.rect, origin.point) > 0) return 'held';
+    if (then && now && origin.point && !inPlace() && distanceTo(now.rect, origin.point) > 0) return 'held';
+    // Or it is another visit's, near the last press, and the finger is only on its edge or beside it.
+    if (drifted()) return 'held';
     return 'new';
   }
 
@@ -619,6 +708,7 @@ export function createStore(config: StoreConfig): Store {
       where: whereNow(),
       focusHeir: focusHeirOf(visitId, action, origin),
       focusMoved: false,
+      scrolled: false,
     };
     return 'new';
   }
@@ -796,14 +886,14 @@ export function createStore(config: StoreConfig): Store {
       if (state.role === 'owner' && !disposed) set({ brainStats: await ports.brain.stats('owner') });
     },
 
-    strayPress(point, key, viewAt) {
+    strayPress(point, key, rootAt) {
       const last = lastVisitPress;
       // After a keyboard press focus decides where Enter lands, so other controls are left alone.
       if (!last?.origin?.point || last.origin.by !== 'pointer') return false;
       const at = clock();
       if (at - last.at >= PRESS_GAP_MS) return false;
-      if (last.where !== whereNow() || scrolledSince(last, viewAt)) return false;
-      const aimed = aimedAt(last, point);
+      if (last.where !== whereNow() || last.scrolled) return false;
+      const aimed = aimedAt(last, back(point, rootShift(last, rootAt)));
       if (aimed === null || aimed === key) return false;
       last.at = at;
       return true;
@@ -811,6 +901,10 @@ export function createStore(config: StoreConfig): Store {
 
     noteFocusMoved() {
       if (lastVisitPress) lastVisitPress.focusMoved = true;
+    },
+
+    noteScrolled() {
+      if (lastVisitPress) lastVisitPress.scrolled = true;
     },
 
     focusComposer() {

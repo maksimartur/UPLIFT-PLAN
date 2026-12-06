@@ -5,7 +5,7 @@
  *   - Calendar, Inbox and Review are reachable without an infrastructure screen
  *   - SYSTEM is owner-only and never part of the everyday navigation
  */
-import { test, expect, tid, openDesk, deliverPhoto, goTo, isPhone, inWindow, focusedHook, PHOTO_EVENT_ID, PHOTO_VISIT_ID } from './fixtures.ts';
+import { test, expect, tid, openDesk, deliverPhoto, goTo, isPhone, inWindow, focusedHook, ARTIFACT, PHOTO_EVENT_ID, PHOTO_VISIT_ID } from './fixtures.ts';
 import type { Locator, Page } from 'playwright/test';
 
 /** Who is checked in, by visit ID. */
@@ -72,6 +72,51 @@ async function rowTop(page: Page, visitId: string): Promise<number> {
 
 /** Long enough for the store to take the next press as a new one. */
 const A_MOMENT = 900;
+
+/** The store's gap: presses closer together than this are one press (store.ts, PRESS_GAP_MS). */
+const PRESS_GAP_MS = 800;
+
+/**
+ * A real finger drag, as an iPhone sends it (touch events through the browser): the finger goes
+ * down at (x, y), moves `dy` px (negative is up, which scrolls the view down) and holds still
+ * before it lifts, so the view stops where the finger left it.
+ */
+async function touchDrag(page: Page, x: number, y: number, dy: number): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const steps = 8;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= steps; i += 1) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (dy * i) / steps }] });
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(80);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
+/** How far the view is scrolled. */
+async function viewTop(page: Page): Promise<number> {
+  return tid(page, 'view').evaluate((el) => el.scrollTop);
+}
+
+/** Put visits in as CHECK IN would, without a press (the press guard is what the test is about, not this). */
+async function checkedIn(page: Page, ids: string[]): Promise<void> {
+  for (const id of ids) {
+    await page.evaluate(async (visit) => {
+      const world = window.__uplift!.world();
+      await world.ports.brain.checkIn({ appointmentId: visit, by: window.__uplift!.getState().viewer, at: world.now() });
+    }, id);
+  }
+  await expect.poll(() => arrived(page)).toEqual(expect.arrayContaining(ids));
+}
+
+/** A control's box, which must be wholly inside the view (not under the top row or the dock). */
+async function shownBox(page: Page, target: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  const box = (await target.boundingBox())!;
+  const view = (await tid(page, 'view').boundingBox())!;
+  expect(box.y >= view.y && box.y + box.height <= view.y + view.height, 'the control is on the screen, inside the view').toBe(true);
+  return box;
+}
 
 /**
  * Hold a key down for `ms`, the way a keyboard repeats it: one keydown, then after 500 ms a
@@ -290,8 +335,20 @@ test.describe('One press, one action', () => {
     const undo = page.locator('[data-testid="not-here-yet"][data-visit-id="apt_1100_okafor"]');
     const view = tid(page, 'view');
     const top = await view.evaluate((el) => el.scrollTop);
-    // On an iPhone on its side NOT HERE YET appears under the dock: the person scrolls to it.
-    await undo.scrollIntoViewIfNeeded();
+    // On an iPhone on its side NOT HERE YET appears under the dock: the person drags the view up to it.
+    const vb = (await view.boundingBox())!;
+    const hidden = async () => {
+      const b = (await undo.boundingBox())!;
+      return b.y + b.height > vb.y + vb.height;
+    };
+    if (await hidden()) {
+      if (phone) await touchDrag(page, vb.x + vb.width - 30, vb.y + vb.height - 20, -120);
+      else {
+        await page.mouse.move(vb.x + vb.width / 2, vb.y + vb.height / 2);
+        await page.mouse.wheel(0, 120);
+      }
+      await expect.poll(hidden).toBe(false);
+    }
     const scrolled = (await view.evaluate((el) => el.scrollTop)) !== top;
     expect(scrolled, 'the view was scrolled to reach NOT HERE YET').toBe(info.project.name === 'iphone-landscape');
     const ub = (await undo.boundingBox())!;
@@ -299,7 +356,7 @@ test.describe('One press, one action', () => {
     const onCheckIn = !scrolled && second.x >= box.x && second.x <= box.x + box.width && second.y >= box.y && second.y <= box.y + box.height;
     // On the iPhone held upright the Here list grows where CHECK IN was; on the desk it appears in an empty part of Today.
     expect(onCheckIn, 'NOT HERE YET is where CHECK IN was drawn').toBe(info.project.name === 'iphone-portrait');
-    await page.waitForTimeout(scrolled ? 100 : 300);
+    if (!scrolled) await page.waitForTimeout(300);
     await pressAt(page, second.x, second.y, phone);
     await page.waitForTimeout(300);
     if (!onCheckIn) {
@@ -798,6 +855,307 @@ test.describe('One press, one action', () => {
     await expect(tid(turn, 'ai-missing')).not.toContainText(/nothing needed is missing/i);
     await expect(tid(turn, 'provider')).toContainText(/Scripted provider/);
     await expect(tid(turn, 'provider')).not.toContainText(/demo\s+demo/i);
+  });
+});
+
+test.describe('One press, one action, in a scrolled view', () => {
+  const NEXT = '[data-testid="next-visit"] [data-testid="check-in"]';
+  const NHY = (id: string) => `[data-testid="not-here-yet"][data-visit-id="${id}"]`;
+
+  /**
+   * The person scrolls Today themselves: a finger dragged up on the iPhone (`drag` px, of which the
+   * browser keeps about 15 before it scrolls), the mouse wheel on the desk (`wheel` px), or a key
+   * that scrolls (`key`, pressed on whatever has focus).
+   */
+  async function personScrolls(page: Page, phone: boolean, by: { drag: number; wheel: number; key?: string }): Promise<void> {
+    const view = (await tid(page, 'view').boundingBox())!;
+    const before = await viewTop(page);
+    if (phone) await touchDrag(page, view.x + view.width - 30, view.y + view.height - 30, -by.drag);
+    else if (by.key) await page.keyboard.press(by.key);
+    else {
+      await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2);
+      await page.mouse.wheel(0, by.wheel);
+    }
+    await expect.poll(() => viewTop(page), 'the view scrolled').toBeGreaterThan(before + 10);
+  }
+
+  /** Wait until the view has stopped moving. */
+  async function settledTop(page: Page): Promise<number> {
+    let last = await viewTop(page);
+    for (;;) {
+      await page.waitForTimeout(150);
+      const now = await viewTop(page);
+      if (Math.abs(now - last) < 0.5) return now;
+      last = now;
+    }
+  }
+
+  test('Today scrolled by the person (a finger drag to about 260 on the iPhone held upright): a double press on the next CHECK IN checks in one client, and the second press is held and said', async ({ page }, info) => {
+    const phone = isPhone(info.project.name);
+    const portrait = info.project.name === 'iphone-portrait';
+    await openDesk(page);
+    await personScrolls(page, phone, { drag: portrait ? 275 : 75, wheel: 40 });
+    const top = await settledTop(page);
+    if (portrait) expect(top, 'the finger scrolled the view to about 260').toBeGreaterThan(220);
+    if (portrait) expect(top).toBeLessThan(300);
+    const box = await shownBox(page, page.locator(NEXT));
+    await pressTwiceAt(page, box.x + box.width / 2, box.y + box.height / 2, phone);
+    await page.waitForTimeout(400);
+    expect(await arrived(page), 'Rae Okafor only').toEqual(['apt_1100_okafor']);
+    expect(Math.abs((await viewTop(page)) - top), 'the view did not move by itself').toBeLessThanOrEqual(1);
+    await expect(tid(page, 'live')).not.toContainText('Tomás Vidal checked in');
+    const held = tid(page, 'held-press');
+    await expect(held, 'the second press is held and shown').toHaveCount(1);
+    await expect(tid(page, 'live'), 'and said').toHaveText((await held.textContent())!);
+  });
+
+  test('Okafor and Vidal in, Today scrolled by the person (to about 260 on the iPhone held upright): a double press on either one’s NOT HERE YET takes that client back and reverses nothing', async ({ page }, info) => {
+    const phone = isPhone(info.project.name);
+    const portrait = info.project.name === 'iphone-portrait';
+    for (const [pressed, stays] of [['apt_1100_okafor', 'apt_1230_vidal'], ['apt_1230_vidal', 'apt_1100_okafor']] as const) {
+      await openDesk(page);
+      await checkedIn(page, ['apt_1100_okafor', 'apt_1230_vidal']);
+      await personScrolls(page, phone, { drag: portrait ? 275 : 215, wheel: 60 });
+      const top = await settledTop(page);
+      if (portrait) expect(top, `${pressed}: the finger scrolled the view to about 260`).toBeGreaterThan(220);
+      const box = await shownBox(page, page.locator(NHY(pressed)));
+      await pressTwiceAt(page, box.x + box.width / 2, box.y + box.height / 2, phone);
+      await page.waitForTimeout(400);
+      expect(await arrived(page), `${pressed} is taken back, ${stays} stays in, nothing is reversed`).toEqual([stays]);
+      expect(Math.abs((await viewTop(page)) - top), 'the view did not move by itself').toBeLessThanOrEqual(1);
+      await expect(tid(page, 'live')).not.toContainText('checked in at');
+      const held = tid(page, 'held-press');
+      if ((await held.count()) > 0) await expect(tid(page, 'live'), 'a held press is said').toHaveText((await held.first().textContent())!);
+    }
+  });
+
+  test('Okafor, Vidal and Park in, Today scrolled (to 200 on the iPhone held upright): Vidal’s NOT HERE YET, then 300 ms later a press where Park’s was drawn, never reverses the first; where it reaches a CHECK IN or NOT HERE YET it is held and said', async ({ page }, info) => {
+    const phone = isPhone(info.project.name);
+    const portrait = info.project.name === 'iphone-portrait';
+    await openDesk(page);
+    await checkedIn(page, ['apt_1100_okafor', 'apt_1230_vidal', 'apt_1400_park']);
+    const at = portrait || info.project.name === 'iphone-landscape' ? 200 : 40;
+    await tid(page, 'view').evaluate((el, to) => (el.scrollTop = to), at);
+    await page.waitForTimeout(200);
+    expect(await viewTop(page)).toBe(at);
+    const first = await shownBox(page, page.locator(NHY('apt_1230_vidal')));
+    const second = await shownBox(page, page.locator(NHY('apt_1400_park')));
+    await page.evaluate(() => {
+      const w = window as unknown as { __reached: Array<string | null> };
+      w.__reached = [];
+      window.__uplift!.root.addEventListener('click', (event) => w.__reached.push((event.target as Element).closest('[data-press-key]')?.getAttribute('data-press-key') ?? null), true);
+    });
+    await pressAt(page, first.x + first.width / 2, first.y + first.height / 2, phone);
+    await page.waitForTimeout(300);
+    await pressAt(page, second.x + second.width / 2, second.y + second.height / 2, phone);
+    await page.waitForTimeout(400);
+    const reached = await page.evaluate(() => (window as unknown as { __reached: Array<string | null> }).__reached);
+    expect(await statusOf(page, 'apt_1230_vidal'), 'Vidal’s take-back stands').toBe('expected');
+    await expect(tid(page, 'live')).not.toContainText('Tomás Vidal checked in');
+    expect(await viewTop(page), 'the view did not move by itself').toBe(at);
+    const held = tid(page, 'held-press');
+    if ((await statusOf(page, 'apt_1400_park')) === 'arrived' && reached[1]) {
+      await expect(held, 'held and shown').toHaveCount(1);
+      await expect(tid(page, 'live'), 'and said').toHaveText((await held.textContent())!);
+    }
+    if (portrait) {
+      // Upright, Vidal's own CHECK IN moves under the second tap.
+      expect(reached[1]).toBe('today-next:check-in:apt_1230_vidal');
+      expect((await arrived(page)).sort()).toEqual(['apt_1100_okafor', 'apt_1400_park']);
+      await expect(held).toHaveCount(1);
+    }
+  });
+
+  test('the person scrolls between two presses (a finger drag, the mouse wheel, PageDown): the second press is on what they see now and goes through — Tomás Vidal’s CHECK IN, where it is now', async ({ page }, info) => {
+    const phone = isPhone(info.project.name);
+    const portrait = info.project.name === 'iphone-portrait';
+    for (const key of phone ? [undefined] : [undefined, 'PageDown']) {
+      const how = phone ? 'a finger drag' : key ?? 'the mouse wheel';
+      await openDesk(page);
+      const okafor = await shownBox(page, page.locator(NEXT));
+      const spot = { x: okafor.x + okafor.width / 2, y: okafor.y + okafor.height / 2 };
+      const started = Date.now();
+      await pressAt(page, spot.x, spot.y, phone);
+      await page.waitForTimeout(100);
+      // Upright, Vidal's CHECK IN is lower down by now, under the grown Here list: the person drags it up to where they tapped.
+      const vidal = (await page.locator(NEXT).boundingBox())!;
+      const rise = vidal.y + vidal.height / 2 - spot.y;
+      if (portrait) expect(rise, 'the layout moved the next CHECK IN down').toBeGreaterThan(20);
+      await personScrolls(page, phone, { drag: portrait ? rise + 15 : 60, wheel: 50, ...(key ? { key } : {}) });
+      const now = await shownBox(page, page.locator(NEXT));
+      await pressAt(page, now.x + now.width / 2, now.y + now.height / 2, phone);
+      const took = Date.now() - started;
+      await page.waitForTimeout(400);
+      expect(took, `${how}: the second press came inside the gap after the first`).toBeLessThan(PRESS_GAP_MS);
+      expect(await arrived(page), `${how}: two clients arriving together, both in`).toEqual(['apt_1100_okafor', 'apt_1230_vidal']);
+      await expect(tid(page, 'live')).toContainText('Tomás Vidal checked in');
+      await expect(tid(page, 'held-press')).toHaveCount(0);
+    }
+  });
+
+  test('scrolled for the person without their own input (a screen reader moving to a control, find in page): the next press is on what the view shows now — Rae Okafor’s NOT HERE YET, 300 ms after Tomás Vidal’s CHECK IN, takes her back', async ({ page }, info) => {
+    const phone = isPhone(info.project.name);
+    await openDesk(page);
+    await tid(tid(page, 'next-visit'), 'check-in').click();
+    await expect.poll(() => arrived(page)).toEqual(['apt_1100_okafor']);
+    await page.waitForTimeout(A_MOMENT);
+    const vidal = await shownBox(page, page.locator(NEXT));
+    await expect(page.locator(NEXT)).toHaveAttribute('data-visit-id', 'apt_1230_vidal');
+    const started = Date.now();
+    await pressAt(page, vidal.x + vidal.width / 2, vidal.y + vidal.height / 2, phone);
+    await page.waitForTimeout(300);
+    // No wheel, finger or key reaches the workspace: the view is scrolled for the person, 90 px down
+    // (on an iPhone on its side, that brings Rae Okafor's NOT HERE YET up from under the dock).
+    const top = await viewTop(page);
+    await tid(page, 'view').evaluate((el) => (el.scrollTop += 90));
+    await expect.poll(() => viewTop(page), 'the view was scrolled').toBeGreaterThan(top + 60);
+    const undo = await shownBox(page, page.locator(NHY('apt_1100_okafor')));
+    await page.evaluate(() => {
+      const w = window as unknown as { __reached: Array<string | null> };
+      w.__reached = [];
+      window.__uplift!.root.addEventListener('click', (event) => w.__reached.push((event.target as Element).closest('[data-press-key]')?.getAttribute('data-press-key') ?? null), true);
+    });
+    await pressAt(page, undo.x + undo.width / 2, undo.y + undo.height / 2, phone);
+    const took = Date.now() - started;
+    await page.waitForTimeout(400);
+    expect(took, 'the second press came inside the gap after the first').toBeLessThan(PRESS_GAP_MS);
+    expect(await page.evaluate(() => (window as unknown as { __reached: Array<string | null> }).__reached)).toEqual(['today-here:not-here:apt_1100_okafor']);
+    expect(await arrived(page), 'Rae Okafor is taken back; Tomás Vidal stays in').toEqual(['apt_1230_vidal']);
+    await expect(tid(page, 'live')).toContainText('Rae Okafor is not checked in any more');
+    await expect(tid(page, 'held-press')).toHaveCount(0);
+  });
+
+  test('the last CHECK IN on a scrolled Today: a double press checks it in, the view stays where it was, and the second press opens nothing', async ({ page }, info) => {
+    const phone = isPhone(info.project.name);
+    const portrait = info.project.name === 'iphone-portrait';
+    const tops = portrait ? [240, 300] : phone ? [60, 120] : [20, 40];
+    for (const top of tops) {
+      await openDesk(page);
+      // Three clients in by a press each, as at the desk.
+      for (let i = 0; i < 3; i += 1) {
+        await tid(tid(page, 'next-visit'), 'check-in').click();
+        await page.waitForTimeout(A_MOMENT);
+      }
+      expect(await arrived(page)).toHaveLength(3);
+      await tid(page, 'view').evaluate((el, to) => (el.scrollTop = to), top);
+      await page.waitForTimeout(200);
+      expect(await viewTop(page)).toBe(top);
+      const box = await shownBox(page, page.locator(NEXT));
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await pressAt(page, x, y, phone);
+      await page.waitForTimeout(120);
+      expect(Math.abs((await viewTop(page)) - top), `at ${top}: the view stays where it was after the first press`).toBeLessThanOrEqual(1);
+      // Upright, the second press lands where the first did; on its side and on the desk, 26 px to the side.
+      await pressAt(page, portrait ? x : x + 26, y, phone);
+      await page.waitForTimeout(400);
+      expect(await arrived(page), `at ${top}: all four are in`).toHaveLength(4);
+      await expect(tid(page, 'shell')).toHaveAttribute('data-view', 'today');
+      expect(await page.evaluate(() => window.__uplift!.getState().itemId), `at ${top}: no visit page opened`).toBeNull();
+      expect(Math.abs((await viewTop(page)) - top), `at ${top}: the view stays where it was`).toBeLessThanOrEqual(1);
+      await expect(tid(page, 'live')).not.toContainText('not checked in any more');
+    }
+  });
+
+  test('a second press 54 or 60 px below Today’s CHECK IN, where nothing was drawn, checks in one client: another client’s CHECK IN the layout moved there is held and said', async ({ page }, info) => {
+    const phone = isPhone(info.project.name);
+    for (const dy of [54, 60]) {
+      await openDesk(page);
+      const box = await shownBox(page, page.locator(NEXT));
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      // Which CHECK IN or NOT HERE YET each click reached, if any.
+      await page.evaluate(() => {
+        const w = window as unknown as { __reached: Array<string | null> };
+        w.__reached = [];
+        window.__uplift!.root.addEventListener('click', (event) => w.__reached.push((event.target as Element).closest('[data-press-key]')?.getAttribute('data-press-key') ?? null), true);
+      });
+      await pressAt(page, x, y, phone);
+      await page.waitForTimeout(120);
+      await pressAt(page, x, y + dy, phone);
+      await page.waitForTimeout(400);
+      const reached = await page.evaluate(() => (window as unknown as { __reached: Array<string | null> }).__reached);
+      expect(await arrived(page), `${dy} px lower: Rae Okafor only`).toEqual(['apt_1100_okafor']);
+      await expect(tid(page, 'live')).not.toContainText('Tomás Vidal checked in');
+      // On the iPhone held upright the Here list grows and moves Tomás Vidal's CHECK IN down under the second tap.
+      if (info.project.name === 'iphone-portrait') expect(reached[1], `${dy} px lower reaches Vidal’s CHECK IN`).toBe('today-next:check-in:apt_1230_vidal');
+      const held = tid(page, 'held-press');
+      if (reached[1]) {
+        await expect(held, `${dy} px lower: held and shown`).toHaveCount(1);
+        await expect(tid(page, 'live'), 'and said').toHaveText((await held.textContent())!);
+      }
+    }
+  });
+
+  test('on the Calendar, a second tap that slides 54 or 60 px off Tomás Vidal’s CHECK IN, onto the edge of the next row’s CHECK IN or just beside it, checks in one client; the other is held and said', async ({ page }, info) => {
+    const phone = isPhone(info.project.name);
+    const VIDAL = '[data-testid="visit-row"][data-visit-id="apt_1230_vidal"] [data-testid="check-in"]';
+    let reachedOther = 0;
+    for (const dy of [54, 60, -54, -60]) {
+      await openDesk(page);
+      await goTo(page, 'calendar');
+      const box = await shownBox(page, page.locator(VIDAL));
+      const view = (await tid(page, 'view').boundingBox())!;
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      expect(y + dy > view.y && y + dy < view.y + view.height, `${dy} px away is inside the view`).toBe(true);
+      await page.evaluate(() => {
+        const w = window as unknown as { __reached: Array<string | null> };
+        w.__reached = [];
+        window.__uplift!.root.addEventListener('click', (event) => w.__reached.push((event.target as Element).closest('[data-press-key]')?.getAttribute('data-press-key') ?? null), true);
+      });
+      await pressAt(page, x, y, phone);
+      await page.waitForTimeout(120);
+      await pressAt(page, x, y + dy, phone);
+      await page.waitForTimeout(400);
+      const reached = await page.evaluate(() => (window as unknown as { __reached: Array<string | null> }).__reached);
+      expect(reached[0], 'the first tap is on Tomás Vidal’s CHECK IN').toBe('calendar:check-in:apt_1230_vidal');
+      expect(await arrived(page), `${dy} px away: Tomás Vidal only`).toEqual(['apt_1230_vidal']);
+      const other = reached[1] && /^calendar:(check-in|not-here):/.test(reached[1]) && !reached[1].endsWith('apt_1230_vidal') ? reached[1] : null;
+      if (other) {
+        reachedOther += 1;
+        const held = tid(page, 'held-press');
+        await expect(held, `${dy} px away, on ${other}: held and shown`).toHaveCount(1);
+        await expect(held).toContainText('was not checked in. Presses this close together count as one.');
+        await expect(tid(page, 'live'), 'and said').toHaveText((await held.textContent())!);
+      }
+    }
+    // On an iPhone on its side the rows are 82 px apart, so the slid tap reaches the next row's CHECK IN.
+    if (info.project.name === 'iphone-landscape') expect(reachedOther, 'some slid taps reached another row’s CHECK IN').toBeGreaterThan(0);
+  });
+});
+
+test.describe('One press, one action, on the handoff page', () => {
+  test('the iPhone frame with its Today scrolled to 260: a double press on the next CHECK IN (a mouse double-click at 1440×900) checks in one client', async ({ page }, info) => {
+    const phone = isPhone(info.project.name);
+    await page.goto(ARTIFACT);
+    const frame = '(window.__preview && window.__preview.phone)';
+    await page.waitForFunction(`!!${frame} && ${frame}.getState().ready`);
+    // The frame's Today scrolled to 260, and the page around it scrolled so its CHECK IN is in the middle of the window.
+    const box = (await page.evaluate(`(() => {
+      const c = ${frame};
+      const view = c.root.querySelector('main.view');
+      view.scrollTop = 260;
+      const button = c.root.querySelector('[data-testid="next-visit"] [data-testid="check-in"]');
+      const page = c.root.host.closest('.ho');
+      const r0 = button.getBoundingClientRect();
+      page.scrollTop += r0.top + r0.height / 2 - innerHeight / 2;
+      const r = button.getBoundingClientRect();
+      const v = view.getBoundingClientRect();
+      return { top: view.scrollTop, x: r.left + r.width / 2, y: r.top + r.height / 2, shown: r.top >= v.top && r.bottom <= v.bottom && r.top >= 0 && r.bottom <= innerHeight };
+    })()`)) as { top: number; x: number; y: number; shown: boolean };
+    expect(box.top).toBe(260);
+    expect(box.shown, 'the CHECK IN is on the screen inside the frame').toBe(true);
+    await page.waitForTimeout(300);
+    await pressTwiceAt(page, box.x, box.y, phone);
+    await page.waitForTimeout(500);
+    const after = (await page.evaluate(`(() => {
+      const c = ${frame};
+      return { arrived: c.getState().visits.filter((v) => v.status === 'arrived').map((v) => v.id), top: c.root.querySelector('main.view').scrollTop, live: c.root.querySelector('[data-testid="live"]').textContent };
+    })()`)) as { arrived: string[]; top: number; live: string };
+    expect(after.arrived, 'one client checked in').toEqual(['apt_1100_okafor']);
+    expect(after.live).not.toContain('Tomás Vidal checked in');
+    expect(Math.abs(after.top - 260), 'the frame’s view did not move by itself').toBeLessThanOrEqual(1);
   });
 });
 

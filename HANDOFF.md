@@ -16,19 +16,18 @@ Everything in this repo is sample data: names, balances, member details, habits 
 | `docs/` | `UPLIFT OS 10 builder notes.md` (the spec the native app was built from) and `UPLIFT Fable prompt library.md`. | Reference only. |
 | `uplift-os-web/` | The Fable run's web app: the UPLIFT OS front desk (Today, Calendar, Inbox, Review, and SYSTEM for the owner), UPLIFT AI, and the website, booking page (with the prepaid cards) and artist calendar, all on one demo studio. Zero-dependency TypeScript, built into one HTML file, `dist/uplift-os.html`. | Under review. See below. |
 
-`uplift-os-web/` comes from a separate Claude Code session, where it lives in the private repo `maksimartur/ARTHUR-AI` on branch `claude/new-session-fuaqq8` (this copy is commit 670c8a0, review round 4). That session's checks on this code reported:
+`uplift-os-web/` comes from a separate Claude Code session, where it lives in the private repo `maksimartur/ARTHUR-AI` on branch `claude/new-session-fuaqq8` (this copy is commit b8b1ea5, review round 5). That session's checks on this code reported:
 - type check clean;
-- 852 of 852 unit tests;
-- 486 browser tests passed, 0 skipped, 0 failed, on desktop 1440×900, iPhone 390×844 and iPhone 844×390.
+- 872 of 872 unit tests;
+- 534 browser tests passed, 0 skipped, 0 failed, on desktop 1440×900, iPhone 390×844 and iPhone 844×390.
 
 Those results haven't been re-run from here. Adversarial review rounds are still going, and this folder is updated after each round.
 
-Known open issues in this version, all being fixed in round 5:
-- On an iPhone, with Today scrolled down, Chrome's scroll anchoring can make a double tap on CHECK IN or NOT HERE YET act twice.
-- After the last CHECK IN on a scrolled Today, the view can jump to the top.
-- On an iPhone on its side, Today's "Everyone booked today is in" row squeezes the Here list to one letter per line.
-- Booking-page requests and messages reach the desk, but UPLIFT AI offers no draft reply for them yet.
-- The diagram doesn't yet show that the booking page reads busy times from Brain.
+Known open issues in this version, all being fixed in round 6:
+- A scroll gesture that moves nothing (a finger sliding a few pixels during a tap, or a mouse wheel at the top of a list) can let a quick second press on CHECK IN or NOT HERE YET act.
+- A booking-page request made with "Any artist" is briefed as if the customer asked for the artist of the chosen time.
+- A booking-page request for a healed piercing check gets a "we will confirm it" draft, though the studio's rule says these checks need no booking.
+- UPLIFT AI's briefs and drafts don't yet say when a connection is stale, offline or unknown (Today and Inbox already do).
 
 `dist/uplift-os.html` was rebuilt from this code, so the test results embedded in it are from an earlier version. The page says so. The final run will embed fresh results.
 

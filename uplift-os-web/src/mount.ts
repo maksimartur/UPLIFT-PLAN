@@ -14,7 +14,7 @@ import type { ProviderStatus } from './seams/ai.ts';
 import type { DemoWorld, Scenario } from './sample/world.ts';
 import { DEMO_OWNER, DEMO_STAFF, createDemoWorld } from './sample/world.ts';
 import { App } from './ui/app.tsx';
-import { PRESSABLE, notePointerDown, pressKeyOf, pressPoint, viewAt } from './ui/parts/press.tsx';
+import { PRESSABLE, notePointerDown, pressKeyOf, pressPoint, rootAt } from './ui/parts/press.tsx';
 import { STYLES } from './ui/styles/index.ts';
 
 export interface MountOptions {
@@ -135,15 +135,171 @@ export function mountUpliftOS(host: HTMLElement, options: MountOptions = {}): Co
         visitPressedAt = performance.now();
         return;
       }
-      if (!store.strayPress(pressPoint(container, event), pressKeyOf(control), viewAt(container))) return;
+      if (!store.strayPress(pressPoint(container, event), pressKeyOf(control), rootAt(container))) return;
       event.preventDefault();
       event.stopPropagation();
     },
     true,
   );
 
+  // The person's own scrolling, and only theirs: after it, what was drawn at the last CHECK IN or NOT
+  // HERE YET is somewhere else, and the next press is on what they see now (store.ts, noteScrolled).
+  // Scroll positions are not compared: the browser can move a view by itself, and a double tap must
+  // stay one press then. A wheel; a finger or pen dragged more than DRAG_PX; a key that scrolls,
+  // outside a text field (Space only away from a control, where it would press it); the scrollbar.
+  const DRAG_PX = 10;
+  const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown']);
+  /** Where the finger or pen that is down came down; null when none is. */
+  let dragFrom: { x: number; y: number } | null = null;
+
+  function dragged(x: number, y: number): void {
+    if (dragFrom && Math.hypot(x - dragFrom.x, y - dragFrom.y) > DRAG_PX) store.noteScrolled();
+  }
+
+  /** A press on a scrolling box's own scrollbar: past its padding box, inside its border box. */
+  function onScrollbar(event: PointerEvent): boolean {
+    const el = event.target;
+    if (!(el instanceof HTMLElement)) return false;
+    const scrolls = (overflow: string): boolean => overflow === 'auto' || overflow === 'scroll';
+    const style = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    const x = event.clientX - box.left - el.clientLeft;
+    const y = event.clientY - box.top - el.clientTop;
+    return (scrolls(style.overflowY) && el.scrollHeight > el.clientHeight && x >= el.clientWidth) || (scrolls(style.overflowX) && el.scrollWidth > el.clientWidth && y >= el.clientHeight);
+  }
+
   // Where a finger came down, before Chrome moves the tap onto the nearest control (press.tsx, pressPoint).
-  container.addEventListener('pointerdown', (event) => notePointerDown(container, event), true);
+  container.addEventListener(
+    'pointerdown',
+    (event) => {
+      notePointerDown(container, event);
+      if (event.pointerType !== 'mouse') dragFrom = { x: event.clientX, y: event.clientY };
+      if (onScrollbar(event)) store.noteScrolled();
+    },
+    true,
+  );
+
+  container.addEventListener('wheel', () => store.noteScrolled(), { capture: true, passive: true });
+  container.addEventListener(
+    'touchstart',
+    (event) => {
+      const touch = event.touches[0];
+      if (touch) dragFrom = { x: touch.clientX, y: touch.clientY };
+    },
+    { capture: true, passive: true },
+  );
+  container.addEventListener(
+    'touchmove',
+    (event) => {
+      const touch = event.touches[0];
+      if (touch) dragged(touch.clientX, touch.clientY);
+    },
+    { capture: true, passive: true },
+  );
+  container.addEventListener(
+    'pointermove',
+    (event) => {
+      if (event.pointerType !== 'mouse' && event.buttons !== 0) dragged(event.clientX, event.clientY);
+    },
+    { capture: true, passive: true },
+  );
+  container.addEventListener(
+    'touchend',
+    (event) => {
+      if (event.touches.length === 0) dragFrom = null;
+    },
+    { capture: true, passive: true },
+  );
+  container.addEventListener(
+    'pointerup',
+    (event) => {
+      if (event.pointerType !== 'mouse') dragFrom = null;
+    },
+    true,
+  );
+  container.addEventListener(
+    'keydown',
+    (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const typing = !!target?.closest('input, textarea, select, [contenteditable]');
+      if (SCROLL_KEYS.has(event.key) ? !typing : event.key === ' ' && !target?.closest(PRESSABLE)) store.noteScrolled();
+    },
+    true,
+  );
+
+  // Scrolling done for the person, with none of their input reaching the workspace: a screen reader
+  // moving to a control off the screen, find in page, a page driven for them. The view then shows
+  // something else, and their next press is on what it shows, as after their own scrolling. Two
+  // kinds of scrolling are never theirs, and never let a double tap through:
+  //  - the workspace's own: a redraw, keepPlace, the focus it places (ownMoves). A scroll it causes
+  //    is reported in one of the next two frames. The same holds at each step of a press (pointer
+  //    down, mouse down, focus, click), as the browser may scroll a control into view as it takes
+  //    focus.
+  //  - the browser's own: a box that got shorter than where it was scrolled to is pulled back to
+  //    its new end. Scroll anchoring is off (shell.css), so the browser moves a view no other way.
+  // A scroll is often reported only after the press that follows it, so when a press starts the
+  // scrolling boxes are read as they are (catchUp), before the store judges it.
+  /** Longest a smooth scroll of the workspace's own runs, in ms (Chrome's take at most about 700). */
+  const SMOOTH_SCROLL_MS = 1000;
+  /** The last scroll position seen of each box that scrolled; a box starts at the top left. */
+  const scrolledTo = new WeakMap<Element, { top: number; left: number }>();
+  /** The boxes that have scrolled, while they are drawn. */
+  const scrollers = new Set<Element>();
+  /** Moves of the workspace's own whose scrolls may not have been reported yet. */
+  let ownMoves = 0;
+  /** Until when (performance.now) a smooth scroll of the workspace's own may still be running. */
+  let ownMovesUntil = -Infinity;
+
+  /** The workspace, or the browser on a press, is about to move something: what scrolls in the next two frames is not the person's doing. */
+  function workspaceMoves(smoothMs = 0): void {
+    if (smoothMs > 0) ownMovesUntil = Math.max(ownMovesUntil, performance.now() + smoothMs);
+    if (typeof requestAnimationFrame !== 'function') return;
+    ownMoves += 1;
+    requestAnimationFrame(() => requestAnimationFrame(() => (ownMoves -= 1)));
+  }
+
+  /**
+   * A box is where it is now. When it scrolled since it was last seen and `judge` is set, and
+   * neither the workspace nor the browser did it, the person's view moved (store.noteScrolled).
+   */
+  function scrolledBox(box: Element, judge = true): void {
+    const was = scrolledTo.get(box) ?? { top: 0, left: 0 };
+    const now = { top: box.scrollTop, left: box.scrollLeft };
+    const dy = now.top - was.top;
+    const dx = now.left - was.left;
+    const movedY = Math.abs(dy) >= 1;
+    const movedX = Math.abs(dx) >= 1;
+    if (!movedY && !movedX) return;
+    scrolledTo.set(box, now);
+    scrollers.add(box);
+    if (!judge || ownMoves > 0 || performance.now() < ownMovesUntil) return;
+    const pulledY = dy < 0 && now.top >= box.scrollHeight - box.clientHeight - 1;
+    const pulledX = dx < 0 && now.left >= box.scrollWidth - box.clientWidth - 1;
+    if ((movedY && !pulledY) || (movedX && !pulledX)) store.noteScrolled();
+  }
+
+  /** Read every scrolling box as it is now: the view, the boxes around `from`, and any that scrolled before (see scrolledBox). */
+  function catchUp(from: EventTarget | null, judge = true): void {
+    const boxes = new Set<Element>(scrollers);
+    for (let el = from instanceof Element ? from : null; el && el !== container; el = el.parentElement) boxes.add(el);
+    const view = viewElement();
+    if (view) boxes.add(view);
+    for (const box of boxes) {
+      if (box.isConnected) scrolledBox(box, judge);
+      else scrollers.delete(box);
+    }
+  }
+
+  container.addEventListener(
+    'pointerdown',
+    (event) => {
+      catchUp(event.target);
+      workspaceMoves();
+    },
+    true,
+  );
+  for (const type of ['mousedown', 'focusin', 'click'] as const) container.addEventListener(type, () => workspaceMoves(), true);
+  container.addEventListener('scroll', (event) => event.target instanceof Element && scrolledBox(event.target), { capture: true, passive: true });
 
   // Enter lands on the focused control. When the person moves focus themselves (Tab, Shift+Tab, a
   // click) after a CHECK IN or NOT HERE YET, the next Enter is a press of its own; focus the
@@ -152,11 +308,12 @@ export function mountUpliftOS(host: HTMLElement, options: MountOptions = {}): Co
     if (!placingFocus) store.noteFocusMoved();
   });
 
-  // A tapped CHECK IN or NOT HERE YET can make the view shorter: a row leaves the Here list. When
-  // the view is scrolled to its end, the browser would pull everything down to fill the gap, and
-  // the next tap would land on whatever moved under the finger. Instead the view keeps its place,
-  // with that much room left below the last line; the room goes as the person scrolls back up, and
-  // when the view or the open item changes.
+  // A tapped CHECK IN or NOT HERE YET redraws the view, and nothing may move under the finger before
+  // a second tap. The view can get shorter (a row leaves the Here list): scrolled to its end, the
+  // browser would pull everything down to fill the gap. Or a redraw can move it some other way.
+  // Inside the gap after the press the view keeps the place it had, with room left below the last
+  // line when it is needed; the room goes as the person scrolls back up, and when the view or the
+  // open item changes.
 
   function setRoom(px: number): void {
     roomBelow = Math.max(0, Math.ceil(px));
@@ -182,10 +339,11 @@ export function mountUpliftOS(host: HTMLElement, options: MountOptions = {}): Co
       return;
     }
     if (performance.now() - visitPressedAt >= PRESS_GAP_MS) return;
-    // Only when the old place is out of reach: the view got shorter under a view scrolled to its end.
+    if (Math.abs(view.scrollTop - before.top) < 0.5) return;
+    // The redraw moved the view. Put it back; when the old place is out of reach (the view got
+    // shorter under a view scrolled to its end), first add the room it needs below the last line.
     const reach = view.scrollHeight - view.clientHeight;
-    if (before.top <= reach + 0.5) return;
-    setRoom(roomBelow + (before.top - reach));
+    if (before.top > reach + 0.5) setRoom(roomBelow + (before.top - reach));
     view.scrollTop = before.top;
   }
 
@@ -254,6 +412,7 @@ export function mountUpliftOS(host: HTMLElement, options: MountOptions = {}): Co
     if (!el) return;
     if (target === 'answer') {
       // Reveal the newest answer without taking focus away from the composer.
+      workspaceMoves(prefersReducedMotion() ? 0 : SMOOTH_SCROLL_MS);
       el.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       return;
     }
@@ -263,6 +422,9 @@ export function mountUpliftOS(host: HTMLElement, options: MountOptions = {}): Co
   function flush(): void {
     scheduled = false;
     if (destroyed) return;
+    // Whatever scrolled since the last redraw was not this one; whatever this one scrolls is its own.
+    catchUp(null);
+    workspaceMoves();
     noteFocusedCheckIn();
     const view = viewElement();
     const before = view ? { top: view.scrollTop, key: renderedKey } : null;
@@ -276,6 +438,7 @@ export function mountUpliftOS(host: HTMLElement, options: MountOptions = {}): Co
       pendingBy = null;
       applyFocus(target, by);
     }
+    catchUp(null, false);
     const waiters = settleWaiters;
     settleWaiters = [];
     for (const done of waiters) done();

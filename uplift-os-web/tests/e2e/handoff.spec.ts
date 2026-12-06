@@ -208,9 +208,16 @@ test.describe('Handoff page', () => {
     const note = tid(page, 'control-photo-note');
     await expect(note).toHaveText('');
     await tid(page, 'control-role').getByRole('radio', { name: 'Owner' }).check();
+    // On a normal day the photo can arrive, and delivering it again keeps it once.
+    const scenarioNote = tid(page, 'control-scenario-note');
+    await expect(scenarioNote).toContainText('Delivering the photo again sends the same source ID, so it is kept once.');
     await tid(page, 'control-scenario').selectOption('stale');
     await expect(tid(page, 'handoff')).toContainText('The studio line is not confirmed, so the photo does not come through.');
+    // Nothing arrives here, so nothing is kept: the note does not say it is kept once.
+    await expect(scenarioNote).toHaveText('Several connections are stale, offline or unknown. The studio line is not confirmed, so the photo does not come through.');
+    await expect(scenarioNote).not.toContainText('kept once');
     await tid(page, 'control-photo').click();
+    await expect(scenarioNote).not.toContainText('kept once');
     await expect(note).toHaveAttribute('role', 'status');
     await expect(note).toHaveText(
       'Nothing arrived. The studio line is not confirmed and its reader on the Studio iMac has been queued since 10:02 AM, so the photo sent to it does not come through. Today tells the desk to check the studio phone.',
@@ -229,6 +236,24 @@ test.describe('Handoff page', () => {
     await tid(page, 'control-photo').click();
     await expect(note).toHaveText('');
     await expect(tid(desk, 'newest-intake')).toHaveAttribute('data-event-id', 'evt_photo_vidal');
+  });
+
+  test('on Empty day the rest of the studio does not tell the reader to check in a client who is not booked', async ({ page }) => {
+    await openHandoff(page);
+    const words = tid(page, 'studio-words');
+    await expect(words).toContainText('Check in Rae Okafor on Today and Jun’s calendar shows her here.');
+    await tid(page, 'control-scenario').selectOption('empty');
+    await expect(tid(page, 'control-scenario-note')).toContainText('Nothing booked, nothing arrived');
+    await expect(words).toContainText('On a normal day, check in a client on Today and their artist’s calendar shows them here');
+    await expect(words).toContainText('Today nothing is booked.');
+    await expect(words).not.toContainText('Rae Okafor');
+    // Nothing to check in on Today, as the words say.
+    const desk = page.locator('[data-testid="frame-host"][data-frame="desk-desktop"]');
+    await expect(tid(desk, 'shell')).toHaveAttribute('data-ready', 'true');
+    await expect(tid(desk, 'check-in')).toHaveCount(0);
+    // Back on a normal day, the concrete sentence returns.
+    await tid(page, 'control-scenario').selectOption('default');
+    await expect(words).toContainText('Check in Rae Okafor on Today and Jun’s calendar shows her here.');
   });
 
   test('the diagram names the three internals and the blocked outbound path', async ({ page }) => {
@@ -418,6 +443,101 @@ test.describe('Handoff page', () => {
     const sentence = 'The artist calendar reads arrivals from Motherboard, read only.';
     await expect(tid(page, 'diagram-words')).toContainText(sentence);
     await expect(tid(page, 'integrations').locator('tr[data-integration="surface-artist"]')).toContainText(sentence);
+  });
+
+  test('the diagram shows that the booking page reads busy times from Brain, read only, on a path that crosses no box, no label and no other edge', async ({ page }) => {
+    await openHandoff(page);
+    const edge = page.locator('svg.dg [data-edge="brain-booking"]');
+    await expect(edge).toHaveCount(1);
+    await expect(edge.locator('text')).toHaveText('busy times, read only');
+    // One way, from Brain to the booking page: read only.
+    await expect(edge.locator('path')).toHaveAttribute('marker-end', 'url(#dg-arrow)');
+    await expect(edge.locator('path')).not.toHaveAttribute('marker-start');
+
+    const geometry = await page.locator('svg.dg').evaluate((svg) => {
+      const pointsOf = (d: string) => [...d.matchAll(/[ML]\s*(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+      const mine = svg.querySelector('[data-edge="brain-booking"] path')!;
+      const points = pointsOf(mine.getAttribute('d')!);
+      const others = [...svg.querySelectorAll('path')].filter((p) => p !== mine && !p.closest('defs')).map((p) => pointsOf(p.getAttribute('d')!));
+      const boxes = [...svg.querySelectorAll('.dg__box')].map((g) => {
+        const r = g.querySelector('rect')!;
+        return { name: g.querySelector('.dg__title')!.textContent!.trim(), x: Number(r.getAttribute('x')), y: Number(r.getAttribute('y')), w: Number(r.getAttribute('width')), h: Number(r.getAttribute('height')) };
+      });
+      const own = svg.querySelector('[data-edge="brain-booking"] text');
+      const labels = [...svg.querySelectorAll('text')]
+        .filter((t) => t !== own && !t.closest('.dg__box') && t.textContent!.trim())
+        .map((t) => {
+          const b = (t as SVGTextElement).getBBox();
+          return { name: t.textContent!.trim(), x: b.x, y: b.y, w: b.width, h: b.height };
+        });
+      const ownBox = (own as SVGTextElement).getBBox();
+      const view = svg.viewBox.baseVal;
+      return { points, others, boxes, labels, own: { x: ownBox.x, y: ownBox.y, w: ownBox.width, h: ownBox.height }, view: { x: view.x, y: view.y, w: view.width, h: view.height } };
+    });
+    const { points, others, boxes, labels, own, view } = geometry;
+    expect(points.length).toBeGreaterThanOrEqual(2);
+    type P = { x: number; y: number };
+    type Rect = { name: string; x: number; y: number; w: number; h: number };
+    const crosses = (a: P, b: P, r: Rect, pad: number): boolean => {
+      const [x1, x2] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
+      const [y1, y2] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+      return x2 > r.x - pad && x1 < r.x + r.w + pad && y2 > r.y - pad && y1 < r.y + r.h + pad;
+    };
+    // Do segments a–b and c–d meet (touching counts)?
+    const side = (p: P, q: P, r: P) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+    const within = (p: P, q: P, r: P) => Math.min(p.x, q.x) <= r.x && r.x <= Math.max(p.x, q.x) && Math.min(p.y, q.y) <= r.y && r.y <= Math.max(p.y, q.y);
+    const meet = (a: P, b: P, c: P, d: P): boolean => {
+      const [d1, d2, d3, d4] = [side(c, d, a), side(c, d, b), side(a, b, c), side(a, b, d)];
+      if (d1 !== d2 && d3 !== d4 && d1 !== 0 && d2 !== 0 && d3 !== 0 && d4 !== 0) return true;
+      return (d1 === 0 && within(c, d, a)) || (d2 === 0 && within(c, d, b)) || (d3 === 0 && within(a, b, c)) || (d4 === 0 && within(a, b, d));
+    };
+
+    const start = points[0]!;
+    const end = points[points.length - 1]!;
+    const brain = boxes.find((b) => b.name === 'Brain')!;
+    const booking = boxes.find((b) => b.name === 'Booking page')!;
+    expect(start.y, 'it leaves from the top of the Brain box').toBe(brain.y);
+    expect(start.x).toBeGreaterThan(brain.x);
+    expect(start.x).toBeLessThan(brain.x + brain.w);
+    expect(end.x, 'it arrives at the booking page').toBeGreaterThan(booking.x);
+    expect(end.x).toBeLessThan(booking.x + booking.w);
+    expect(booking.y - end.y, 'the arrow stops at the box edge').toBeGreaterThanOrEqual(0);
+    expect(booking.y - end.y).toBeLessThanOrEqual(3);
+
+    for (let i = 1; i < points.length; i++) {
+      const [a, b] = [points[i - 1]!, points[i]!];
+      expect(a.x === b.x || a.y === b.y, `segment ${i} is straight across or straight up and down`).toBe(true);
+      for (const box of boxes) expect(crosses(a, b, box, -1), `segment ${i} crosses the ${box.name} box`).toBe(false);
+      for (const label of labels) expect(crosses(a, b, label, 4), `segment ${i} crosses the label “${label.name}”`).toBe(false);
+      for (const other of others) {
+        for (let j = 1; j < other.length; j++) {
+          expect(meet(a, b, other[j - 1]!, other[j]!), `segment ${i} meets the edge ${JSON.stringify(other)}`).toBe(false);
+        }
+      }
+      for (const p of [a, b]) {
+        expect(p.x >= view.x + 8 && p.x <= view.x + view.w - 8 && p.y >= view.y + 8 && p.y <= view.y + view.h - 8, `point ${p.x},${p.y} sits inside the drawing`).toBe(true);
+      }
+    }
+    for (const r of [...boxes, ...labels]) {
+      const apart = own.x + own.w < r.x || own.x > r.x + r.w || own.y + own.h < r.y || own.y > r.y + r.h;
+      expect(apart, `the label “busy times, read only” overlaps ${r.name}`).toBe(true);
+    }
+    expect(own.y).toBeGreaterThan(view.y);
+
+    // The same relationship, in words, under the diagram and in the Integrations table.
+    const sentence = 'The booking page works out open times from the visits booked in Brain, read only. No names, contacts or notes reach the page.';
+    await expect(tid(page, 'diagram-words')).toContainText(sentence);
+    await expect(tid(page, 'integrations').locator('tr[data-integration="surface-booking"]')).toContainText(sentence);
+  });
+
+  test('the booking page’s words say the desk drafts a reply for Review and the booking app confirms the request; UPLIFT OS does not book', async ({ page }) => {
+    await openHandoff(page);
+    const facts = tid(page, 'facts-booking');
+    await expect(facts).toContainText('A request is not a booking. The desk sees it and UPLIFT AI drafts a reply for Review; the request is confirmed in the booking app. UPLIFT OS does not book.');
+    await expect(facts).not.toContainText('the desk confirms it');
+    const row = tid(page, 'integrations').locator('tr[data-integration="surface-booking"]');
+    await expect(row).toContainText('The desk sees it and UPLIFT AI drafts a reply for Review. A request is confirmed in the booking app. UPLIFT OS does not book.');
+    await expect(row).not.toContainText('to answer');
   });
 
   test('every integration is labeled CONNECTED, DEMO or BLOCKED, and nothing claims CONNECTED', async ({ page }) => {

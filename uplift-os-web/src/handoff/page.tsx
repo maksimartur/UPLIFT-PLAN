@@ -349,7 +349,11 @@ export function mountHandoff(rootEl: HTMLElement): void {
             </button>
           </div>
         </div>
-        <p class="ho-controls__note ho-quiet">{SCENARIO_WORDS[state.scenario]} Delivering the photo again sends the same source ID, so it is kept once.</p>
+        <p class="ho-controls__note ho-quiet" data-testid="control-scenario-note">
+          {SCENARIO_WORDS[state.scenario]}
+          {/* Only where the photo can arrive: in Connection trouble nothing comes through, so nothing is kept. */}
+          {world.photoHeld ? '' : ' Delivering the photo again sends the same source ID, so it is kept once.'}
+        </p>
         <p class="ho-controls__note" role="status" data-testid="control-photo-note">
           {state.photoNote ?? ''}
         </p>
@@ -417,9 +421,12 @@ export function mountHandoff(rootEl: HTMLElement): void {
             <h2 class="ho-h2" id="ho-studio">
               The rest of the studio
             </h2>
-            <p class="ho-body">
-              The website, the booking page and the artist calendar run on the same demo studio as the desk above. Request a visit on the booking page and it arrives in Today. Check in Rae
-              Okafor on Today and Jun’s calendar shows her here. A note an artist saves appears on the visit at the desk.
+            <p class="ho-body" data-testid="studio-words">
+              {state.scenario === 'empty'
+                ? 'The website, the booking page and the artist calendar run on the same demo studio as the desk above. Request a visit on the booking page and it arrives in Today. ' +
+                  'On a normal day, check in a client on Today and their artist’s calendar shows them here, and a note an artist saves appears on the visit at the desk. Today nothing is booked.'
+                : 'The website, the booking page and the artist calendar run on the same demo studio as the desk above. Request a visit on the booking page and it arrives in Today. ' +
+                  'Check in Rae Okafor on Today and Jun’s calendar shows her here. A note an artist saves appears on the visit at the desk.'}
             </p>
           </div>
           <div class="ho-pair">
@@ -434,7 +441,10 @@ export function mountHandoff(rootEl: HTMLElement): void {
                 <dt>Website</dt>
                 <dd>What the studio does, who does it, hours, aftercare, and BOOK A VISIT.</dd>
                 <dt>Booking page</dt>
-                <dd>The customer’s prepaid UPLIFT cards, a visit request and a message to the studio. A request is not a booking: the desk confirms it.</dd>
+                <dd data-testid="facts-booking">
+                  The customer’s prepaid UPLIFT cards, a visit request and a message to the studio. A request is not a booking. The desk sees it and UPLIFT AI drafts a reply for Review;
+                  the request is confirmed in the booking app. UPLIFT OS does not book.
+                </dd>
                 <dt>Artist calendar</dt>
                 <dd>One artist’s day: the next client, what arrived for them, handoff notes and studio rules, and a note back to the desk. It never edits bookings.</dd>
               </dl>

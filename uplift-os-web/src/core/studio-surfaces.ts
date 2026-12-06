@@ -23,6 +23,13 @@ export interface StudioSurface {
  */
 export const ARTIST_ARRIVALS = 'The artist calendar reads arrivals from Motherboard, read only.';
 
+/**
+ * What the customer booking page reads from Brain: busy times only (artist, start, length),
+ * through Brain's `booking-availability` purpose. The same sentence is in the booking page row
+ * below and in the handoff diagram's words, whose edge from Brain is labelled 'busy times, read only'.
+ */
+export const BOOKING_BUSY_TIMES = 'The booking page works out open times from the visits booked in Brain, read only. No names, contacts or notes reach the page.';
+
 export const STUDIO_SURFACES: readonly StudioSurface[] = [
   {
     key: 'surface-website',
@@ -34,7 +41,9 @@ export const STUDIO_SURFACES: readonly StudioSurface[] = [
     key: 'surface-booking',
     value: 'DEMO',
     name: 'Booking page',
-    words: 'Built in this file on demo content. A visit request or message arrives at the desk as a booking event to answer.',
+    words:
+      'Built in this file on demo content. A visit request or message arrives at the desk as a booking event. The desk sees it and UPLIFT AI drafts a reply for Review. ' +
+      `A request is confirmed in the booking app. UPLIFT OS does not book. ${BOOKING_BUSY_TIMES}`,
   },
   {
     key: 'prepaid-cards',

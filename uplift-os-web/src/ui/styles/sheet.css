@@ -75,6 +75,8 @@
 
 /* Who is here: each line ends in its own NOT HERE YET. */
 .times--here {
+  /* NOT HERE YET's height; a phone's is taller (below). */
+  --verb-h: 36px;
   grid-template-columns: max-content max-content minmax(0, 1fr) auto;
   row-gap: 6px;
 }
@@ -85,10 +87,17 @@
   margin: 0 0 6px;
 }
 
-/* The button is taller than a line of text, so it is centred on the sentence's first line. */
+/* The button is taller than a line of text. Each row is as tall as its button, and the sentence's
+   first line is centred on the button, so no button reaches into the row above or below. */
+.times--here .times__lead,
+.times--here .times__time,
+.times--here .times__what {
+  padding-top: max(0px, calc((var(--verb-h) - 1.5em) / 2));
+  padding-top: max(0px, calc((var(--verb-h) - 1lh) / 2));
+}
+
 .times__verb {
   align-self: start;
-  margin-top: calc((1.5em - 36px) / 2);
   padding-left: 8px;
 }
 
@@ -99,10 +108,15 @@
     row-gap: 2px;
   }
 
+  .times--here .times__lead,
+  .times--here .times__time,
+  .times--here .times__what {
+    padding-top: 0;
+  }
+
   .times--here .times__verb {
     grid-column: 3;
     justify-self: start;
-    margin-top: 0;
     padding: 2px 0 8px;
   }
 }
@@ -336,8 +350,12 @@
   }
 
   /* On a phone NOT HERE YET is a size a thumb can hit. */
+  .times--here {
+    --verb-h: 40px;
+  }
+
   .times--here .btn--small {
-    min-height: 40px;
+    min-height: var(--verb-h);
   }
 
   .row--2 .row__when {
@@ -392,8 +410,12 @@
     padding: 4px 0 6px;
   }
 
+  /* The row is a column here, and its parts keep only the width their content asks for. The
+     detail holds the visit lists, whose width is set by the room around them (a size container),
+     so it takes the row's whole width, whether or not a sentence comes before the lists. */
   .sheet--today .row__detail {
     order: 5;
+    align-self: stretch;
     padding-right: 0;
   }
 

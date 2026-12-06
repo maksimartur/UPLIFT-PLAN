@@ -290,6 +290,46 @@ describe('Motherboard · R1 provenance on every intake event', () => {
   });
 });
 
+describe('Motherboard · R1 a visit request’s detail travels with its event', () => {
+  test('R1: what a visit request asks for is kept with the event, as a copy; malformed detail is refused, not listed', async () => {
+    const mb = emptyBoard();
+    const request = { service: 'Tattoo consult', startsAt: '2026-12-05T12:00', withStaff: 'Mika', note: '' };
+    const good = { ...delivery({ id: 'evt_req', sourceId: 'src_req' }), channel: 'booking' as const, request };
+    assert.equal(mb.deliver(good).outcome, 'added');
+    request.withStaff = 'changed after delivery';
+    const [kept] = (await mb.listEvents({ role: 'staff', ids: ['evt_req'] })).events;
+    assert.deepEqual(kept!.request, { service: 'Tattoo consult', startsAt: '2026-12-05T12:00', withStaff: 'Mika', note: '' });
+    // Every other event carries none.
+    assert.equal(mb.deliver(delivery({ id: 'evt_plain', sourceId: 'src_plain' })).outcome, 'added');
+    const [plain] = (await mb.listEvents({ role: 'staff', ids: ['evt_plain'] })).events;
+    assert.equal('request' in plain!, false);
+
+    const letThrough: string[] = [];
+    const bad: unknown[] = [
+      null,
+      'Tattoo consult',
+      { ...request, service: '' },
+      { ...request, startsAt: 'noon' },
+      { ...request, startsAt: '2026-02-30T12:00' },
+      { ...request, withStaff: 7 },
+      { service: 'Tattoo consult', startsAt: null, withStaff: null },
+    ];
+    for (const [i, detail] of bad.entries()) {
+      const board = emptyBoard();
+      try {
+        board.deliver({ ...delivery({ id: `evt_bad_${i}`, sourceId: `src_bad_${i}` }), request: detail } as unknown as IntakeDelivery);
+      } catch {
+        /* refusing by throwing is acceptable */
+      }
+      if ((await listed(board)).length > 0) letThrough.push(JSON.stringify(detail));
+    }
+    assert.deepEqual(letThrough, [], 'these malformed request details were accepted');
+    // Leaving it to the studio is a well-formed request: no time, no artist.
+    const open = emptyBoard();
+    assert.equal(open.deliver({ ...delivery({ id: 'evt_open', sourceId: 'src_open' }), request: { service: 'Piercing', startsAt: null, withStaff: null, note: 'Second lobe' } }).outcome, 'added');
+  });
+});
+
 /* ------------------------------------------------------------------ R2 */
 
 describe('Motherboard · R2 dedupe by source ID', () => {

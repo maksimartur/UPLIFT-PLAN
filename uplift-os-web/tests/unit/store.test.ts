@@ -15,7 +15,7 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createStore, AIM_LAST_PX, AIM_NEAR_PX, PRESS_GAP_MS, visitPressKey } from '../../src/core/store.ts';
+import { createStore, AIM_DRIFT_PX, AIM_LAST_PX, AIM_NEAR_PX, AIM_SURE_PX, PRESS_GAP_MS, visitPressKey } from '../../src/core/store.ts';
 import type { DrawnControl, PressOrigin, ScreenPoint, ScreenRect, Store } from '../../src/core/store.ts';
 import { nextVisit } from '../../src/core/selectors.ts';
 import type { FocusTarget } from '../../src/core/workspace.ts';
@@ -536,14 +536,222 @@ describe('CHECK IN and NOT HERE YET · a pointer press is judged by what was dra
     await page.store.checkIn('apt_1100_okafor', tap('today-next', { x: 300, y: 400 }, []));
     assert.deepEqual(arrivedIds(page.store), ['apt_1100_okafor', 'apt_1230_vidal']);
 
-    // The person scrolled the view since: what is under the finger is what they see.
+    // The person scrolled the view since (the workspace heard it: noteScrolled): what is under the finger is what they see.
     const scrolled = await desk();
-    await scrolled.store.checkIn('apt_1100_okafor', { ...tap('today-next', { x: 1268, y: 300 }, TODAY_DRAWN), viewAt: '0,64,0,0' });
+    await scrolled.store.checkIn('apt_1100_okafor', tap('today-next', { x: 1268, y: 300 }, TODAY_DRAWN));
     scrolled.wait(300);
-    assert.equal(scrolled.store.strayPress({ x: 1268, y: 300 }, 'open-inbox', '0,64,0,0'), true, 'not scrolled: OPEN INBOX was not drawn there');
-    assert.equal(scrolled.store.strayPress({ x: 1268, y: 300 }, 'open-inbox', '0,64,0,240'), false, 'scrolled');
-    await scrolled.store.undoCheckIn('apt_1100_okafor', { ...tap('today-here', { x: 1268, y: 300 }, []), viewAt: '0,64,0,240' });
+    assert.equal(scrolled.store.strayPress({ x: 1268, y: 300 }, 'open-inbox'), true, 'not scrolled: OPEN INBOX was not drawn there');
+    scrolled.store.noteScrolled();
+    assert.equal(scrolled.store.strayPress({ x: 1268, y: 300 }, 'open-inbox'), false, 'scrolled');
+    await scrolled.store.undoCheckIn('apt_1100_okafor', tap('today-here', { x: 1268, y: 300 }, []));
     assert.deepEqual(arrivedIds(scrolled.store), [], 'scrolled down to her NOT HERE YET, which sits where CHECK IN was drawn');
+
+    // Scrolled since, onto another visit's CHECK IN where the last one was drawn: a press of its own.
+    const wheel = await desk();
+    await wheel.store.checkIn('apt_1100_okafor', tap('today-next', { x: 1268, y: 300 }, TODAY_DRAWN));
+    wheel.wait(200);
+    wheel.store.noteScrolled();
+    wheel.wait(200);
+    await wheel.store.checkIn('apt_1230_vidal', tap('today-next', { x: 1268, y: 300 }, controls([visitPressKey('today-next', 'check-in', 'apt_1230_vidal'), box(1160, 268, 216, 64)])));
+    assert.deepEqual(arrivedIds(wheel.store), ['apt_1100_okafor', 'apt_1230_vidal']);
+    assert.equal(wheel.store.getState().heldPress, null);
+
+    // Scrolling before a press is not scrolling since it.
+    const before = await desk();
+    before.store.noteScrolled();
+    await before.store.checkIn('apt_1100_okafor', tap('today-next', { x: 1268, y: 300 }, TODAY_DRAWN));
+    before.wait(120);
+    await before.store.checkIn('apt_1230_vidal', tap('today-next', { x: 1268, y: 300 }, []));
+    assert.deepEqual(arrivedIds(before.store), ['apt_1100_okafor']);
+  });
+
+  test('R10 (e): the view moved by itself between two presses (the browser kept a line in place as a list grew), with no scrolling heard — still the same gesture, judged by what was drawn', async () => {
+    // iPhone upright, Today scrolled to 260. The first tap checks Rae Okafor in; the Here list grows above
+    // the view's top and the view moves 78 px with it. The scroll positions differ (round 4 compared them
+    // as viewAt and let the second tap through), but the person did not scroll.
+    const drawnAt260 = controls(
+      [visitPressKey('today-next', 'check-in', 'apt_1100_okafor'), box(16, 322, 358, 54)],
+      ['a:Tomás Vidal', box(140, 420, 110, 26)],
+    );
+    const at338 = controls(
+      [visitPressKey('today-next', 'check-in', 'apt_1230_vidal'), box(16, 322, 358, 54)],
+      [visitPressKey('today-here', 'not-here', 'apt_1100_okafor'), box(113, 244, 137, 40)],
+    );
+    const next = await desk();
+    await next.store.checkIn('apt_1100_okafor', { ...tap('today-next', { x: 195, y: 349 }, drawnAt260), viewAt: '0,64,0,260' } as PressOrigin);
+    next.wait(120);
+    await next.store.checkIn('apt_1230_vidal', { ...tap('today-next', { x: 195, y: 349 }, at338), viewAt: '0,64,0,338' } as PressOrigin);
+    assert.deepEqual(arrivedIds(next.store), ['apt_1100_okafor'], 'Tomás Vidal, who has not arrived, is not checked in');
+    assert.equal(next.store.getState().heldPress?.visitId, 'apt_1230_vidal', 'held, shown and said');
+    assert.equal(next.store.strayPress({ x: 195, y: 349 }, 'a:Tomás Vidal'), true, 'any other control there is still ignored');
+
+    // Here list, Okafor and Vidal in: Okafor's NOT HERE YET, and the view moves 22 px up as her row leaves.
+    const here = await desk();
+    await here.store.checkIn('apt_1100_okafor');
+    here.wait(1000);
+    await here.store.checkIn('apt_1230_vidal');
+    here.wait(1000);
+    const list = controls(
+      [visitPressKey('today-here', 'not-here', 'apt_1100_okafor'), box(113, 300, 137, 40)],
+      [visitPressKey('today-here', 'not-here', 'apt_1230_vidal'), box(113, 400, 137, 40)],
+    );
+    await here.store.undoCheckIn('apt_1100_okafor', { ...tap('today-here', { x: 181, y: 320 }, list), viewAt: '0,64,0,260' } as PressOrigin);
+    here.wait(120);
+    await here.store.checkIn('apt_1100_okafor', { ...tap('today-next', { x: 181, y: 320 }, []), viewAt: '0,64,0,238' } as PressOrigin);
+    assert.deepEqual(arrivedIds(here.store), ['apt_1230_vidal'], 'the take-back stands');
+    assert.equal(here.store.getState().heldPress?.visitId, 'apt_1100_okafor');
+  });
+
+  test('R10: when the page around the workspace moves it between two presses, a press is looked up where the workspace was — the handoff page scrolled 120 px', async () => {
+    const drawn = controls(
+      [visitPressKey('today-next', 'check-in', 'apt_1100_okafor'), box(1160, 268, 216, 64)],
+      ['open-inbox', box(1160, 480, 216, 48)],
+    );
+    // The same spot on the workspace, now 120 px higher on the screen: the CHECK IN as drawn, Tomás Vidal's by now.
+    const moved = await desk();
+    await moved.store.checkIn('apt_1100_okafor', { ...tap('today-next', { x: 1268, y: 300 }, drawn), rootAt: { x: 0, y: 400 } });
+    moved.wait(120);
+    assert.equal(moved.store.strayPress({ x: 1268, y: 500 - 120 }, 'a:Ines Park', { x: 0, y: 280 }), true, 'where OPEN INBOX was drawn, moved with the workspace');
+    assert.equal(moved.store.strayPress({ x: 1268, y: 500 - 120 }, 'open-inbox', { x: 0, y: 280 }), false, 'OPEN INBOX itself, moved with the workspace');
+    await moved.store.checkIn('apt_1230_vidal', { ...tap('today-next', { x: 1268, y: 300 - 120 }, []), rootAt: { x: 0, y: 280 } });
+    assert.deepEqual(arrivedIds(moved.store), ['apt_1100_okafor']);
+    assert.equal(moved.store.getState().heldPress?.visitId, 'apt_1230_vidal');
+
+    // Sideways as well: a frame that moved 40 px left and 10 px down.
+    const side = await desk();
+    await side.store.checkIn('apt_1100_okafor', { ...tap('today-next', { x: 1268, y: 300 }, drawn), rootAt: { x: 100, y: 0 } });
+    side.wait(120);
+    await side.store.checkIn('apt_1230_vidal', { ...tap('today-next', { x: 1268 - 40, y: 300 + 10 }, []), rootAt: { x: 60, y: 10 } });
+    assert.deepEqual(arrivedIds(side.store), ['apt_1100_okafor']);
+
+    // Without the shift, the press 120 px higher would be where nothing was drawn.
+    const still = await desk();
+    await still.store.checkIn('apt_1100_okafor', { ...tap('today-next', { x: 1268, y: 300 }, drawn), rootAt: { x: 0, y: 400 } });
+    still.wait(120);
+    assert.equal(still.store.strayPress({ x: 1268, y: 500 - 120 }, 'a:Ines Park', { x: 0, y: 400 }), false, 'the workspace did not move: nothing was drawn there');
+  });
+
+  test('R10 (a): nothing was drawn where the press landed — another visit’s CHECK IN the layout moved there is held and said; a control drawn where it is now goes through', async () => {
+    // iPhone upright: Rae Okafor's CHECK IN at y 322–376, nothing drawn near y 403–409. Her check-in grows
+    // the Here list and moves Tomás Vidal's CHECK IN (Today's one slot) down under a tap 54 or 60 px lower.
+    for (const dy of [54, 60]) {
+      const phone = await desk();
+      const before = controls(
+        [visitPressKey('today-next', 'check-in', 'apt_1100_okafor'), box(16, 322, 358, 54)],
+        ['a:Tomás Vidal', box(150, 470, 110, 26)],
+      );
+      const after = controls(
+        [visitPressKey('today-here', 'not-here', 'apt_1100_okafor'), box(113, 330, 137, 40)],
+        [visitPressKey('today-next', 'check-in', 'apt_1230_vidal'), box(16, 380, 358, 54)],
+      );
+      await phone.store.checkIn('apt_1100_okafor', tap('today-next', { x: 195, y: 349 }, before));
+      phone.wait(120);
+      await phone.store.checkIn('apt_1230_vidal', tap('today-next', { x: 195, y: 349 + dy }, after));
+      assert.deepEqual(arrivedIds(phone.store), ['apt_1100_okafor'], `${dy} px lower: Tomás Vidal is not checked in`);
+      assert.match(phone.store.getState().heldPress?.text ?? '', /^Tomás Vidal was not checked in\. Presses this close together count as one\./);
+      assert.equal(phone.store.getState().announcement.trim(), phone.store.getState().heldPress?.text);
+    }
+
+    // Another visit's NOT HERE YET that moved into empty space: held as well.
+    const moved = await desk();
+    await moved.store.checkIn('apt_1400_park');
+    moved.wait(1000);
+    await moved.store.checkIn('apt_1100_okafor', tap('today-next', { x: 195, y: 349 }, controls(
+      [visitPressKey('today-next', 'check-in', 'apt_1100_okafor'), box(16, 322, 358, 54)],
+      [visitPressKey('today-here', 'not-here', 'apt_1400_park'), box(113, 250, 137, 40)],
+    )));
+    moved.wait(120);
+    await moved.store.undoCheckIn('apt_1400_park', tap('today-here', { x: 181, y: 470 }, controls([visitPressKey('today-here', 'not-here', 'apt_1400_park'), box(113, 450, 137, 40)])));
+    assert.deepEqual(arrivedIds(moved.store), ['apt_1100_okafor', 'apt_1400_park']);
+    assert.equal(moved.store.getState().heldPress?.visitId, 'apt_1400_park');
+
+    // A control drawn where it is now, reached from just beside it (a tap the browser moved onto it), goes through:
+    // two clients arriving together on the Calendar.
+    const cal = await desk();
+    cal.store.go('calendar');
+    await cal.store.checkIn('apt_1100_okafor', tap('calendar', { x: 1268, y: 274 }, calendarDrawn()));
+    cal.wait(120);
+    await cal.store.checkIn('apt_1400_park', tap('calendar', { x: 1268, y: 494 + 48 + 20 }, calendarDrawn(['apt_1100_okafor'])));
+    assert.deepEqual(arrivedIds(cal.store), ['apt_1100_okafor', 'apt_1400_park']);
+    assert.equal(cal.store.getState().heldPress, null);
+
+    // A Calendar row's CHECK IN that widened in place when its visit became the next one: still where it was drawn.
+    const wide = await desk();
+    wide.store.go('calendar');
+    const narrowRows = calendarDrawn().map((c) => (c.key === visitPressKey('calendar', 'check-in', 'apt_1230_vidal') ? { ...c, rect: box(1160, 359, 96, 48) } : c));
+    await wide.store.checkIn('apt_1100_okafor', tap('calendar', { x: 1268, y: 274 }, narrowRows));
+    wide.wait(250);
+    await wide.store.checkIn('apt_1230_vidal', tap('calendar', { x: 1268, y: 383 }, calendarDrawn(['apt_1100_okafor'])));
+    assert.deepEqual(arrivedIds(wide.store), ['apt_1100_okafor', 'apt_1230_vidal'], 'pressed beside where it was drawn, on the part it grew into');
+
+    // The same visit's NOT HERE YET where nothing was drawn stays a correction (see R10 (a) above).
+    const same = await desk();
+    await same.store.checkIn('apt_1100_okafor', tap('today-next', { x: 195, y: 349 }, controls([visitPressKey('today-next', 'check-in', 'apt_1100_okafor'), box(16, 322, 358, 54)])));
+    same.wait(300);
+    await same.store.undoCheckIn('apt_1100_okafor', tap('today-here', { x: 181, y: 470 }, controls([visitPressKey('today-here', 'not-here', 'apt_1100_okafor'), box(113, 450, 137, 40)])));
+    assert.deepEqual(arrivedIds(same.store), []);
+  });
+
+  test('R10 (a), (c): a second tap that slid 54–60 px onto the edge of the next row’s CHECK IN, or just beside it, is held and said; squarely on it, it goes through', async () => {
+    // iPhone on its side, the Calendar: CHECK IN buttons 180 × 44, rows 82 px apart, none of them moves.
+    const rows = (vidalIn: boolean): DrawnControl[] => controls(
+      [visitPressKey('calendar', 'check-in', 'apt_1100_okafor'), box(640, 163, 180, 44)],
+      vidalIn ? [visitPressKey('calendar', 'not-here', 'apt_1230_vidal'), box(640, 249, 180, 36)] : [visitPressKey('calendar', 'check-in', 'apt_1230_vidal'), box(640, 245, 180, 44)],
+      [visitPressKey('calendar', 'check-in', 'apt_1400_park'), box(640, 327, 180, 44)],
+    );
+    const vidal = { x: 730, y: 267 };
+    const cases: Array<[string, string, ScreenPoint]> = [
+      ['60 px lower, on the top edge of Ines Park’s CHECK IN', 'apt_1400_park', { x: 730, y: 327 }],
+      ['54 px lower, 6 px above it (the browser moves the tap onto it)', 'apt_1400_park', { x: 730, y: 321 }],
+      ['60 px higher, on the bottom edge of Rae Okafor’s', 'apt_1100_okafor', { x: 730, y: 207 }],
+      ['64 px lower, half of AIM_SURE_PX into it', 'apt_1400_park', { x: 730, y: 327 + AIM_SURE_PX / 2 }],
+    ];
+    for (const [where, other, at] of cases) {
+      const { store, wait } = await desk();
+      store.go('calendar');
+      await store.checkIn('apt_1230_vidal', tap('calendar', vidal, rows(false)));
+      wait(120);
+      await store.checkIn(other, tap('calendar', at, rows(true)));
+      assert.deepEqual(arrivedIds(store), ['apt_1230_vidal'], `${where}: only Tomás Vidal is in`);
+      assert.match(store.getState().heldPress?.text ?? '', / was not checked in\. Presses this close together count as one\./, where);
+    }
+
+    // A tap 54 px from a NOT HERE YET pressed last, with nothing drawn within AIM_NEAR_PX, that the browser
+    // moves onto another visit's CHECK IN which did not move: held as well.
+    const undo = await desk();
+    undo.store.go('calendar');
+    await undo.store.checkIn('apt_1100_okafor');
+    undo.wait(1000);
+    const okaforIn = controls(
+      [visitPressKey('calendar', 'not-here', 'apt_1100_okafor'), box(640, 167, 180, 36)],
+      [visitPressKey('calendar', 'check-in', 'apt_1230_vidal'), box(640, 245, 180, 44)],
+    );
+    await undo.store.undoCheckIn('apt_1100_okafor', tap('calendar', { x: 730, y: 185 }, okaforIn));
+    undo.wait(120);
+    await undo.store.checkIn('apt_1230_vidal', tap('calendar', { x: 760, y: 230 }, controls([visitPressKey('calendar', 'check-in', 'apt_1100_okafor'), box(640, 163, 180, 44)], [visitPressKey('calendar', 'check-in', 'apt_1230_vidal'), box(640, 245, 180, 44)])));
+    assert.deepEqual(arrivedIds(undo.store), [], 'Rae Okafor taken back, Tomás Vidal not checked in');
+    assert.equal(undo.store.getState().heldPress?.visitId, 'apt_1230_vidal');
+
+    // Squarely on another visit's control near the last press: two clients arriving together, both in.
+    // Today on the desk, the Here list's NOT HERE YET buttons 37 px apart.
+    const here = (ids: string[]): DrawnControl[] => ids.map((id, i) => [visitPressKey('today-here', 'not-here', id), box(1012, 452 + 37 * i, 136, 36)] as [string, ScreenRect]).map(([key, rect]) => ({ key, rect }));
+    const both = await desk();
+    await both.store.checkIn('apt_1100_okafor');
+    both.wait(1000);
+    await both.store.checkIn('apt_1230_vidal');
+    both.wait(1000);
+    await both.store.undoCheckIn('apt_1100_okafor', tap('today-here', { x: 1080, y: 470 }, here(['apt_1100_okafor', 'apt_1230_vidal'])));
+    both.wait(150);
+    await both.store.undoCheckIn('apt_1230_vidal', tap('today-here', { x: 1080, y: 507 }, here(['apt_1230_vidal']).map((c) => ({ ...c, rect: box(1012, 489, 136, 36) }))));
+    assert.deepEqual(arrivedIds(both.store), [], 'both taken back');
+    assert.equal(both.store.getState().heldPress, null);
+    // Beyond AIM_DRIFT_PX the edge of a control that has not moved is on it, as at any other time.
+    const far = await desk();
+    far.store.go('calendar');
+    await far.store.checkIn('apt_1230_vidal', tap('calendar', vidal, rows(false)));
+    far.wait(120);
+    await far.store.checkIn('apt_1400_park', tap('calendar', { x: 730 + AIM_DRIFT_PX, y: 327 + 1 }, rows(true)));
+    assert.deepEqual(arrivedIds(far.store), ['apt_1230_vidal', 'apt_1400_park']);
   });
 
   test('R10: keyboard — once the person moves focus after a press (Shift+Tab to the client’s NOT HERE YET), Enter there takes the check-in back', async () => {

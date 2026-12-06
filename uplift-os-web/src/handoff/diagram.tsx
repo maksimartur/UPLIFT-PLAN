@@ -3,13 +3,14 @@
  * outbound path that does not exist in this build. Drawn as one SVG so it scales as a unit.
  *
  * The drawing is DIAGRAM_WIDTH units wide. The boxes keep a 20-unit margin on the left; on the
- * right and along the top there is a channel for the one edge that goes around the others
- * (Motherboard to the artist calendar), so it crosses no box and no label.
+ * right and along the top there are channels for the two edges that go around the others
+ * (Motherboard to the artist calendar, and Brain to the booking page, which climbs between the
+ * artist calendar and the front desk), so neither crosses a box, a label or another edge.
  */
 import { h } from '../core/vdom.ts';
 import type { Child } from '../core/vdom.ts';
-// One sentence, also in the artist calendar's row in SYSTEM and the Integrations table.
-import { ARTIST_ARRIVALS } from '../core/studio-surfaces.ts';
+// One sentence each, also in the artist calendar's and the booking page's rows in SYSTEM and the Integrations table.
+import { ARTIST_ARRIVALS, BOOKING_BUSY_TIMES } from '../core/studio-surfaces.ts';
 
 interface BoxProps {
   x: number;
@@ -87,7 +88,8 @@ function Edge({ d, label, lx, ly, anchor = 'middle', both, dashed, name }: EdgeP
  */
 export const DIAGRAM_WORDS =
   'Four surfaces: artist calendar, front desk, booking page and website. They sit on three internals: Brain holds records, rules, decisions and handoffs; UPLIFT AI answers with sources and ' +
-  'drafts for Review; Motherboard holds connections, devices and intake events. The booking page sends visit requests and messages into Motherboard, and each reaches the front desk as a booking event. The front desk reads intake from Motherboard ' +
+  'drafts for Review; Motherboard holds connections, devices and intake events. The booking page sends visit requests and messages into Motherboard, and each reaches the front desk as a booking event. ' +
+  `${BOOKING_BUSY_TIMES} The front desk reads intake from Motherboard ` +
   `and records from Brain, and asks UPLIFT AI. The artist calendar reads its day from Brain and writes notes to it. ${ARTIST_ARRIVALS} UPLIFT AI reads Brain without the owner financial layer and ` +
   'reads Motherboard. The outbound path for sending, charging, rescheduling, restarting and reconnecting is blocked and not built.';
 
@@ -96,7 +98,7 @@ const DIAGRAM_WIDTH = 1224;
 
 export function Diagram(): Child {
   return (
-    <svg class="dg" viewBox={`0 -52 ${DIAGRAM_WIDTH} 702`} role="img">
+    <svg class="dg" viewBox={`0 -78 ${DIAGRAM_WIDTH} 728`} role="img">
       {/* The name comes from this first-child <title> alone. With aria-labelledby pointing at it as
           well, Chrome names the image from the reference and then uses the <title> again as its
           description, so the name would be read twice. */}
@@ -146,8 +148,12 @@ export function Diagram(): Child {
       <Box x={420} y={540} w={360} h={90} title="Outbound" dashed lines={['Send, charge, reschedule, restart,', 'reconnect: not built']} tag="BLOCKED" />
 
       <Edge d="M150,116 L150,268" both label="day, notes" lx={162} ly={236} anchor="start" />
-      <Edge d="M370,116 L300,268" both label="records, check-ins," lx={330} ly={170} anchor="end" />
-      <text x="330" y="190" text-anchor="end" class="dg__label">
+      {/* Straight down, so the booking page's busy times can climb between the artist calendar and the front desk. */}
+      <Edge d="M350,116 L350,268" both label="records," lx={362} ly={168} anchor="start" />
+      <text x="362" y="188" class="dg__label">
+        check-ins,
+      </text>
+      <text x="362" y="208" class="dg__label">
         decisions
       </text>
       <Edge d="M470,116 L560,268" both label="questions," lx={548} ly={178} anchor="start" />
@@ -158,7 +164,9 @@ export function Diagram(): Child {
       <Edge d="M790,116 L930,268" label="requests, messages" lx={880} ly={176} anchor="start" />
       <Edge d="M1010,20 L1010,-2 L790,-2 L790,18" label="Book a visit" lx={900} ly={-10} anchor="middle" />
       {/* Around the right side and over the top, clear of every box, edge and label. */}
-      <Edge d="M1180,300 L1202,300 L1202,-38 L120,-38 L120,18" label="arrivals, read only" lx={132} ly={2} anchor="start" name="motherboard-artist" />
+      <Edge d="M1180,300 L1202,300 L1202,-64 L120,-64 L120,18" label="arrivals, read only" lx={132} ly={2} anchor="start" name="motherboard-artist" />
+      {/* Up between the artist calendar and the front desk, over the front desk, and down into the booking page. One way: read only. */}
+      <Edge d="M300,270 L300,-24 L650,-24 L650,18" label="busy times, read only" lx={475} ly={-34} anchor="middle" name="brain-booking" />
       <Edge d="M380,350 L418,350" label="" lx={0} ly={0} />
       <Edge d="M820,350 L782,350" label="" lx={0} ly={0} />
       <text x="400" y="466" text-anchor="middle" class="dg__label">

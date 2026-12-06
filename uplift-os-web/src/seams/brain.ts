@@ -86,8 +86,33 @@ export type BrainRecord = PersonRecord | AppointmentRecord | RuleRecord | Decisi
  *  - `workspace`: a screen showing records to the signed-in role
  *  - `assistant`: UPLIFT AI gathering evidence — never receives the owner-financial layer
  *  - `owner-finance`: an owner screen that needs the financial layer (not built in this slice)
+ *  - `booking-availability`: the customer booking page working out open times. It reads busy
+ *    times only, through `busyTimes`; a `query` with this purpose returns no record at all
  */
-export type BrainPurpose = 'workspace' | 'assistant' | 'owner-finance';
+export type BrainPurpose = 'workspace' | 'assistant' | 'owner-finance' | 'booking-availability';
+
+/**
+ * One stretch of an artist's booked time, and nothing else: no client name, contact, note,
+ * service or visit ID. What the customer booking page needs to leave a time out.
+ */
+export interface BusyTime {
+  withStaff: string;
+  startsAt: Stamp;
+  durationMin: number;
+}
+
+/** No role: nobody is signed in on the customer booking page. */
+export interface BusyTimesQuery {
+  purpose: 'booking-availability';
+  /** Only this artist's busy times. */
+  withStaff?: string;
+}
+
+export interface BusyTimesResult {
+  busy: BusyTime[];
+  checkedAt: Stamp;
+  mode: DataMode;
+}
 
 export interface BrainQuery {
   role: Role;
@@ -190,7 +215,14 @@ export function sameHandle(a: string, b: string): boolean {
 }
 
 export interface BrainPort {
+  /** Records for a signed-in role. A query with purpose `booking-availability` gets none: every match is withheld. */
   query(query: BrainQuery): Promise<BrainResult>;
+  /**
+   * The visits booked in Brain as busy times (artist, start, length) for the customer booking
+   * page, read only. Nothing else about a visit is returned. Any purpose other than
+   * `booking-availability` gets an empty list (fails closed).
+   */
+  busyTimes(query: BusyTimesQuery): Promise<BusyTimesResult>;
   stats(role: Role): Promise<BrainStats>;
   /**
    * Add a record that arrived from a source. Same source ID → nothing new is stored, and the

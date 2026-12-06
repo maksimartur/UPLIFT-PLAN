@@ -62,6 +62,19 @@ function deliveryProblems(delivery: unknown): string[] {
   if (d.attachment !== null && (typeof d.attachment !== 'object' || (d.attachment as Record<string, unknown>).kind !== 'photo')) {
     problems.push('attachment is neither a photo nor null');
   }
+  if (d.request !== undefined) {
+    const r = d.request as Record<string, unknown> | null;
+    if (
+      !r ||
+      typeof r !== 'object' ||
+      !isText(r.service) ||
+      (r.startsAt !== null && !isStamp(r.startsAt)) ||
+      (r.withStaff !== null && typeof r.withStaff !== 'string') ||
+      typeof r.note !== 'string'
+    ) {
+      problems.push('visit request detail is malformed');
+    }
+  }
 
   const p = d.provenance as Record<string, unknown> | null | undefined;
   if (!p || typeof p !== 'object') {
@@ -140,6 +153,7 @@ export function createSampleMotherboard(options: SampleMotherboardOptions): Moth
       linkedRecordIds: raw.linkedRecordIds,
       deliveries: 1,
       provenance: raw.provenance,
+      ...(raw.request ? { request: raw.request } : {}),
     };
     events.push(event);
     bySourceId.set(event.provenance.sourceId, event);

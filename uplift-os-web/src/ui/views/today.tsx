@@ -112,26 +112,29 @@ function VisitStatement({ state, store }: ViewProps): Child {
     </div>
   );
 
+  // Both forms of this row keep the same parts, by key and tag, so the last check-in patches them in
+  // place: the Here list and the heading stay the elements they were, and nothing on the screen
+  // around them is rebuilt or moved under the finger (see mount.ts, keepPlace).
   if (!next) {
     const anyVisits = state.visits.length > 0;
     return (
       <section class="row row--1" data-testid={TID.nextVisit} data-visit-id="" data-timing="none">
-        <div class="row__when" />
-        <h1 class="say say--1 row__say" tabindex="-1" data-focus={FOCUS.viewHeading}>
+        <p class="row__when" key="when" />
+        <h1 class="say say--1 row__say" key="say" tabindex="-1" data-focus={FOCUS.viewHeading}>
           <span class="vh">Today. </span>
           {anyVisits ? 'Everyone booked today is in.' : 'Nobody is booked today.'}
         </h1>
-        <div class="row__state" />
-        <div class="row__detail">
+        <p class="row__state" key="state" />
+        <div class="row__detail" key="detail">
           {anyVisits ? null : (
-            <p class="t-body" data-testid={TID.empty}>
+            <p class="t-body" key="empty" data-testid={TID.empty}>
               Visits come from the booking app. When one is booked for today, it shows here.
             </p>
           )}
           {lists}
         </div>
-        <div class="row__verb">
-          <button type="button" class="btn btn--block" data-testid={TID.openCalendar} onClick={() => store.go('calendar')}>
+        <div class="row__verb" key="verb">
+          <button type="button" class="btn btn--block" key="open-calendar" data-testid={TID.openCalendar} onClick={() => store.go('calendar')}>
             Open calendar
           </button>
         </div>
@@ -144,20 +147,22 @@ function VisitStatement({ state, store }: ViewProps): Child {
   const name = next.personId ? next.clientName : `A ${lowerFirst(next.clientName)}`;
   return (
     <section class="row row--1" data-testid={TID.nextVisit} data-visit-id={next.id} data-timing={timing}>
-      <p class="row__when t-body">{duePhrase(next.startsAt, state.now)}</p>
-      <h1 class="say say--1 row__say" tabindex="-1" data-focus={FOCUS.viewHeading}>
+      <p class="row__when t-body" key="when">
+        {duePhrase(next.startsAt, state.now)}
+      </p>
+      <h1 class="say say--1 row__say" key="say" tabindex="-1" data-focus={FOCUS.viewHeading}>
         <span class="vh">Today. </span>
         <a href="#" class="link" onClick={() => void store.openItem(next.id)}>
           {name}
         </a>{' '}
         {timing === 'late' ? 'was due at' : 'is in at'} {bareClock(next.startsAt)}.
       </h1>
-      <p class="row__state state">
+      <p class="row__state state" key="state">
         <Mark kind="hollow" />
         Not checked in
       </p>
-      <div class="row__detail">
-        <p class="t-body">
+      <div class="row__detail" key="detail">
+        <p class="t-body" key="about">
           {next.service} with {next.withStaff}.
           {linked.map((event) => (
             <span key={event.id}>
@@ -172,10 +177,11 @@ function VisitStatement({ state, store }: ViewProps): Child {
         <HeldPress state={state} visitId={next.id} />
         {lists}
       </div>
-      <div class="row__verb">
+      <div class="row__verb" key="verb">
         <button
           type="button"
           class="btn btn--primary btn--block btn--tall"
+          key="check-in"
           data-testid={TID.checkIn}
           data-visit-id={next.id}
           data-press-key={visitPressKey('today-next', 'check-in', next.id)}

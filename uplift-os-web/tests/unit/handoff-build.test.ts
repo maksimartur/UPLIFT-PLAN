@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { sourceHash, hashedFiles } from '../../scripts/lib/source-hash.mjs';
 import { readSfnt, readWoff, sfntToWoff } from '../../scripts/lib/woff.mjs';
 import { KNOWN_TAGS, readUintBase128, readWoff2, sfntToWoff2, uintBase128 } from '../../scripts/lib/woff2.mjs';
-import { ARTIST_ARRIVALS, STUDIO_SURFACES } from '../../src/core/studio-surfaces.ts';
+import { ARTIST_ARRIVALS, BOOKING_BUSY_TIMES, STUDIO_SURFACES } from '../../src/core/studio-surfaces.ts';
 import { resultsProblem } from '../../src/handoff/results-shape.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -652,9 +652,22 @@ describe('the studio surfaces list', () => {
     const artist = STUDIO_SURFACES.find((row) => row.key === 'surface-artist')!;
     assert.ok(artist.words.endsWith(` ${ARTIST_ARRIVALS}`), artist.words);
     const diagram = fs.readFileSync(path.join(root, 'src', 'handoff', 'diagram.tsx'), 'utf8');
-    assert.match(diagram, /import \{ ARTIST_ARRIVALS \} from '\.\.\/core\/studio-surfaces\.ts'/);
+    // The diagram also imports the booking page's sentence from the same list.
+    assert.match(diagram, /import \{ (?:[A-Z_]+, )*ARTIST_ARRIVALS(?:, [A-Z_]+)* \} from '\.\.\/core\/studio-surfaces\.ts'/);
     assert.match(diagram, /The artist calendar reads its day from Brain and writes notes to it\. \$\{ARTIST_ARRIVALS\}/, 'DIAGRAM_WORDS carries the sentence');
     assert.match(diagram, /<Edge [^>]*label="arrivals, read only"[^>]*name="motherboard-artist"/, 'the diagram draws the edge');
+  });
+
+  test('the booking page row says it works out open times from busy times in Brain, in the same sentence as the diagram, which draws that edge', () => {
+    assert.equal(BOOKING_BUSY_TIMES, 'The booking page works out open times from the visits booked in Brain, read only. No names, contacts or notes reach the page.');
+    const booking = STUDIO_SURFACES.find((row) => row.key === 'surface-booking')!;
+    assert.ok(booking.words.endsWith(` ${BOOKING_BUSY_TIMES}`), booking.words);
+    assert.match(booking.words, /The desk sees it and UPLIFT AI drafts a reply for Review\. A request is confirmed in the booking app\. UPLIFT OS does not book\./);
+    assert.doesNotMatch(booking.words, /to answer/);
+    const diagram = fs.readFileSync(path.join(root, 'src', 'handoff', 'diagram.tsx'), 'utf8');
+    assert.match(diagram, /import \{ (?:[A-Z_]+, )*BOOKING_BUSY_TIMES(?:, [A-Z_]+)* \} from '\.\.\/core\/studio-surfaces\.ts'/);
+    assert.match(diagram, /each reaches the front desk as a booking event\. ' \+\s*`\$\{BOOKING_BUSY_TIMES\}/, 'DIAGRAM_WORDS carries the sentence');
+    assert.match(diagram, /<Edge [^>]*label="busy times, read only"[^>]*name="brain-booking"/, 'the diagram draws the edge');
   });
 
   test('SYSTEM and the handoff page both build their rows from it', () => {

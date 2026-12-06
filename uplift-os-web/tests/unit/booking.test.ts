@@ -10,17 +10,23 @@
  *   B5  prepaid cards change on this page only: activating never charges, and nothing goes out
  *   B6  every workspace on one studio sees the same Review queue and the same check-ins
  *   B7  what the customer is told was sent is what the desk got: the same time and artist
+ *   B8  the booking page reads Brain for busy times only (artist, start, length), read only,
+ *       through the `booking-availability` purpose: no record, name, contact or note reaches it
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createReviewBook } from '../../src/core/review-book.ts';
+import { createSampleBooking } from '../../src/sample/sample-booking.ts';
+import { createSampleBrain } from '../../src/sample/sample-brain.ts';
+import { createSampleMotherboard } from '../../src/sample/sample-motherboard.ts';
+import { buildDataset } from '../../src/sample/data.ts';
 import { createStore } from '../../src/core/store.ts';
 import type { Store } from '../../src/core/store.ts';
 import { formatClock, toMinutes } from '../../src/core/time.ts';
 import { BOOKING_PAGE_ROUTE, formatCents } from '../../src/seams/booking.ts';
 import type { BookingRequestInput } from '../../src/seams/booking.ts';
-import type { AppointmentRecord } from '../../src/seams/brain.ts';
+import type { AppointmentRecord, BrainPort } from '../../src/seams/brain.ts';
 import { createDemoWorld, DEMO_OWNER, DEMO_STAFF, SCENARIOS } from '../../src/sample/world.ts';
 import type { DemoWorld, WorldChange } from '../../src/sample/world.ts';
 
@@ -167,6 +173,52 @@ describe('booking page: open times (B4)', () => {
   });
 });
 
+describe('booking page: open times come from busy times in Brain, read only (B8)', () => {
+  /** A booking page wired by hand, with every read it makes of Brain seen. */
+  function watched() {
+    const data = buildDataset('default');
+    const now = () => data.now;
+    const brain = createSampleBrain({ records: data.records, now });
+    const motherboard = createSampleMotherboard({ deliveries: data.deliveries, devices: data.devices, connections: data.connections, relationships: data.relationships, now });
+    const calls: Array<{ method: string; arg: unknown }> = [];
+    // Every method of Brain, so a read through any other door would be seen.
+    const spy = {} as Record<string, unknown>;
+    for (const method of ['query', 'stats', 'ingest', 'checkIn', 'undoCheckIn', 'recordDecision', 'busyTimes'] as const) {
+      spy[method] = (arg: unknown) => {
+        calls.push({ method, arg });
+        return (brain[method] as (a: unknown) => unknown)(arg);
+      };
+    }
+    const booking = createSampleBooking({ brain: spy as unknown as BrainPort, motherboard, now });
+    return { booking, calls, brain };
+  }
+
+  test('B8: working out open times asks Brain for busy times with the booking page’s own purpose, and for nothing else', async () => {
+    const { booking, calls } = watched();
+    for (const serviceId of ['svc_piercing', 'svc_tattoo_consult', 'svc_tattoo_session', 'svc_healed_check']) await booking.openSlots({ serviceId });
+    await booking.requestBooking({ serviceId: 'svc_piercing', artistId: null, slotId: (await booking.openSlots({ serviceId: 'svc_piercing' }))[0]!.id, name: 'Lee Demo', contact: '(555) 0100', note: '' });
+    assert.ok(calls.length > 0);
+    for (const call of calls) {
+      assert.equal(call.method, 'busyTimes', `the booking page called Brain.${call.method}`);
+      assert.equal((call.arg as { purpose: string }).purpose, 'booking-availability');
+      assert.ok(!('role' in (call.arg as object)), 'no staff role is needed to ask');
+    }
+  });
+
+  test('B8: on the demo studio a visit booked in Brain is busy on the booking page, without the page seeing who it is', async () => {
+    const world = createDemoWorld({ scenario: 'default' });
+    // The 4:15 walk-in hold with Jun is booked in Brain: the 4:00 piercing is left out, 3:00 and 5:00 are offered.
+    const today = (await world.booking.openSlots({ serviceId: 'svc_piercing', artistId: 'art_jun' })).filter((s) => s.startsAt.startsWith('2026-12-05')).map((s) => formatClock(s.startsAt));
+    assert.ok(today.includes('3:00 PM') && today.includes('5:00 PM'), today.join(', '));
+    assert.ok(!today.includes('4:00 PM'), '4:00 overlaps the 4:15 walk-in hold');
+    // What the booking page reads for it: Jun is busy from 4:15, and nothing says who or why.
+    const busy = await world.ports.brain.busyTimes({ purpose: 'booking-availability', withStaff: 'Jun' });
+    const hold = busy.busy.find((b) => b.startsAt === '2026-12-05T16:15');
+    assert.deepEqual(hold, { withStaff: 'Jun', startsAt: '2026-12-05T16:15', durationMin: hold?.durationMin });
+    assert.ok(!/walk-in|okafor|0142/i.test(JSON.stringify(busy)));
+  });
+});
+
 describe('booking page: a request reaches the desk (B1, B2, B3)', () => {
   test('a request becomes a booking-channel intake event with provenance', async () => {
     const world = createDemoWorld({ scenario: 'default' });
@@ -185,6 +237,21 @@ describe('booking page: a request reaches the desk (B1, B2, B3)', () => {
     assert.match(event.summary, /Second lobe/);
     const { events } = await world.ports.motherboard.listEvents({ role: 'staff' });
     assert.ok(events.some((e) => e.id === event.id), 'Motherboard holds the event');
+  });
+
+  test('B1: a visit request carries what it asks for — service, time, artist and note — and a message carries none', async () => {
+    const world = createDemoWorld({ scenario: 'default' });
+    const slot = (await world.booking.openSlots({ serviceId: 'svc_tattoo_consult' }))[0]!;
+    const sent = await world.booking.requestBooking({ serviceId: 'svc_tattoo_consult', artistId: null, slotId: slot.id, name: 'Lena Cruz', contact: '(555) 0199', note: 'Small, on the wrist' });
+    assert.ok(sent.ok);
+    const [event] = (await world.ports.motherboard.listEvents({ role: 'staff', ids: [sent.event.id] })).events;
+    assert.deepEqual(event!.request, { service: 'Tattoo consult', startsAt: slot.startsAt, withStaff: 'Mika', note: 'Small, on the wrist' });
+    const any = await world.booking.requestBooking({ serviceId: 'svc_piercing', artistId: null, slotId: null, name: 'Ari', contact: 'ari@example.com', note: '' });
+    assert.ok(any.ok);
+    assert.deepEqual(any.event.request, { service: 'Piercing', startsAt: null, withStaff: null, note: '' });
+    const message = await world.booking.message({ name: 'Ari', contact: 'ari@example.com', text: 'Hello' });
+    assert.ok(message.ok);
+    assert.equal(message.event.request, undefined);
   });
 
   test('the same request twice is kept once', async () => {

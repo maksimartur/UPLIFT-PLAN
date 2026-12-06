@@ -284,6 +284,112 @@ test.describe('Narrow columns that once were squeezed', () => {
     expect(problems, problems.join('\n')).toEqual([]);
   });
 
+  test('Today with everyone in, on an iPhone on its side and a short desk window: the Here list keeps a readable column, each NOT HERE YET stays in its row, and the view stays about two screens tall', async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const VISITS = ['apt_1100_okafor', 'apt_1230_vidal', 'apt_1400_park', 'apt_1615_walkin'];
+    const sizes = [
+      { width: 844, height: 390 },
+      { width: 740, height: 360 },
+      { width: 932, height: 430 },
+      { width: 1024, height: 500 },
+      { width: 1440, height: 900 },
+      ...(isPhone(info.project.name) ? [page.viewportSize()!] : []),
+    ];
+    const problems: string[] = [];
+    for (const size of sizes) {
+      await page.setViewportSize(size);
+      await openDesk(page);
+      // Everyone checked in by a press each, as at the desk; the last one turns the row into "Everyone booked today is in".
+      for (let i = 0; i < VISITS.length; i += 1) {
+        await tid(tid(page, 'next-visit'), 'check-in').click();
+        await page.waitForTimeout(900);
+      }
+      await expect(tid(page, 'next-visit')).toHaveAttribute('data-timing', 'none');
+      await nextFrame(page);
+      const at = `${size.width}×${size.height}`;
+      const seen = await page.evaluate(() => {
+        const root = window.__uplift!.root;
+        const view = root.querySelector<HTMLElement>('main.view')!;
+        const lines = Array.from(root.querySelectorAll<HTMLElement>('.times--here .times__what')).map((el) => {
+          const box = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          const text = box.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+          return { width: box.width, lines: text / parseFloat(style.lineHeight), text: (el.textContent ?? '').trim().slice(0, 30) };
+        });
+        const outside = Array.from(root.querySelectorAll<HTMLElement>('.times--here [data-testid="not-here-yet"]'))
+          .filter((button) => {
+            const row = button.closest('.times__row')!.getBoundingClientRect();
+            const box = button.getBoundingClientRect();
+            const x = (box.left + box.right) / 2;
+            const y = (box.top + box.bottom) / 2;
+            return !(x >= row.left && x <= row.right && y >= row.top && y <= row.bottom);
+          })
+          .map((button) => button.getAttribute('data-visit-id'));
+        return { scrollHeight: view.scrollHeight, clientHeight: view.clientHeight, lines, outside };
+      });
+      expect(seen.lines.length, `${at}: everyone is in the Here list`).toBe(VISITS.length);
+      for (const line of seen.lines) {
+        if (line.width < 120) problems.push(`${at}: “${line.text}” is ${Math.round(line.width)} px wide`);
+        if (line.lines > 3.2) problems.push(`${at}: “${line.text}” takes ${line.lines.toFixed(1)} lines`);
+      }
+      for (const id of seen.outside) problems.push(`${at}: NOT HERE YET for ${id} is outside its row`);
+      // Four rows, each with its own NOT HERE YET, in a view a few hundred px tall: a little over two screens at 740×360, never the 4,000 px of one letter to a line.
+      if (seen.scrollHeight >= 2.5 * seen.clientHeight) problems.push(`${at}: the view is ${seen.scrollHeight} px tall in a ${seen.clientHeight} px window`);
+    }
+    expect(problems, problems.join('\n')).toEqual([]);
+  });
+
+  test('Today’s Here list: each NOT HERE YET stays inside its own row, with room between it and the next one, and beside its sentence it is centred on the first line', async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const VISITS = ['apt_1100_okafor', 'apt_1230_vidal', 'apt_1400_park', 'apt_1615_walkin'];
+    const sizes = [
+      { width: 1440, height: 900 },
+      { width: 1280, height: 720 },
+      { width: 667, height: 375 },
+      { width: 568, height: 320 },
+      { width: 844, height: 390 },
+      { width: 390, height: 844 },
+      page.viewportSize()!,
+    ];
+    const problems: string[] = [];
+    for (const size of sizes) {
+      await page.setViewportSize(size);
+      await openDesk(page);
+      for (let i = 0; i < VISITS.length; i += 1) {
+        await tid(tid(page, 'next-visit'), 'check-in').click();
+        await page.waitForTimeout(900);
+      }
+      await expect(page.locator('.times--here [data-testid="not-here-yet"]')).toHaveCount(VISITS.length);
+      await nextFrame(page);
+      const at = `${size.width}×${size.height}`;
+      const rows = await page.evaluate(() =>
+        Array.from(window.__uplift!.root.querySelectorAll<HTMLElement>('.times--here .times__row')).map((row) => {
+          const r = row.getBoundingClientRect();
+          const button = row.querySelector<HTMLElement>('[data-testid="not-here-yet"]')!.getBoundingClientRect();
+          const time = row.querySelector<HTMLElement>('.times__time')!;
+          const t = time.getBoundingClientRect();
+          const style = getComputedStyle(time);
+          const what = row.querySelector<HTMLElement>('.times__what')!.getBoundingClientRect();
+          return {
+            id: row.getAttribute('data-visit-id'),
+            row: { top: r.top, bottom: r.bottom },
+            button: { top: button.top, bottom: button.bottom, left: button.left },
+            firstLine: t.top + parseFloat(style.paddingTop) + parseFloat(style.lineHeight) / 2,
+            beside: button.left >= what.right - 0.5,
+          };
+        }),
+      );
+      rows.forEach((r, i) => {
+        if (r.button.top < r.row.top - 0.5 || r.button.bottom > r.row.bottom + 0.5) problems.push(`${at}: NOT HERE YET for ${r.id} reaches ${Math.round(Math.max(r.row.top - r.button.top, r.button.bottom - r.row.bottom))} px out of its row`);
+        const next = rows[i + 1];
+        if (next && next.button.top - r.button.bottom < 4) problems.push(`${at}: NOT HERE YET for ${r.id} and ${next.id} are ${Math.round(next.button.top - r.button.bottom)} px apart`);
+        const centre = (r.button.top + r.button.bottom) / 2;
+        if (r.beside && Math.abs(centre - r.firstLine) > 3) problems.push(`${at}: NOT HERE YET for ${r.id} is ${Math.round(centre - r.firstLine)} px off its sentence’s first line`);
+      });
+    }
+    expect(problems, problems.join('\n')).toEqual([]);
+  });
+
   test('the top row at 320 to 414 px: UPLIFT, the demo mark, the time, System for the owner and the cloud never overlap, and none is dropped', async ({ page }) => {
     const found: string[] = [];
     for (const role of ['staff', 'owner'] as const) {

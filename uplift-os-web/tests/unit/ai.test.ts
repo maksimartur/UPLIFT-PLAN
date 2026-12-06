@@ -10,6 +10,8 @@
  *   R2  same-named records are reported as unmerged, never treated as one
  *   R7  the provider can only read
  *   R9  a slow provider does not lock the workspace
+ *   R11 a visit request or message from the booking page gets a next step and a reply draft,
+ *       sourced to the event, with what is missing said; the draft never says a visit is booked
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +25,7 @@ import type { AppointmentRecord, BrainPort, BrainQuery, BrainRecord, PersonRecor
 import type { IntakeDelivery, MotherboardPort } from '../../src/seams/motherboard.ts';
 import { buildDataset, DEMO_NOW, DEMO_OWNER, DEMO_STAFF, PHOTO_EVENT_ID, SCENARIOS } from '../../src/sample/data.ts';
 import type { Dataset, Scenario } from '../../src/sample/data.ts';
-import { createSampleAi } from '../../src/sample/sample-ai.ts';
+import { createSampleAi, MESSAGE_NOT_ANSWERED, REQUEST_NOT_BOOKED } from '../../src/sample/sample-ai.ts';
 import { createSampleBrain } from '../../src/sample/sample-brain.ts';
 import { createSampleMotherboard } from '../../src/sample/sample-motherboard.ts';
 import { createDemoWorld } from '../../src/sample/world.ts';
@@ -291,6 +293,7 @@ function rig(scenario: Scenario, tweak?: (data: Dataset) => void): Rig {
   const motherboardCalls: Rig['motherboardCalls'] = [];
   const watchedBrain: BrainPort = {
     query: (q) => (brainCalls.push({ method: 'query', arg: q }), brain.query(q)),
+    busyTimes: (q) => (brainCalls.push({ method: 'busyTimes', arg: q }), brain.busyTimes(q)),
     stats: (r) => (brainCalls.push({ method: 'stats', arg: r }), brain.stats(r)),
     ingest: (r) => (brainCalls.push({ method: 'ingest', arg: r }), brain.ingest(r)),
     checkIn: (i) => (brainCalls.push({ method: 'checkIn', arg: i }), brain.checkIn(i)),
@@ -658,7 +661,12 @@ describe('UPLIFT AI · R5 says what is missing instead of inventing', () => {
       assert.ok(match, 'the client record with the same phone is stated, with that record as evidence');
       assert.match(match.text, /also has \(555\) 0177\. It is not linked to this; a person has to decide/);
       assert.equal(answer.facts.some((f) => /is on the client record for/.test(f.text)), false, 'it is not treated as the client');
-      assert.equal(answer.suggestion, null);
+      // The request gets a reply draft from what it says itself, addressed by the name it gave. The
+      // same-phone record stays a possible match, named as not linked in the draft's missing list.
+      assert.ok(answer.suggestion, 'a booking-page request gets a reply draft');
+      assert.equal(answer.suggestion.audience, 'Tomás Vidal, by text');
+      assert.ok(answer.missing.includes('Same phone as Tomás Vidal, not linked. A person has to decide whether they are the same client.'), JSON.stringify(answer.missing));
+      assert.doesNotMatch(answer.suggestion.text, /\bbooked\b|\bis confirmed\b|see you/i, 'the draft never says the visit is booked');
     }
     const { events } = await world.ports.motherboard.listEvents({ role: 'staff', ids: [sent.event.id] });
     assert.equal(events[0]!.from.personId, null, 'asking linked nothing');
@@ -1372,5 +1380,160 @@ describe('UPLIFT AI · R5 says what it did not answer', () => {
     for (const proposal of world.proposals) {
       if (proposal.draftedWith) assert.equal(proposal.draftedWith, 'UPLIFT AI, scripted provider', proposal.id);
     }
+  });
+});
+
+/* ------------------------------------------------------------------ booking page */
+
+describe('UPLIFT AI · R11 booking-page requests and messages get a next step and a reply draft', () => {
+  /** Every line UPLIFT AI states about a booking-page event, by the start of its text. */
+  function fact(answer: AiAnswer, start: string) {
+    const found = answer.facts.find((f) => f.text.startsWith(start));
+    assert.ok(found, `a fact starts "${start}": ${JSON.stringify(answer.facts.map((f) => f.text))}`);
+    return found;
+  }
+
+  test('R11: a visit request states its service, day and time, artist and contact, each sourced to the event, and drafts a reply that does not say it is booked', async () => {
+    const world = demo('default');
+    const slot = (await world.booking.openSlots({ serviceId: 'svc_tattoo_consult' }))[0]!;
+    assert.equal(slot.startsAt, '2026-12-05T12:00', 'the first consult time is today at noon');
+    const sent = await world.booking.requestBooking({ serviceId: 'svc_tattoo_consult', artistId: null, slotId: slot.id, name: 'Lena Cruz', contact: '(555) 0199', note: '' });
+    assert.ok(sent.ok);
+    assert.match(sent.event.provenance.sourceId, /^bkp_req_/);
+    for (const role of ROLES) {
+      const request: AiRequest = { role, aboutItemId: sent.event.id, text: BRIEF };
+      const answer = answered(await world.ports.ai.ask(request));
+      assert.deepEqual(await answerProblems(`[booking-page request, ${role}]`, world.ports, role, request, answer, []), []);
+      for (const [start, text] of [
+        ['Service asked for', 'Service asked for: tattoo consult.'],
+        ['Day and time asked for', 'Day and time asked for: Saturday, Dec 5 at 12:00 PM, today.'],
+        ['Artist asked for', 'Artist asked for: Mika.'],
+        ['Contact', 'Contact: Lena Cruz, (555) 0199.'],
+      ] as const) {
+        const line = fact(answer, start);
+        assert.equal(line.text, text);
+        assert.deepEqual(line.evidenceIds, [sent.event.id], `${start} is sourced to the booking-page event`);
+      }
+      assert.deepEqual(answer.evidence.map((e) => [e.id, e.sourceId, e.sourceLabel]), [[sent.event.id, sent.event.provenance.sourceId, 'Booking page (demo)']]);
+      assert.ok(answer.missing.includes('(555) 0199 is not linked to a client record.'), JSON.stringify(answer.missing));
+      assert.ok(answer.missing.includes(REQUEST_NOT_BOOKED), JSON.stringify(answer.missing));
+      assert.equal(REQUEST_NOT_BOOKED, 'Confirming books it in the booking app. UPLIFT OS does not book.');
+      const draft = answer.suggestion;
+      assert.ok(draft, 'a reply draft is offered');
+      assert.equal(draft.kind, 'reply');
+      assert.equal(draft.status, 'draft');
+      assert.equal(draft.nextStep, 'Confirm the request in the booking app, then reply to Lena.');
+      assert.equal(draft.text, 'Hi Lena, thanks for your request for a tattoo consult on Saturday, Dec 5 at 12:00 PM with Mika. We will confirm it shortly.');
+      assert.equal(draft.audience, 'Lena Cruz, by text');
+      assert.equal(draft.title, 'Reply to Lena Cruz about the visit request');
+      assert.doesNotMatch(draft.text, /\bbooked\b|\bis confirmed\b|see you/i);
+    }
+  });
+
+  test('R11: a visit request with no time and no artist says so, and the draft promises only to confirm a time', async () => {
+    const world = demo('empty');
+    const sent = await world.booking.requestBooking({ serviceId: 'svc_piercing', artistId: null, slotId: null, name: 'Ari', contact: 'ari@example.com', note: 'Second lobe' });
+    assert.ok(sent.ok);
+    const answer = await brief(world.ports.ai, 'staff', sent.event.id);
+    assert.equal(fact(answer, 'Day and time asked for').text, 'Day and time asked for: any time that suits the studio.');
+    assert.equal(answer.facts.some((f) => f.text.startsWith('Artist asked for')), false);
+    assert.ok(answer.missing.includes('The request names no artist.'));
+    assert.ok(answer.missing.includes(REQUEST_NOT_BOOKED));
+    assert.equal(answer.suggestion?.text, 'Hi Ari, thanks for your request for a piercing. We will confirm a time shortly.');
+    assert.equal(answer.suggestion?.audience, 'Ari, by mail');
+    assert.equal(answer.suggestion?.nextStep, 'Confirm the request in the booking app, then reply to Ari.');
+  });
+
+  test('R11: a message gets an acknowledging reply draft, and the missing list says nothing on record answers it', async () => {
+    const world = demo('default');
+    const sent = await world.booking.message({ name: 'Ada Moss', contact: 'ada.moss@example.com', text: 'Can I bring a friend to watch?' });
+    assert.ok(sent.ok);
+    assert.match(sent.event.provenance.sourceId, /^bkp_msg_/);
+    for (const role of ROLES) {
+      const request: AiRequest = { role, aboutItemId: sent.event.id, text: BRIEF };
+      const answer = answered(await world.ports.ai.ask(request));
+      assert.deepEqual(await answerProblems(`[booking-page message, ${role}]`, world.ports, role, request, answer, []), []);
+      assert.deepEqual(fact(answer, 'Contact').evidenceIds, [sent.event.id]);
+      assert.ok(answer.facts.some((f) => f.text.includes('Can I bring a friend to watch?') && f.evidenceIds.includes(sent.event.id)));
+      assert.ok(answer.missing.includes(MESSAGE_NOT_ANSWERED), JSON.stringify(answer.missing));
+      assert.ok(answer.missing.includes('ada.moss@example.com is not linked to a client record.'));
+      assert.equal(answer.missing.includes(REQUEST_NOT_BOOKED), false, 'a message is not a request');
+      const draft = answer.suggestion;
+      assert.ok(draft);
+      assert.equal(draft.kind, 'reply');
+      assert.equal(draft.text, 'Hi Ada, thanks for your message. The studio has it and will get back to you shortly.');
+      assert.equal(draft.audience, 'Ada Moss, by mail');
+      assert.equal(draft.nextStep, 'Tell Ada the studio has the message, then answer it once someone has checked.');
+      assert.doesNotMatch(draft.text, /\byes\b|\bno\b|\bbooked\b/i, 'the draft answers nothing it has no record for');
+    }
+  });
+
+  test('R11: a message from a phone a client record holds carries the not-linked caveat into the missing list, and is never treated as that client', async () => {
+    const world = demo('default');
+    const sent = await world.booking.message({ name: 'Rae Okafor', contact: '(555) 0142', text: 'Running 10 min late now, sorry!' });
+    assert.ok(sent.ok);
+    const answer = await brief(world.ports.ai, 'staff', sent.event.id);
+    assert.ok(answer.missing.includes('(555) 0142 is not linked to a client record.'));
+    assert.ok(answer.missing.includes('Same phone as Rae Okafor, not linked. A person has to decide whether they are the same client.'), JSON.stringify(answer.missing));
+    const match = answer.facts.find((f) => f.evidenceIds.includes('psn_okafor'));
+    assert.ok(match);
+    assert.match(match.text, /It is not linked to this; a person has to decide/);
+    assert.equal(answer.facts.some((f) => /is on the client record for/.test(f.text)), false);
+    assert.equal(answer.suggestion?.text, 'Hi Rae, thanks for your message. The studio has it and will get back to you shortly.');
+    const { events } = await world.ports.motherboard.listEvents({ role: 'staff', ids: [sent.event.id] });
+    assert.equal(events[0]!.from.personId, null, 'asking linked nothing');
+  });
+
+  test('R11: queued from the desk, the draft goes to Review with its sources and missing evidence, and approving it sends nothing', async () => {
+    const world = demo('default');
+    const sent = await world.booking.requestBooking({ serviceId: 'svc_tattoo_consult', artistId: null, slotId: (await world.booking.openSlots({ serviceId: 'svc_tattoo_consult' }))[0]!.id, name: 'Lena Cruz', contact: '(555) 0199', note: '' });
+    assert.ok(sent.ok);
+    const store = createStore({ ports: world.ports, now: world.now, role: 'staff', viewers: { staff: DEMO_STAFF, owner: DEMO_OWNER }, mode: 'demo', review: world.review });
+    await store.init();
+    await store.openItem(sent.event.id);
+    await store.askForBrief();
+    await flush();
+    const turn = store.getState().turns.find((t) => t.aboutItemId === sent.event.id && t.status === 'answered');
+    assert.ok(turn?.answer?.suggestion, 'the desk has the draft');
+    store.editDraft(turn.id, `${turn.draftText} Thank you.`);
+    await store.queueDraft(turn.id);
+    const proposal = store.getState().proposals.find((p) => p.sourceEventId === sent.event.id);
+    assert.ok(proposal, 'the draft is in Review');
+    assert.equal(proposal.status, 'queued');
+    assert.equal(proposal.proposedBy.name, DEMO_STAFF.name);
+    assert.equal(proposal.sourceLabel, 'Booking page (demo), 10:44 AM');
+    assert.equal(proposal.edited, true);
+    assert.deepEqual(proposal.evidence.map((e) => e.id), [sent.event.id]);
+    assert.ok(proposal.missing.includes(REQUEST_NOT_BOOKED));
+    assert.ok(proposal.missing.includes('(555) 0199 is not linked to a client record.'));
+    assert.equal(proposal.externalEffects, 'none');
+    await store.decide(proposal.id, 'approve');
+    assert.equal(store.getState().proposals.find((p) => p.id === proposal.id)?.status, 'approved');
+    assert.equal(world.ports.outbound.log().length, 0, 'approving sends nothing');
+    assert.equal(store.getState().outboundAttempts, 0);
+    // Approving books nothing: Brain holds no new visit.
+    const visits = await world.ports.brain.query({ role: 'staff', purpose: 'workspace', kinds: ['appointment'] });
+    assert.equal(visits.records.some((v) => v.kind === 'appointment' && v.clientName === 'Lena Cruz'), false);
+  });
+
+  test('R11: only the booking page’s own events are briefed this way; the booking app’s request keeps its script', async () => {
+    const world = demo('default');
+    const reyes = await brief(world.ports.ai, 'staff', 'evt_booking_reyes');
+    assert.equal(reyes.suggestion, null);
+    assert.ok(reyes.missing.includes('Booking requests are handled in the booking app, not here.'));
+    assert.equal(reyes.missing.includes(REQUEST_NOT_BOOKED), false);
+    // A booking event from another route with an ID no script names gets no channel draft either.
+    world.ports.motherboard.deliver({
+      id: 'evt_booking_other',
+      channel: 'booking',
+      connectionId: 'con_booking_app',
+      from: { displayName: 'Lou Brandt', handle: '(555) 0123', personId: null },
+      summary: 'Booking app: new request.',
+      attachment: null,
+      linkedRecordIds: [],
+      provenance: { sourceId: 'bk_evt_9999', sourceLabel: 'Booking app (separate system)', observedAt: DEMO_NOW, checkedAt: DEMO_NOW, recordedBy: 'Booking app sync (demo)', mode: 'demo' },
+    });
+    const other = await brief(world.ports.ai, 'staff', 'evt_booking_other');
+    assert.equal(other.suggestion, null);
   });
 });

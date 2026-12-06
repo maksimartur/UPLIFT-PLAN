@@ -1,16 +1,19 @@
 /**
  * Sample UPLIFT AI provider. It does not call a model: it assembles a brief from what the
  * Brain and Motherboard ports return for the `assistant` purpose, plus a small script of
- * what is known to be missing for each sample item. Every fact it states carries evidence.
+ * what is known to be missing for each sample item. A visit request or message from the booking
+ * page, which no script can name, is briefed from what it says itself, with a reply draft.
+ * Every fact it states carries evidence.
  * A draft is only offered when everything it rests on (client, visit still expected, the studio
  * rule or decision it states) was found; when Brain or Motherboard cannot be read, the answer
  * says so instead of throwing.
  */
 import type { Stamp } from '../core/time.ts';
-import { formatClock, formatDay, sameDay } from '../core/time.ts';
+import { formatClock, formatDay, formatShortDay, sameDay, weekdayOf } from '../core/time.ts';
 import type { EvidenceRef, Role } from '../core/types.ts';
 import type { AppointmentRecord, BrainPort, BrainQuery, BrainRecord, BrainResult, DecisionRecord, PersonRecord } from '../seams/brain.ts';
-import { NOT_HERE_YET_TITLE } from '../seams/brain.ts';
+import { NOT_HERE_YET_TITLE, sameHandle } from '../seams/brain.ts';
+import { BOOKING_PAGE_ROUTE } from '../seams/booking.ts';
 import type { EventQuery, EventResult, IntakeEvent, MotherboardPort } from '../seams/motherboard.ts';
 import { BRIEF_ASK, CHECK_IN_KIND, CHECK_IN_SOURCE, checkInRefId } from '../seams/ai.ts';
 import type { AiAnswer, AiPort, AiRequest, AiResult, Fact, ProviderState, ProviderStatus, Suggestion } from '../seams/ai.ts';
@@ -71,6 +74,42 @@ async function guarded<T>(source: SourceDown['sourceDown'], read: () => Promise<
 }
 
 const DUPLICATE_LINE = 'There is more than one record with this name and they have not been merged. A person has to decide whether they are the same client.';
+
+/** Said of every visit request from the booking page: a request is not a booking, and this build books nothing. */
+export const REQUEST_NOT_BOOKED = 'Confirming books it in the booking app. UPLIFT OS does not book.';
+
+/** Said of every message from the booking page: no scripted answer exists for what a customer writes. */
+export const MESSAGE_NOT_ANSWERED = 'Nothing on record answers this message. Someone at the studio has to answer it.';
+
+/** A visit request or a message sent from the customer booking page, which comes by its own route. */
+function fromBookingPage(event: IntakeEvent): boolean {
+  return event.channel === 'booking' && event.connectionId === BOOKING_PAGE_ROUTE;
+}
+
+/** "Lena" from "Lena Cruz"; the whole name when it is one word. */
+function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? name.trim();
+}
+
+/** How a reply would reach the person, from the contact they gave. Nothing is sent by this build. */
+function replyWay(handle: string): string {
+  const text = handle.trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return 'by mail';
+  if (/^[+\d\s().-]+$/.test(text) && text.replace(/\D/g, '').length >= 4) return 'by text';
+  return 'at the contact given';
+}
+
+const HANDLE_NOUN: Record<string, string> = { phone: 'phone', mail: 'mail address', instagram: 'Instagram account' };
+
+/** "phone", "mail address": what a client record holds that matches the handle. */
+function handleNoun(person: PersonRecord, handle: string): string {
+  const own = person.handles.find((h) => sameHandle(h.value, handle));
+  return own && Object.hasOwn(HANDLE_NOUN, own.via) ? HANDLE_NOUN[own.via]! : 'contact';
+}
+
+function withArticle(phrase: string): string {
+  return `${/^[aeiou]/i.test(phrase) ? 'an' : 'a'} ${phrase}`;
+}
 
 export function evidenceFromRecord(record: BrainRecord): EvidenceRef {
   const label =
@@ -291,6 +330,8 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
     }
 
     let person: PersonRecord | null = null;
+    /** Client records holding the sender's handle, when nobody linked the event to one. */
+    const holders: PersonRecord[] = [];
     if (event.from.personId) {
       const found = await readRecords(role, [event.from.personId]);
       person = (found.records.find((r) => r.kind === 'person') as PersonRecord | undefined) ?? null;
@@ -303,9 +344,10 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
       // Nobody linked it. Say that, and name any client record holding the same handle as a
       // possible match for a person to decide on — never as the client.
       missing.push(`${event.from.handle} is not linked to a client record.`);
-      const holders = event.from.handle.trim() === '' ? [] : (await query({ role, purpose: 'assistant', kinds: ['person'], handle: event.from.handle })).records;
-      for (const record of holders) {
+      const found = event.from.handle.trim() === '' ? [] : (await query({ role, purpose: 'assistant', kinds: ['person'], handle: event.from.handle })).records;
+      for (const record of found) {
         if (record.kind !== 'person') continue;
+        holders.push(record);
         facts.push({
           text: `The client record for ${record.displayName} also has ${event.from.handle}. It is not linked to this; a person has to decide whether they are the same client.`,
           evidenceIds: [evidence.add(evidenceFromRecord(record))],
@@ -326,6 +368,13 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
       missing.push('No appointment is linked to this.');
     }
 
+    // A visit request or message from the booking page gets new IDs as it is sent, so no script
+    // can name it: it is briefed from what it says itself.
+    if (!script && fromBookingPage(event)) {
+      const suggestion = bookingPageBrief(event, eventRef, person, holders, facts, missing);
+      return finish(event.id, ask, facts, missing, suggestion, evidence.list());
+    }
+
     const rules = await scriptedRules(role, script, facts, evidence);
     // Scripted gaps only make sense once the client is known; otherwise the gaps above say it all.
     if (script && (person || script.suggestion === null || script.suggestion.needs.length === 0)) {
@@ -338,6 +387,60 @@ export function createSampleAi(options: SampleAiOptions): AiPort {
       missing,
     );
     return finish(event.id, ask, facts, missing, suggestion, evidence.list());
+  }
+
+  /**
+   * What a visit request or message from the booking page says, each line sourced to the event
+   * itself, and a reply draft for Review. The draft says the studio has it; it never says a visit
+   * is booked. A sender's handle that a client record also holds is named as not linked.
+   */
+  function bookingPageBrief(event: IntakeEvent, eventRef: string, person: PersonRecord | null, holders: PersonRecord[], facts: Fact[], missing: string[]): Suggestion {
+    const name = event.from.displayName.trim() || event.from.handle.trim();
+    const first = firstName(name);
+    const audience = `${name}, ${replyWay(event.from.handle)}`;
+    facts.push({ text: `Contact: ${name}, ${event.from.handle}.`, evidenceIds: [eventRef] });
+    if (!person) {
+      for (const holder of holders) {
+        const line = `Same ${handleNoun(holder, event.from.handle)} as ${holder.displayName}, not linked. A person has to decide whether they are the same client.`;
+        if (!missing.includes(line)) missing.push(line);
+      }
+    }
+
+    const request = event.request ?? null;
+    if (request) {
+      const service = lowerFirstUnlessName(request.service, [request.withStaff]);
+      facts.push({ text: `Service asked for: ${service}.`, evidenceIds: [eventRef] });
+      const at = request.startsAt;
+      facts.push({
+        text: at
+          ? `Day and time asked for: ${weekdayOf(at)}, ${formatShortDay(at)} at ${formatClock(at)}${sameDay(at, options.now()) ? ', today' : ''}.`
+          : 'Day and time asked for: any time that suits the studio.',
+        evidenceIds: [eventRef],
+      });
+      if (request.withStaff) facts.push({ text: `Artist asked for: ${request.withStaff}.`, evidenceIds: [eventRef] });
+      else missing.push('The request names no artist.');
+      missing.push(REQUEST_NOT_BOOKED);
+      const when = at ? ` on ${weekdayOf(at)}, ${formatShortDay(at)} at ${formatClock(at)}` : '';
+      const withWhom = request.withStaff ? ` with ${request.withStaff}` : '';
+      return {
+        kind: 'reply',
+        title: `Reply to ${name} about the visit request`,
+        nextStep: `Confirm the request in the booking app, then reply to ${first}.`,
+        text: `Hi ${first}, thanks for your request for ${withArticle(service)}${when}${withWhom}. We will confirm ${at ? 'it' : 'a time'} shortly.`,
+        audience,
+        status: 'draft',
+      };
+    }
+
+    missing.push(MESSAGE_NOT_ANSWERED);
+    return {
+      kind: 'reply',
+      title: `Reply to ${name} about the message`,
+      nextStep: `Tell ${first} the studio has the message, then answer it once someone has checked.`,
+      text: `Hi ${first}, thanks for your message. The studio has it and will get back to you shortly.`,
+      audience,
+      status: 'draft',
+    };
   }
 
   async function briefVisit(role: Role, visit: AppointmentRecord, ask: string): Promise<AiAnswer> {

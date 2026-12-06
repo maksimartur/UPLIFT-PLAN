@@ -75,15 +75,15 @@ export function drawnControls(root: Element): DrawnControl[] {
 }
 
 /**
- * Where the view's content sits on the screen: the view's box and how far it is scrolled. It
- * changes only when the person scrolls the view, or the page around the workspace; the workspace
- * itself keeps the view in place after a press (mount.ts, keepPlace).
+ * Where the workspace's top left corner sits on the screen. It moves when the page around the
+ * workspace moves it (the handoff page scrolled, a frame moved), and everything drawn inside moves
+ * with it; the store looks a later press up that much back (store.ts, rootShift). Scrolling inside
+ * the workspace does not move it: the workspace tells the person's scrolling from its own and the
+ * browser's (mount.ts), and the browser never anchors a view there (overflow-anchor: none, shell.css).
  */
-export function viewAt(root: Element): string | null {
-  const view = root.querySelector('main.view');
-  if (!view) return null;
-  const r = view.getBoundingClientRect();
-  return [r.left, r.top, view.scrollLeft, view.scrollTop].map((n) => Math.round(n)).join(',');
+export function rootAt(root: Element): ScreenPoint {
+  const r = root.getBoundingClientRect();
+  return { x: r.left, y: r.top };
 }
 
 /** The workspace a control is drawn in. */
@@ -123,7 +123,7 @@ export function pressOrigin(event: Event, place: PressOrigin['place']): PressOri
   if (typeof MouseEvent !== 'undefined' && event instanceof MouseEvent) {
     if (event.detail === 0) return { place, by: 'keyboard', point: null };
     const root = workspaceOf(event);
-    return { place, by: 'pointer', point: pressPoint(root, event), drawn: root ? drawnControls(root) : null, viewAt: root ? viewAt(root) : null };
+    return { place, by: 'pointer', point: pressPoint(root, event), drawn: root ? drawnControls(root) : null, rootAt: root ? rootAt(root) : null };
   }
   return { place, by: 'pointer', point: null };
 }

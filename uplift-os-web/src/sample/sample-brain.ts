@@ -11,6 +11,9 @@ import type {
   BrainQuery,
   BrainRecord,
   BrainResult,
+  BusyTime,
+  BusyTimesQuery,
+  BusyTimesResult,
   DecisionInput,
   DecisionRecord,
   IngestOutcome,
@@ -57,6 +60,8 @@ function isGeneral(record: BrainRecord): boolean {
 }
 
 function mayRead(record: BrainRecord, query: BrainQuery): boolean {
+  // The customer booking page reads busy times only (busyTimes), never a record.
+  if (query.purpose === 'booking-availability') return false;
   if (isGeneral(record)) return true;
   // The owner-financial layer is only opened for an owner screen that asks for it by purpose.
   return query.role === 'owner' && query.purpose === 'owner-finance';
@@ -249,6 +254,21 @@ export function createSampleBrain(options: SampleBrainOptions): BrainPort {
         checkedAt: options.now(),
         mode: 'demo',
       };
+    },
+
+    async busyTimes(query: BusyTimesQuery): Promise<BusyTimesResult> {
+      // Types do not bind a caller: anything but the booking page's own purpose gets nothing.
+      const asked = (typeof query === 'object' && query !== null ? query : {}) as Partial<BusyTimesQuery>;
+      const busy: BusyTime[] =
+        asked.purpose !== 'booking-availability'
+          ? []
+          : records
+              .filter((r): r is AppointmentRecord => r.kind === 'appointment' && isGeneral(r))
+              .filter((r) => asked.withStaff === undefined || r.withStaff === asked.withStaff)
+              // Three fields, copied one by one: no name, contact, note, service or visit ID can ride along.
+              .map((r) => ({ withStaff: r.withStaff, startsAt: r.startsAt, durationMin: r.durationMin }))
+              .sort((a, b) => (a.startsAt < b.startsAt ? -1 : a.startsAt > b.startsAt ? 1 : a.withStaff < b.withStaff ? -1 : a.withStaff > b.withStaff ? 1 : 0));
+      return { busy, checkedAt: options.now(), mode: 'demo' };
     },
 
     async stats(_role: Role) {

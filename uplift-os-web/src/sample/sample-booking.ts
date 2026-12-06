@@ -1,13 +1,15 @@
 /**
  * Sample customer booking app: demo studio content, the demo customer's prepaid cards, and
- * requests that arrive in Motherboard as booking events.
+ * requests that arrive in Motherboard as booking events. Open times leave out the busy times of
+ * the visits booked in Brain, read through Brain's `booking-availability` purpose: artist, start
+ * and length only.
  *
  * Nothing here leaves the page. Activating a card changes this page only; no payment is
  * taken. A booking request is a request: it never creates an appointment in Brain.
  */
 import type { Stamp } from '../core/time.ts';
 import { addMinutes, formatClock, formatShortDay, sameDay, toMinutes, weekdayOf } from '../core/time.ts';
-import type { AppointmentRecord, BrainPort } from '../seams/brain.ts';
+import type { BrainPort, BusyTime } from '../seams/brain.ts';
 import type {
   AcceptedRequest,
   Artist,
@@ -29,7 +31,11 @@ import { BOOKING_PAGE_ROUTE } from '../seams/booking.ts';
 import type { IntakeDelivery, MotherboardPort } from '../seams/motherboard.ts';
 
 export interface SampleBookingOptions {
-  brain: BrainPort;
+  /**
+   * The booking page reads Brain for busy times only (artist, start, length), read only. It
+   * cannot ask for a record, so no client name, contact or note can reach the page.
+   */
+  brain: Pick<BrainPort, 'busyTimes'>;
   motherboard: MotherboardPort;
   now: () => Stamp;
 }
@@ -200,9 +206,10 @@ export function createSampleBooking(options: SampleBookingOptions): BookingPort 
     for (const listener of Array.from(listeners)) listener();
   }
 
-  async function bookedFor(artist: Artist): Promise<AppointmentRecord[]> {
-    const result = await options.brain.query({ role: 'staff', purpose: 'workspace', kinds: ['appointment'] });
-    return result.records.filter((r): r is AppointmentRecord => r.kind === 'appointment' && r.withStaff === artist.name);
+  /** The artist's busy times from the visits booked in Brain: who, when and how long, nothing more. */
+  async function bookedFor(artist: Artist): Promise<BusyTime[]> {
+    const result = await options.brain.busyTimes({ purpose: 'booking-availability', withStaff: artist.name });
+    return result.busy.filter((b) => b.withStaff === artist.name);
   }
 
   /** Motherboard refuses a delivery it cannot keep (for example an event ID already taken); say so plainly. */
@@ -331,6 +338,8 @@ export function createSampleBooking(options: SampleBookingOptions): BookingPort 
         attachment: null,
         linkedRecordIds: [],
         provenance: { sourceId: `bkp_req_${n}`, sourceLabel: PAGE_LABEL, observedAt: now, checkedAt: now, recordedBy: PAGE_LABEL, mode: 'demo' },
+        // What it asks for, as chosen, so the desk and UPLIFT AI read the request itself, not its sentence.
+        request: { service: service.name, startsAt: at ? at.startsAt : null, withStaff: withArtist ? withArtist.name : null, note: accepted.note },
       });
       if (!result.ok) return result;
       if (!taken.has(key)) {

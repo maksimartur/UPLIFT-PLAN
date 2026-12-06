@@ -160,7 +160,7 @@ body{font-family:"Inter Tight","Inter Display Embedded","Inter Display","Inter",
 <body>
 <div id="uplift-root"></div>
 <script type="application/json" id="uplift-test-results">{"ranAt":"2026-12-05T08:01:15.046Z","durationMs":2469,"environment":{"node":"v22.23.5","typescript":"6.0.2","playwright":"1.63.0","browser":"Chromium (headless), bundled with Playwright","platform":"linux x64"},"typecheck":{"ok":true,"errors":0,"firstErrors":[],"durationMs":860},"build":{"ok":true,"error":null},"unit":{"total":1,"passed":1,"failed":0,"skipped":0,"flaky":0,"exitCode":0,"durationMs":156,"files":1,"tests":[{"file":"tests/unit/smoke.test.ts","name":"slice runs end to end against the sample ports","status":"passed","durationMs":10.74,"error":null}]},"e2e":{"total":1,"passed":1,"failed":0,"skipped":0,"flaky":0,"exitCode":0,"durationMs":1027,"projects":[""],"tests":[{"file":"smoke.spec.ts","name":"artifact opens from disk","project":"","status":"passed","durationMs":123,"error":null}],"note":null},"ok":true}</script>
-<script type="application/json" id="uplift-build-info">{"builtAt":"2026-12-05T23:49:47.008Z","sourceHash":"59bb7f09bfc28417","embeddedFont":"Inter Display 4.000, embedded as a stand-in for Inter Tight","modules":65}</script>
+<script type="application/json" id="uplift-build-info">{"builtAt":"2026-12-06T03:37:17.968Z","sourceHash":"4e2442dccda95327","embeddedFont":"Inter Display 4.000, embedded as a stand-in for Inter Tight","modules":65}</script>
 <script>
 (function(){"use strict";
 var __defs = Object.create(null), __cache = Object.create(null);
@@ -1099,6 +1099,27 @@ function sameHandle(a, b) {
 }
 
 };
+__defs["src/seams/booking.ts"]=function(module,exports,require){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.BOOKING_PAGE_ROUTE = void 0;
+exports.formatCents = formatCents;
+/**
+ * The route the booking page's requests and messages arrive by, carried as their `connectionId`.
+ * The booking page hands what it sends straight to Motherboard. It is not the separate booking
+ * app, so it is not the booking app's connection, and it is not a connection on the map: SYSTEM
+ * lists these events under the booking page, apart from the booking app's own events.
+ */
+exports.BOOKING_PAGE_ROUTE = 'booking_page';
+function formatCents(cents) {
+    const sign = cents < 0 ? '-' : '';
+    const abs = Math.abs(Math.round(cents));
+    const dollars = Math.floor(abs / 100);
+    const rest = String(abs % 100).padStart(2, '0');
+    return `${sign}$${dollars.toLocaleString('en-US')}.${rest}`;
+}
+
+};
 __defs["src/seams/ai.ts"]=function(module,exports,require){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
@@ -1129,12 +1150,14 @@ function visitOfCheckInRef(id) {
 __defs["src/sample/sample-ai.ts"]=function(module,exports,require){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.MESSAGE_NOT_ANSWERED = exports.REQUEST_NOT_BOOKED = void 0;
 exports.evidenceFromRecord = evidenceFromRecord;
 exports.evidenceFromEvent = evidenceFromEvent;
 exports.checkInEvidence = checkInEvidence;
 exports.createSampleAi = createSampleAi;
 const time_ts_1 = require("src/core/time.ts");
 const brain_ts_1 = require("src/seams/brain.ts");
+const booking_ts_1 = require("src/seams/booking.ts");
 const ai_ts_1 = require("src/seams/ai.ts");
 /**
  * This provider only ever writes the brief. When someone typed a question instead of asking for
@@ -1170,6 +1193,36 @@ async function guarded(source, read) {
     }
 }
 const DUPLICATE_LINE = 'There is more than one record with this name and they have not been merged. A person has to decide whether they are the same client.';
+/** Said of every visit request from the booking page: a request is not a booking, and this build books nothing. */
+exports.REQUEST_NOT_BOOKED = 'Confirming books it in the booking app. UPLIFT OS does not book.';
+/** Said of every message from the booking page: no scripted answer exists for what a customer writes. */
+exports.MESSAGE_NOT_ANSWERED = 'Nothing on record answers this message. Someone at the studio has to answer it.';
+/** A visit request or a message sent from the customer booking page, which comes by its own route. */
+function fromBookingPage(event) {
+    return event.channel === 'booking' && event.connectionId === booking_ts_1.BOOKING_PAGE_ROUTE;
+}
+/** "Lena" from "Lena Cruz"; the whole name when it is one word. */
+function firstName(name) {
+    return name.trim().split(/\s+/)[0] ?? name.trim();
+}
+/** How a reply would reach the person, from the contact they gave. Nothing is sent by this build. */
+function replyWay(handle) {
+    const text = handle.trim();
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text))
+        return 'by mail';
+    if (/^[+\d\s().-]+$/.test(text) && text.replace(/\D/g, '').length >= 4)
+        return 'by text';
+    return 'at the contact given';
+}
+const HANDLE_NOUN = { phone: 'phone', mail: 'mail address', instagram: 'Instagram account' };
+/** "phone", "mail address": what a client record holds that matches the handle. */
+function handleNoun(person, handle) {
+    const own = person.handles.find((h) => (0, brain_ts_1.sameHandle)(h.value, handle));
+    return own && Object.hasOwn(HANDLE_NOUN, own.via) ? HANDLE_NOUN[own.via] : 'contact';
+}
+function withArticle(phrase) {
+    return `${/^[aeiou]/i.test(phrase) ? 'an' : 'a'} ${phrase}`;
+}
 function evidenceFromRecord(record) {
     const label = record.kind === 'appointment'
         ? `${record.clientName}, ${(0, time_ts_1.formatClock)(record.startsAt)}, ${record.service}`
@@ -1378,6 +1431,8 @@ function createSampleAi(options) {
             facts.push({ text: `It says: “${event.summary}”`, evidenceIds: [eventRef] });
         }
         let person = null;
+        /** Client records holding the sender's handle, when nobody linked the event to one. */
+        const holders = [];
         if (event.from.personId) {
             const found = await readRecords(role, [event.from.personId]);
             person = found.records.find((r) => r.kind === 'person') ?? null;
@@ -1391,10 +1446,11 @@ function createSampleAi(options) {
             // Nobody linked it. Say that, and name any client record holding the same handle as a
             // possible match for a person to decide on — never as the client.
             missing.push(`${event.from.handle} is not linked to a client record.`);
-            const holders = event.from.handle.trim() === '' ? [] : (await query({ role, purpose: 'assistant', kinds: ['person'], handle: event.from.handle })).records;
-            for (const record of holders) {
+            const found = event.from.handle.trim() === '' ? [] : (await query({ role, purpose: 'assistant', kinds: ['person'], handle: event.from.handle })).records;
+            for (const record of found) {
                 if (record.kind !== 'person')
                     continue;
+                holders.push(record);
                 facts.push({
                     text: `The client record for ${record.displayName} also has ${event.from.handle}. It is not linked to this; a person has to decide whether they are the same client.`,
                     evidenceIds: [evidence.add(evidenceFromRecord(record))],
@@ -1415,6 +1471,12 @@ function createSampleAi(options) {
         else {
             missing.push('No appointment is linked to this.');
         }
+        // A visit request or message from the booking page gets new IDs as it is sent, so no script
+        // can name it: it is briefed from what it says itself.
+        if (!script && fromBookingPage(event)) {
+            const suggestion = bookingPageBrief(event, eventRef, person, holders, facts, missing);
+            return finish(event.id, ask, facts, missing, suggestion, evidence.list());
+        }
         const rules = await scriptedRules(role, script, facts, evidence);
         // Scripted gaps only make sense once the client is known; otherwise the gaps above say it all.
         if (script && (person || script.suggestion === null || script.suggestion.needs.length === 0)) {
@@ -1424,6 +1486,60 @@ function createSampleAi(options) {
         }
         const suggestion = offer(script, { person: person !== null, appointment: appointment !== null, rules, visitStillExpected: appointment?.status === 'expected' }, missing);
         return finish(event.id, ask, facts, missing, suggestion, evidence.list());
+    }
+    /**
+     * What a visit request or message from the booking page says, each line sourced to the event
+     * itself, and a reply draft for Review. The draft says the studio has it; it never says a visit
+     * is booked. A sender's handle that a client record also holds is named as not linked.
+     */
+    function bookingPageBrief(event, eventRef, person, holders, facts, missing) {
+        const name = event.from.displayName.trim() || event.from.handle.trim();
+        const first = firstName(name);
+        const audience = `${name}, ${replyWay(event.from.handle)}`;
+        facts.push({ text: `Contact: ${name}, ${event.from.handle}.`, evidenceIds: [eventRef] });
+        if (!person) {
+            for (const holder of holders) {
+                const line = `Same ${handleNoun(holder, event.from.handle)} as ${holder.displayName}, not linked. A person has to decide whether they are the same client.`;
+                if (!missing.includes(line))
+                    missing.push(line);
+            }
+        }
+        const request = event.request ?? null;
+        if (request) {
+            const service = lowerFirstUnlessName(request.service, [request.withStaff]);
+            facts.push({ text: `Service asked for: ${service}.`, evidenceIds: [eventRef] });
+            const at = request.startsAt;
+            facts.push({
+                text: at
+                    ? `Day and time asked for: ${(0, time_ts_1.weekdayOf)(at)}, ${(0, time_ts_1.formatShortDay)(at)} at ${(0, time_ts_1.formatClock)(at)}${(0, time_ts_1.sameDay)(at, options.now()) ? ', today' : ''}.`
+                    : 'Day and time asked for: any time that suits the studio.',
+                evidenceIds: [eventRef],
+            });
+            if (request.withStaff)
+                facts.push({ text: `Artist asked for: ${request.withStaff}.`, evidenceIds: [eventRef] });
+            else
+                missing.push('The request names no artist.');
+            missing.push(exports.REQUEST_NOT_BOOKED);
+            const when = at ? ` on ${(0, time_ts_1.weekdayOf)(at)}, ${(0, time_ts_1.formatShortDay)(at)} at ${(0, time_ts_1.formatClock)(at)}` : '';
+            const withWhom = request.withStaff ? ` with ${request.withStaff}` : '';
+            return {
+                kind: 'reply',
+                title: `Reply to ${name} about the visit request`,
+                nextStep: `Confirm the request in the booking app, then reply to ${first}.`,
+                text: `Hi ${first}, thanks for your request for ${withArticle(service)}${when}${withWhom}. We will confirm ${at ? 'it' : 'a time'} shortly.`,
+                audience,
+                status: 'draft',
+            };
+        }
+        missing.push(exports.MESSAGE_NOT_ANSWERED);
+        return {
+            kind: 'reply',
+            title: `Reply to ${name} about the message`,
+            nextStep: `Tell ${first} the studio has the message, then answer it once someone has checked.`,
+            text: `Hi ${first}, thanks for your message. The studio has it and will get back to you shortly.`,
+            audience,
+            status: 'draft',
+        };
     }
     async function briefVisit(role, visit, ask) {
         const evidence = collector();
@@ -1557,27 +1673,6 @@ function createSampleAi(options) {
             }
         },
     };
-}
-
-};
-__defs["src/seams/booking.ts"]=function(module,exports,require){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.BOOKING_PAGE_ROUTE = void 0;
-exports.formatCents = formatCents;
-/**
- * The route the booking page's requests and messages arrive by, carried as their `connectionId`.
- * The booking page hands what it sends straight to Motherboard. It is not the separate booking
- * app, so it is not the booking app's connection, and it is not a connection on the map: SYSTEM
- * lists these events under the booking page, apart from the booking app's own events.
- */
-exports.BOOKING_PAGE_ROUTE = 'booking_page';
-function formatCents(cents) {
-    const sign = cents < 0 ? '-' : '';
-    const abs = Math.abs(Math.round(cents));
-    const dollars = Math.floor(abs / 100);
-    const rest = String(abs % 100).padStart(2, '0');
-    return `${sign}$${dollars.toLocaleString('en-US')}.${rest}`;
 }
 
 };
@@ -1741,9 +1836,10 @@ function createSampleBooking(options) {
         for (const listener of Array.from(listeners))
             listener();
     }
+    /** The artist's busy times from the visits booked in Brain: who, when and how long, nothing more. */
     async function bookedFor(artist) {
-        const result = await options.brain.query({ role: 'staff', purpose: 'workspace', kinds: ['appointment'] });
-        return result.records.filter((r) => r.kind === 'appointment' && r.withStaff === artist.name);
+        const result = await options.brain.busyTimes({ purpose: 'booking-availability', withStaff: artist.name });
+        return result.busy.filter((b) => b.withStaff === artist.name);
     }
     /** Motherboard refuses a delivery it cannot keep (for example an event ID already taken); say so plainly. */
     function deliver(delivery) {
@@ -1870,6 +1966,8 @@ function createSampleBooking(options) {
                 attachment: null,
                 linkedRecordIds: [],
                 provenance: { sourceId: `bkp_req_${n}`, sourceLabel: PAGE_LABEL, observedAt: now, checkedAt: now, recordedBy: PAGE_LABEL, mode: 'demo' },
+                // What it asks for, as chosen, so the desk and UPLIFT AI read the request itself, not its sentence.
+                request: { service: service.name, startsAt: at ? at.startsAt : null, withStaff: withArtist ? withArtist.name : null, note: accepted.note },
             });
             if (!result.ok)
                 return result;
@@ -1959,6 +2057,9 @@ function isGeneral(record) {
     return record.kind !== 'financial' && record.layer === 'general';
 }
 function mayRead(record, query) {
+    // The customer booking page reads busy times only (busyTimes), never a record.
+    if (query.purpose === 'booking-availability')
+        return false;
     if (isGeneral(record))
         return true;
     // The owner-financial layer is only opened for an owner screen that asks for it by purpose.
@@ -2164,6 +2265,19 @@ function createSampleBrain(options) {
                 mode: 'demo',
             };
         },
+        async busyTimes(query) {
+            // Types do not bind a caller: anything but the booking page's own purpose gets nothing.
+            const asked = (typeof query === 'object' && query !== null ? query : {});
+            const busy = asked.purpose !== 'booking-availability'
+                ? []
+                : records
+                    .filter((r) => r.kind === 'appointment' && isGeneral(r))
+                    .filter((r) => asked.withStaff === undefined || r.withStaff === asked.withStaff)
+                    // Three fields, copied one by one: no name, contact, note, service or visit ID can ride along.
+                    .map((r) => ({ withStaff: r.withStaff, startsAt: r.startsAt, durationMin: r.durationMin }))
+                    .sort((a, b) => (a.startsAt < b.startsAt ? -1 : a.startsAt > b.startsAt ? 1 : a.withStaff < b.withStaff ? -1 : a.withStaff > b.withStaff ? 1 : 0));
+            return { busy, checkedAt: options.now(), mode: 'demo' };
+        },
         async stats(_role) {
             return {
                 generalRecords: records.filter(isGeneral).length,
@@ -2266,6 +2380,17 @@ function deliveryProblems(delivery) {
     if (d.attachment !== null && (typeof d.attachment !== 'object' || d.attachment.kind !== 'photo')) {
         problems.push('attachment is neither a photo nor null');
     }
+    if (d.request !== undefined) {
+        const r = d.request;
+        if (!r ||
+            typeof r !== 'object' ||
+            !isText(r.service) ||
+            (r.startsAt !== null && !isStamp(r.startsAt)) ||
+            (r.withStaff !== null && typeof r.withStaff !== 'string') ||
+            typeof r.note !== 'string') {
+            problems.push('visit request detail is malformed');
+        }
+    }
     const p = d.provenance;
     if (!p || typeof p !== 'object') {
         problems.push('provenance is missing');
@@ -2345,6 +2470,7 @@ function createSampleMotherboard(options) {
             linkedRecordIds: raw.linkedRecordIds,
             deliveries: 1,
             provenance: raw.provenance,
+            ...(raw.request ? { request: raw.request } : {}),
         };
         events.push(event);
         bySourceId.set(event.provenance.sourceId, event);
@@ -2500,6 +2626,7 @@ function createDemoWorld(options) {
     // Same Brain, with a change signal after each write.
     const brain = {
         query: (query) => sampleBrain.query(query),
+        busyTimes: (query) => sampleBrain.busyTimes(query),
         stats: (role) => sampleBrain.stats(role),
         async ingest(record) {
             const outcome = await sampleBrain.ingest(record);
@@ -2535,7 +2662,8 @@ function createDemoWorld(options) {
     });
     const ai = (0, sample_ai_ts_1.createSampleAi)({ brain, motherboard, now, status: () => aiStatus, delayMs: () => aiDelayMs, scripts: data.scripts });
     const outbound = (0, outbound_ts_1.createBlockedOutbound)();
-    const booking = (0, sample_booking_ts_1.createSampleBooking)({ brain, motherboard, now });
+    // The booking page is handed busy times alone: it has no way to ask Brain for a record.
+    const booking = (0, sample_booking_ts_1.createSampleBooking)({ brain: { busyTimes: (query) => brain.busyTimes(query) }, motherboard, now });
     const review = (0, review_book_ts_1.createReviewBook)(data.proposals);
     return {
         scenario: options.scenario,
@@ -2960,7 +3088,7 @@ exports.VIEW_LABEL = {
 __defs["src/core/store.ts"]=function(module,exports,require){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.AIM_LAST_PX = exports.AIM_NEAR_PX = exports.PRESS_GAP_MS = exports.ANNOUNCED = void 0;
+exports.AIM_SURE_PX = exports.AIM_DRIFT_PX = exports.AIM_LAST_PX = exports.AIM_NEAR_PX = exports.PRESS_GAP_MS = exports.ANNOUNCED = void 0;
 exports.visitPressKey = visitPressKey;
 exports.createStore = createStore;
 const time_ts_1 = require("src/core/time.ts");
@@ -2999,6 +3127,14 @@ exports.AIM_NEAR_PX = 12;
  */
 exports.AIM_LAST_PX = 48;
 /**
+ * The second tap of a double tap can land this far from the first, in screen pixels: a finger rolls
+ * or slides between taps. Inside this distance, a press counts on another visit's CHECK IN or NOT
+ * HERE YET only when the finger is squarely on it (AIM_SURE_PX), not on its edge or beside it.
+ */
+exports.AIM_DRIFT_PX = 64;
+/** A pointer press at least this far inside a control, in screen pixels, is squarely on it. */
+exports.AIM_SURE_PX = 8;
+/**
  * The press key of a CHECK IN or NOT HERE YET, "calendar:check-in:apt_1230_vidal". Views put it on
  * the button as data-press-key, and the store gives the pressed control the same key.
  */
@@ -3011,10 +3147,33 @@ const MOVED_PX = 2;
 function movedBy(a, b) {
     return Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.right - b.right), Math.abs(a.bottom - b.bottom));
 }
-/** The person scrolled the view (or the page around it) since the last press: nothing drawn then is where it was. */
-function scrolledSince(last, viewAt) {
-    const then = last.origin?.viewAt;
-    return then != null && viewAt != null && then !== viewAt;
+/**
+ * A control drawn where it is now: in the same row (its top and bottom within MOVED_PX) and from the
+ * same edge (its left or its right within MOVED_PX). It may have grown or shrunk along the row, as a
+ * Calendar row's CHECK IN widens in place when its visit becomes the next one.
+ */
+function sameRowPlace(then, now) {
+    const near = (a, b) => Math.abs(a - b) <= MOVED_PX;
+    return near(then.top, now.top) && near(then.bottom, now.bottom) && (near(then.left, now.left) || near(then.right, now.right));
+}
+/** How far the workspace itself moved on the screen since the last press (the page around it scrolled); 0 when either place is not known. */
+function rootShift(last, rootAt) {
+    const then = last.origin?.rootAt;
+    if (!then || !rootAt)
+        return { x: 0, y: 0 };
+    return { x: rootAt.x - then.x, y: rootAt.y - then.y };
+}
+/** A point on the screen now, where it was on the screen at the last press: the workspace moved by `shift` since. */
+function back(point, shift) {
+    return { x: point.x - shift.x, y: point.y - shift.y };
+}
+/** A box on the screen now, where it was on the screen at the last press. */
+function backRect(rect, shift) {
+    return { left: rect.left - shift.x, top: rect.top - shift.y, right: rect.right - shift.x, bottom: rect.bottom - shift.y };
+}
+/** How far inside a box a point is, to its nearest edge: 0 on the edge, below 0 outside. */
+function insideBy(rect, point) {
+    return Math.min(point.x - rect.left, rect.right - point.x, point.y - rect.top, rect.bottom - point.y);
 }
 /** How far a point is from a box: 0 inside it. */
 function distanceTo(rect, point) {
@@ -3025,7 +3184,8 @@ function distanceTo(rect, point) {
 /**
  * The control a later pointer press at `point` was aimed at, by what was drawn when `last` went
  * through: the control drawn there; else the nearest within AIM_NEAR_PX; else, within AIM_LAST_PX
- * of the last press, the control pressed then; else nothing (null).
+ * of the last press, the control pressed then; else nothing (null). `point` is where the press
+ * landed as the screen was at the last press (see rootShift).
  */
 function aimedAt(last, point) {
     let best = null;
@@ -3334,15 +3494,24 @@ function createStore(config) {
      *   new         a press of its own: it goes through
      *
      * A pointer press is resolved to the control the person was aiming at, by what was drawn where it
-     * landed when the last press went through (aimedAt), whatever the distance:
-     *   (a) nothing was drawn there                              new
+     * landed when the last press went through (aimedAt), whatever the distance. Where the workspace
+     * itself moved on the screen since (the page around it scrolled), the press is looked up that much
+     * back (rootShift).
+     *   (a) nothing was drawn there                              new when it is on the same visit as the
+     *                                                            last press (a correction), or on a control
+     *                                                            drawn where it is now; held when the
+     *                                                            layout moved another visit's control there
      *   (b) the control pressed last: the same gesture           same-press on the same visit in the same place, else held
      *   (c) another control, and this press is on that control   new, unless that control moved and
      *                                                            the finger is not on it now (a tap
      *                                                            beside it that Chrome moved onto it): held
+     *   (a), (c) on another visit's control, within AIM_DRIFT_PX  held, unless the finger is squarely on
+     *       of the last press                                    it (AIM_SURE_PX inside): the second tap
+     *                                                            of a double tap slides onto an edge
      *   (d) another control, and this press is on something else held
      *   (e) the view or the open item changed, or the person     new
-     *       scrolled it, since
+     *       scrolled since (noteScrolled: the workspace tells
+     *       their scrolling from its own and the browser's)
      * A keyboard press lands on the focused control: once the person has moved focus it is new;
      * otherwise focus was moved for them, onto the pressed one's successor on the same visit, Today's
      * one CHECK IN slot, or the CHECK IN after a Calendar check-in, and that is the same press.
@@ -3363,22 +3532,54 @@ function createStore(config) {
                 return 'same-press';
             return action === 'check-in' && visitId === last.focusHeir ? 'same-press' : 'new';
         }
-        if (scrolledSince(last, origin.viewAt))
+        if (last.scrolled)
             return 'new';
+        const shift = rootShift(last, origin.rootAt);
+        const key = visitPressKey(origin.place, action, visitId);
+        const then = last.origin.drawn?.find((control) => control.key === key);
+        const now = origin.drawn?.find((control) => control.key === key);
+        /** The pressed control is drawn where it was at the last press, give or take MOVED_PX. */
+        const inPlace = () => !!then && !!now && movedBy(then.rect, backRect(now.rect, shift)) <= MOVED_PX;
         // When either screen position is not known, it is taken as the same gesture.
-        const aimed = origin.point && last.origin.point ? aimedAt(last, origin.point) : last.key;
-        if (aimed === null)
-            return 'new';
+        const point = origin.point && last.origin.point ? back(origin.point, shift) : null;
+        const aimed = point ? aimedAt(last, point) : last.key;
+        /**
+         * Another visit's control, pressed near where the last press landed (AIM_DRIFT_PX) and not
+         * squarely on it as it is drawn now: the second tap of a double tap that slid onto its edge, or
+         * beside it where the browser moved the tap onto it. It may not have been meant.
+         */
+        const from = last.origin.point;
+        const drifted = () => {
+            if (!point || !from || visitId === last.visitId)
+                return false;
+            if (Math.hypot(point.x - from.x, point.y - from.y) > exports.AIM_DRIFT_PX)
+                return false;
+            return !now || insideBy(backRect(now.rect, shift), point) < exports.AIM_SURE_PX;
+        };
+        if (aimed === null) {
+            // (a) Nothing was drawn there. A correction on the same visit goes through: its NOT HERE YET
+            // appeared in an empty part of the screen. So does a control that was drawn where it is now.
+            if (visitId === last.visitId)
+                return 'new';
+            // Nothing is known of what was drawn, or where the pressed control is now: as before, its own press.
+            if (!last.origin.drawn || !origin.drawn)
+                return 'new';
+            if (then && now && sameRowPlace(then.rect, backRect(now.rect, shift)) && !drifted())
+                return 'new';
+            // Another visit's CHECK IN or NOT HERE YET that the layout put there since, or reached by a
+            // tap that slid off the last one: it may have been meant.
+            return 'held';
+        }
         if (aimed === last.key)
             return visitId === last.visitId && origin.place === last.origin.place ? 'same-press' : 'held';
-        const key = visitPressKey(origin.place, action, visitId);
         if (aimed !== key)
             return 'held';
         // Pressed where the person saw it. Unless it has moved since and the finger is not on it now:
         // then a tap beside it was moved onto it by the browser, and it was not aimed at where it is.
-        const then = last.origin.drawn?.find((control) => control.key === key);
-        const now = origin.drawn?.find((control) => control.key === key);
-        if (then && now && origin.point && movedBy(then.rect, now.rect) > MOVED_PX && distanceTo(now.rect, origin.point) > 0)
+        if (then && now && origin.point && !inPlace() && distanceTo(now.rect, origin.point) > 0)
+            return 'held';
+        // Or it is another visit's, near the last press, and the finger is only on its edge or beside it.
+        if (drifted())
             return 'held';
         return 'new';
     }
@@ -3402,6 +3603,7 @@ function createStore(config) {
             where: whereNow(),
             focusHeir: focusHeirOf(visitId, action, origin),
             focusMoved: false,
+            scrolled: false,
         };
         return 'new';
     }
@@ -3582,7 +3784,7 @@ function createStore(config) {
             if (state.role === 'owner' && !disposed)
                 set({ brainStats: await ports.brain.stats('owner') });
         },
-        strayPress(point, key, viewAt) {
+        strayPress(point, key, rootAt) {
             const last = lastVisitPress;
             // After a keyboard press focus decides where Enter lands, so other controls are left alone.
             if (!last?.origin?.point || last.origin.by !== 'pointer')
@@ -3590,9 +3792,9 @@ function createStore(config) {
             const at = clock();
             if (at - last.at >= exports.PRESS_GAP_MS)
                 return false;
-            if (last.where !== whereNow() || scrolledSince(last, viewAt))
+            if (last.where !== whereNow() || last.scrolled)
                 return false;
-            const aimed = aimedAt(last, point);
+            const aimed = aimedAt(last, back(point, rootShift(last, rootAt)));
             if (aimed === null || aimed === key)
                 return false;
             last.at = at;
@@ -3601,6 +3803,10 @@ function createStore(config) {
         noteFocusMoved() {
             if (lastVisitPress)
                 lastVisitPress.focusMoved = true;
+        },
+        noteScrolled() {
+            if (lastVisitPress)
+                lastVisitPress.scrolled = true;
         },
         focusComposer() {
             requestFocus('composer');
@@ -4508,7 +4714,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.PRESSABLE = void 0;
 exports.pressKeyOf = pressKeyOf;
 exports.drawnControls = drawnControls;
-exports.viewAt = viewAt;
+exports.rootAt = rootAt;
 exports.notePointerDown = notePointerDown;
 exports.pressPoint = pressPoint;
 exports.pressOrigin = pressOrigin;
@@ -4588,16 +4794,15 @@ function drawnControls(root) {
     return drawn;
 }
 /**
- * Where the view's content sits on the screen: the view's box and how far it is scrolled. It
- * changes only when the person scrolls the view, or the page around the workspace; the workspace
- * itself keeps the view in place after a press (mount.ts, keepPlace).
+ * Where the workspace's top left corner sits on the screen. It moves when the page around the
+ * workspace moves it (the handoff page scrolled, a frame moved), and everything drawn inside moves
+ * with it; the store looks a later press up that much back (store.ts, rootShift). Scrolling inside
+ * the workspace does not move it: the workspace tells the person's scrolling from its own and the
+ * browser's (mount.ts), and the browser never anchors a view there (overflow-anchor: none, shell.css).
  */
-function viewAt(root) {
-    const view = root.querySelector('main.view');
-    if (!view)
-        return null;
-    const r = view.getBoundingClientRect();
-    return [r.left, r.top, view.scrollLeft, view.scrollTop].map((n) => Math.round(n)).join(',');
+function rootAt(root) {
+    const r = root.getBoundingClientRect();
+    return { x: r.left, y: r.top };
 }
 /** The workspace a control is drawn in. */
 function workspaceOf(event) {
@@ -4637,7 +4842,7 @@ function pressOrigin(event, place) {
         if (event.detail === 0)
             return { place, by: 'keyboard', point: null };
         const root = workspaceOf(event);
-        return { place, by: 'pointer', point: pressPoint(root, event), drawn: root ? drawnControls(root) : null, viewAt: root ? viewAt(root) : null };
+        return { place, by: 'pointer', point: pressPoint(root, event), drawn: root ? drawnControls(root) : null, rootAt: root ? rootAt(root) : null };
     }
     return { place, by: 'pointer', point: null };
 }
@@ -4774,26 +4979,29 @@ function VisitStatement({ state, store }) {
             (0, vdom_ts_1.h)("span", { class: "times__verb" },
                 (0, vdom_ts_1.h)("button", { type: "button", class: "btn btn--small", "data-testid": contract_ts_1.TID.notHereYet, "data-visit-id": visit.id, "data-press-key": (0, store_ts_1.visitPressKey)('today-here', 'not-here', visit.id), "aria-label": visit.personId ? `Not here yet: ${visit.clientName}` : `Not here yet: the ${(0, words_ts_1.bareClock)(visit.startsAt)} walk-in`, onKeyDown: press_tsx_1.ignoreHeldKey, onClick: (event) => void store.undoCheckIn(visit.id, (0, press_tsx_1.pressOrigin)(event, 'today-here')) }, "Not here yet")),
             (0, vdom_ts_1.h)(press_tsx_1.HeldPress, { state: state, visitId: visit.id })))))) : null));
+    // Both forms of this row keep the same parts, by key and tag, so the last check-in patches them in
+    // place: the Here list and the heading stay the elements they were, and nothing on the screen
+    // around them is rebuilt or moved under the finger (see mount.ts, keepPlace).
     if (!next) {
         const anyVisits = state.visits.length > 0;
         return ((0, vdom_ts_1.h)("section", { class: "row row--1", "data-testid": contract_ts_1.TID.nextVisit, "data-visit-id": "", "data-timing": "none" },
-            (0, vdom_ts_1.h)("div", { class: "row__when" }),
-            (0, vdom_ts_1.h)("h1", { class: "say say--1 row__say", tabindex: "-1", "data-focus": contract_ts_1.FOCUS.viewHeading },
+            (0, vdom_ts_1.h)("p", { class: "row__when", key: "when" }),
+            (0, vdom_ts_1.h)("h1", { class: "say say--1 row__say", key: "say", tabindex: "-1", "data-focus": contract_ts_1.FOCUS.viewHeading },
                 (0, vdom_ts_1.h)("span", { class: "vh" }, "Today. "),
                 anyVisits ? 'Everyone booked today is in.' : 'Nobody is booked today.'),
-            (0, vdom_ts_1.h)("div", { class: "row__state" }),
-            (0, vdom_ts_1.h)("div", { class: "row__detail" },
-                anyVisits ? null : ((0, vdom_ts_1.h)("p", { class: "t-body", "data-testid": contract_ts_1.TID.empty }, "Visits come from the booking app. When one is booked for today, it shows here.")),
+            (0, vdom_ts_1.h)("p", { class: "row__state", key: "state" }),
+            (0, vdom_ts_1.h)("div", { class: "row__detail", key: "detail" },
+                anyVisits ? null : ((0, vdom_ts_1.h)("p", { class: "t-body", key: "empty", "data-testid": contract_ts_1.TID.empty }, "Visits come from the booking app. When one is booked for today, it shows here.")),
                 lists),
-            (0, vdom_ts_1.h)("div", { class: "row__verb" },
-                (0, vdom_ts_1.h)("button", { type: "button", class: "btn btn--block", "data-testid": contract_ts_1.TID.openCalendar, onClick: () => store.go('calendar') }, "Open calendar"))));
+            (0, vdom_ts_1.h)("div", { class: "row__verb", key: "verb" },
+                (0, vdom_ts_1.h)("button", { type: "button", class: "btn btn--block", key: "open-calendar", "data-testid": contract_ts_1.TID.openCalendar, onClick: () => store.go('calendar') }, "Open calendar"))));
     }
     const timing = (0, selectors_ts_1.visitTiming)(next, state.now);
     const linked = arrivalsFor(state.events, next);
     const name = next.personId ? next.clientName : `A ${(0, words_ts_1.lowerFirst)(next.clientName)}`;
     return ((0, vdom_ts_1.h)("section", { class: "row row--1", "data-testid": contract_ts_1.TID.nextVisit, "data-visit-id": next.id, "data-timing": timing },
-        (0, vdom_ts_1.h)("p", { class: "row__when t-body" }, (0, words_ts_1.duePhrase)(next.startsAt, state.now)),
-        (0, vdom_ts_1.h)("h1", { class: "say say--1 row__say", tabindex: "-1", "data-focus": contract_ts_1.FOCUS.viewHeading },
+        (0, vdom_ts_1.h)("p", { class: "row__when t-body", key: "when" }, (0, words_ts_1.duePhrase)(next.startsAt, state.now)),
+        (0, vdom_ts_1.h)("h1", { class: "say say--1 row__say", key: "say", tabindex: "-1", "data-focus": contract_ts_1.FOCUS.viewHeading },
             (0, vdom_ts_1.h)("span", { class: "vh" }, "Today. "),
             (0, vdom_ts_1.h)("a", { href: "#", class: "link", onClick: () => void store.openItem(next.id) }, name),
             ' ',
@@ -4801,11 +5009,11 @@ function VisitStatement({ state, store }) {
             " ",
             (0, words_ts_1.bareClock)(next.startsAt),
             "."),
-        (0, vdom_ts_1.h)("p", { class: "row__state state" },
+        (0, vdom_ts_1.h)("p", { class: "row__state state", key: "state" },
             (0, vdom_ts_1.h)(icons_tsx_1.Mark, { kind: "hollow" }),
             "Not checked in"),
-        (0, vdom_ts_1.h)("div", { class: "row__detail" },
-            (0, vdom_ts_1.h)("p", { class: "t-body" },
+        (0, vdom_ts_1.h)("div", { class: "row__detail", key: "detail" },
+            (0, vdom_ts_1.h)("p", { class: "t-body", key: "about" },
                 next.service,
                 " with ",
                 next.withStaff,
@@ -4821,8 +5029,8 @@ function VisitStatement({ state, store }) {
                     "\u201D")))),
             (0, vdom_ts_1.h)(press_tsx_1.HeldPress, { state: state, visitId: next.id }),
             lists),
-        (0, vdom_ts_1.h)("div", { class: "row__verb" },
-            (0, vdom_ts_1.h)("button", { type: "button", class: "btn btn--primary btn--block btn--tall", "data-testid": contract_ts_1.TID.checkIn, "data-visit-id": next.id, "data-press-key": (0, store_ts_1.visitPressKey)('today-next', 'check-in', next.id), onKeyDown: press_tsx_1.ignoreHeldKey, onClick: (event) => void store.checkIn(next.id, (0, press_tsx_1.pressOrigin)(event, 'today-next')) }, "Check in"))));
+        (0, vdom_ts_1.h)("div", { class: "row__verb", key: "verb" },
+            (0, vdom_ts_1.h)("button", { type: "button", class: "btn btn--primary btn--block btn--tall", key: "check-in", "data-testid": contract_ts_1.TID.checkIn, "data-visit-id": next.id, "data-press-key": (0, store_ts_1.visitPressKey)('today-next', 'check-in', next.id), onKeyDown: press_tsx_1.ignoreHeldKey, onClick: (event) => void store.checkIn(next.id, (0, press_tsx_1.pressOrigin)(event, 'today-next')) }, "Check in"))));
 }
 function ArrivalStatement({ state, store }) {
     const newest = (0, selectors_ts_1.newestEvent)(state);
@@ -5872,13 +6080,19 @@ function ReviewView(props) {
 __defs["src/core/studio-surfaces.ts"]=function(module,exports,require){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.STUDIO_SURFACES = exports.ARTIST_ARRIVALS = void 0;
+exports.STUDIO_SURFACES = exports.BOOKING_BUSY_TIMES = exports.ARTIST_ARRIVALS = void 0;
 /**
  * What the artist calendar reads from Motherboard: the arrivals for its clients, never changed.
  * The same sentence is in the artist row below and in the handoff diagram's words
  * (src/handoff/diagram.tsx), whose edge from Motherboard is labelled 'arrivals, read only'.
  */
 exports.ARTIST_ARRIVALS = 'The artist calendar reads arrivals from Motherboard, read only.';
+/**
+ * What the customer booking page reads from Brain: busy times only (artist, start, length),
+ * through Brain's `booking-availability` purpose. The same sentence is in the booking page row
+ * below and in the handoff diagram's words, whose edge from Brain is labelled 'busy times, read only'.
+ */
+exports.BOOKING_BUSY_TIMES = 'The booking page works out open times from the visits booked in Brain, read only. No names, contacts or notes reach the page.';
 exports.STUDIO_SURFACES = [
     {
         key: 'surface-website',
@@ -5890,7 +6104,8 @@ exports.STUDIO_SURFACES = [
         key: 'surface-booking',
         value: 'DEMO',
         name: 'Booking page',
-        words: 'Built in this file on demo content. A visit request or message arrives at the desk as a booking event to answer.',
+        words: 'Built in this file on demo content. A visit request or message arrives at the desk as a booking event. The desk sees it and UPLIFT AI drafts a reply for Review. ' +
+            `A request is confirmed in the booking app. UPLIFT OS does not book. ${exports.BOOKING_BUSY_TIMES}`,
     },
     {
         key: 'prepaid-cards',
@@ -6785,10 +7000,10 @@ __defs["src/ui/styles/base.css"]=function(module,exports,require){
 module.exports = { __esModule: true, default: "/* Reset, type, and the small set of primitives every view shares. */\n\n.uos *,\n.uos *::before,\n.uos *::after {\n  box-sizing: border-box;\n}\n\n.uos {\n  font-size: 17px;\n  line-height: 1.45;\n  font-weight: 400;\n  -webkit-font-smoothing: antialiased;\n  -moz-osx-font-smoothing: grayscale;\n  text-rendering: optimizeLegibility;\n  font-feature-settings: 'tnum' 1, 'ss01' 1;\n  -webkit-text-size-adjust: 100%;\n}\n\n/* :where() keeps the reset at zero specificity so any class can override it. */\n:where(.uos) :where(h1, h2, h3, h4, h5, h6, p, ul, ol, dl, dd, figure) {\n  margin: 0;\n  padding: 0;\n}\n\n:where(.uos) :where(ul, ol) {\n  list-style: none;\n}\n\n:where(.uos) :where(button, input, textarea) {\n  font: inherit;\n  color: inherit;\n  letter-spacing: inherit;\n  margin: 0;\n  border-radius: 0;\n  -webkit-appearance: none;\n  appearance: none;\n}\n\n.uos [hidden] {\n  display: none !important;\n}\n\n/* ---------- text ---------- */\n\n.t-body {\n  font-size: var(--t-body);\n  line-height: 1.5;\n}\n\n.t-small {\n  font-size: var(--t-small);\n  line-height: 1.45;\n}\n\n.t-quiet {\n  color: var(--graphite);\n}\n\n.t-strong {\n  font-weight: 650;\n}\n\n.t-num {\n  font-variant-numeric: tabular-nums;\n}\n\n/* Statements: the sentences a sheet is written in. Size is rank. */\n.say {\n  font-weight: 700;\n  letter-spacing: -0.035em;\n  line-height: 1;\n  text-wrap: balance;\n  overflow-wrap: anywhere;\n}\n\n.say--1 {\n  font-size: var(--t-display);\n  letter-spacing: -0.045em;\n  line-height: 0.96;\n}\n\n.say--2 {\n  font-size: var(--t-heading);\n  line-height: 1.04;\n}\n\n.say--3 {\n  font-size: var(--t-subhead);\n  letter-spacing: -0.03em;\n  line-height: 1.1;\n}\n\n.say--4 {\n  font-size: var(--t-notice);\n  font-weight: 600;\n  letter-spacing: -0.015em;\n  line-height: 1.3;\n}\n\n/* Headings take focus when a view opens so a screen reader starts there. They are not\n   controls, so they show no ring. */\n.say:focus,\n.say:focus-visible {\n  outline: none;\n}\n\n/* Visually hidden, still read aloud. */\n.vh {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  margin: -1px;\n  padding: 0;\n  overflow: hidden;\n  clip-path: inset(50%);\n  white-space: nowrap;\n  border: 0;\n}\n\n/* ---------- links: nouns ---------- */\n\n.link {\n  display: inline;\n  color: inherit;\n  background: none;\n  border: 0;\n  padding: 0;\n  cursor: pointer;\n  text-align: inherit;\n  font: inherit;\n  letter-spacing: inherit;\n  line-height: inherit;\n  text-decoration: underline;\n  text-decoration-thickness: 0.07em;\n  text-underline-offset: 0.14em;\n  text-decoration-skip-ink: none;\n  border-radius: 0;\n}\n\n.t-body .link,\n.t-small .link,\n.link--fine {\n  text-decoration-thickness: 1px;\n  text-underline-offset: 0.2em;\n}\n\n.link:hover {\n  text-decoration-thickness: 0.14em;\n}\n\n.t-body .link:hover,\n.t-small .link:hover,\n.link--fine:hover {\n  text-decoration-thickness: 2px;\n}\n\n.link:focus-visible {\n  outline: 3px solid var(--ink);\n  outline-offset: 3px;\n}\n\n/* ---------- buttons: verbs ---------- */\n\n.btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 10px;\n  min-height: var(--tap);\n  min-width: 0;\n  padding: 0 22px;\n  border: 2px solid var(--ink);\n  background: var(--paper);\n  color: var(--ink);\n  font-size: var(--t-button);\n  font-weight: 700;\n  letter-spacing: 0.09em;\n  text-transform: uppercase;\n  white-space: nowrap;\n  line-height: 1;\n  cursor: pointer;\n  user-select: none;\n  -webkit-tap-highlight-color: transparent;\n  transition: background-color 120ms var(--ease), color 120ms var(--ease);\n}\n\n.btn--primary {\n  background: var(--ink);\n  color: var(--paper);\n}\n\n.btn--block {\n  display: flex;\n  width: 100%;\n}\n\n.btn--tall {\n  min-height: 64px;\n}\n\n/* A verb at the end of a line in a list (NOT HERE YET on Today): same capitals, less height. */\n.btn--small {\n  min-height: 36px;\n  padding: 0 14px;\n  font-size: 13px;\n  letter-spacing: 0.08em;\n}\n\n.btn:hover {\n  background: var(--ink);\n  color: var(--paper);\n}\n\n.btn--primary:hover {\n  background: var(--paper);\n  color: var(--ink);\n}\n\n.btn:focus-visible {\n  outline: 3px solid var(--ink);\n  outline-offset: 3px;\n}\n\n.btn:active {\n  transform: translateY(1px);\n}\n\n.btn[disabled],\n.btn[aria-disabled='true'] {\n  border-color: var(--pencil);\n  color: var(--graphite);\n  background: var(--paper);\n  cursor: default;\n  transform: none;\n}\n\n/* ---------- marks: state without hue ---------- */\n\n.mark {\n  flex: none;\n  display: inline-block;\n  vertical-align: -0.08em;\n}\n\n.state {\n  display: inline-flex;\n  align-items: baseline;\n  gap: 9px;\n  font-size: var(--t-body);\n  font-weight: 650;\n  line-height: 1.3;\n}\n\n.state .mark {\n  align-self: center;\n}\n\n.state--quiet {\n  font-weight: 400;\n  color: var(--graphite);\n}\n\n/* A press held as part of a double press that may have been meant: what did not happen, what to do. */\n.held-press {\n  max-width: 52ch;\n  margin-top: 6px;\n  font-size: var(--t-small);\n  line-height: 1.4;\n  color: var(--ink);\n  text-wrap: pretty;\n}\n\n/* A small boxed word. Line style carries the meaning: dashed = provisional, solid = settled. */\n.tag {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  padding: 2px 8px 3px;\n  border: 2px solid var(--ink);\n  font-size: var(--t-small);\n  font-weight: 700;\n  line-height: 1.25;\n  white-space: nowrap;\n}\n\n.tag--dashed {\n  border-style: dashed;\n}\n\n.tag--solid {\n  background: var(--ink);\n  color: var(--paper);\n}\n\n.tag--quiet {\n  border: 0;\n  padding: 0;\n  font-weight: 400;\n  color: var(--graphite);\n}\n\n/* ---------- label and value rows ---------- */\n\n.facts {\n  display: grid;\n  grid-template-columns: minmax(84px, max-content) minmax(0, 1fr);\n  column-gap: 20px;\n  row-gap: 3px;\n  font-size: var(--t-body);\n  line-height: 1.5;\n}\n\n.facts dt {\n  color: var(--graphite);\n}\n\n.facts dd {\n  min-width: 0;\n  overflow-wrap: anywhere;\n}\n\n/* Time-led lists: \"Then 12:30 Tomás Vidal, tattoo consult\". */\n.times {\n  display: grid;\n  grid-template-columns: max-content max-content minmax(0, 1fr);\n  column-gap: 12px;\n  row-gap: 2px;\n  font-size: var(--t-body);\n  line-height: 1.5;\n}\n\n.times__row {\n  display: grid;\n  grid-template-columns: subgrid;\n  grid-column: 1 / -1;\n}\n\n/* Rows a small box drops, and the \"more\" line written for each size. See sheet.css. */\n.times__row--compact {\n  display: none;\n}\n\n.times__lead {\n  color: var(--graphite);\n}\n\n.times__time {\n  font-weight: 700;\n  text-align: right;\n  font-variant-numeric: tabular-nums;\n}\n\n.times__what {\n  min-width: 0;\n  overflow-wrap: anywhere;\n}\n\n/* ---------- fields ---------- */\n\n.field {\n  width: 100%;\n  min-height: var(--tap);\n  padding: 10px 14px;\n  border: 2px solid var(--ink);\n  background: var(--paper);\n  font-size: var(--t-body);\n  line-height: 1.45;\n}\n\n.field:focus-visible {\n  outline: 3px solid var(--ink);\n  outline-offset: 3px;\n}\n\ntextarea.field {\n  display: block;\n  resize: vertical;\n}\n\n.field--dashed {\n  border-style: dashed;\n}\n\n/* ---------- rules ---------- */\n\n.rule {\n  border: 0;\n  border-top: var(--rule);\n  margin: 0;\n}\n\n.rule--hair {\n  border-top: var(--rule-hair);\n}\n\n/* ---------- motion ---------- */\n\n/* 1 of 3: something new arrives. */\n@keyframes uos-arrive {\n  from {\n    opacity: 0;\n    transform: translateY(10px);\n  }\n  to {\n    opacity: 1;\n    transform: none;\n  }\n}\n\n/* 2 of 3: an answer takes shape, line by line. */\n@keyframes uos-settle {\n  from {\n    opacity: 0;\n  }\n  to {\n    opacity: 1;\n  }\n}\n\n/* 3 of 3: the cloud. */\n@keyframes uos-drop {\n  0%,\n  100% {\n    opacity: 0.15;\n    transform: translateY(-2px);\n  }\n  40% {\n    opacity: 1;\n    transform: translateY(1px);\n  }\n}\n\n@keyframes uos-drift {\n  from {\n    transform: translateX(-1.2px);\n  }\n  to {\n    transform: translateX(1.2px);\n  }\n}\n\n.arrive {\n  animation: uos-arrive 420ms var(--ease) both;\n}\n\n.settle {\n  animation: uos-settle 260ms ease-out both;\n  animation-delay: calc(var(--i, 0) * 90ms);\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .uos *,\n  .uos *::before,\n  .uos *::after {\n    animation: none !important;\n    transition: none !important;\n    scroll-behavior: auto !important;\n  }\n}\n" };
 };
 __defs["src/ui/styles/shell.css"]=function(module,exports,require){
-module.exports = { __esModule: true, default: "/* The frame around every view: name, everyday navigation, cloud, the view, and the bottom dock.\n *\n * The parts are direct children of .shell so one navigation element can sit in the top row on\n * a desk screen and under the dock on an upright iPhone without being rendered twice.\n */\n\n.shell {\n  width: 100%;\n  height: 100%;\n  display: grid;\n  grid-template-columns: calc(var(--pad) + var(--col-marks)) minmax(0, 1fr) auto;\n  grid-template-rows: var(--bar) minmax(0, 1fr) auto;\n  grid-template-areas:\n    'name nav right'\n    'view view view'\n    'dock dock dock';\n  background: var(--paper);\n}\n\n/* ---------- top row ---------- */\n\n.bar__name {\n  grid-area: name;\n  align-self: center;\n  display: flex;\n  align-items: baseline;\n  gap: 8px;\n  padding-left: var(--pad);\n  white-space: nowrap;\n  font-size: var(--t-body);\n}\n\n.bar__mark {\n  font-weight: 800;\n  letter-spacing: 0.04em;\n}\n\n.bar__place {\n  color: var(--graphite);\n  font-size: var(--t-small);\n}\n\n.bar__right {\n  grid-area: right;\n  align-self: center;\n  display: flex;\n  align-items: center;\n  gap: 22px;\n  padding-right: var(--pad);\n  white-space: nowrap;\n  font-size: var(--t-small);\n}\n\n.bar__clock {\n  font-weight: 650;\n}\n\n.bar__demo {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  color: var(--graphite);\n}\n\n.bar__who {\n  display: inline-flex;\n  align-items: baseline;\n  gap: 14px;\n}\n\n/* ---------- everyday navigation ---------- */\n\n.nav {\n  grid-area: nav;\n  align-self: center;\n  display: flex;\n  align-items: stretch;\n  gap: clamp(18px, 2.2cqw, 30px);\n  min-width: 0;\n}\n\n.nav__item {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  min-height: var(--tap);\n  padding: 0;\n  border: 0;\n  background: none;\n  cursor: pointer;\n  font-size: calc(var(--t-body) + 1px);\n  font-weight: 500;\n  white-space: nowrap;\n  color: var(--ink);\n  position: relative;\n}\n\n.nav__item[aria-current='page'] {\n  font-weight: 750;\n}\n\n.nav__item[aria-current='page']::after {\n  content: '';\n  position: absolute;\n  left: 0;\n  right: 0;\n  bottom: 9px;\n  border-bottom: 3px solid var(--ink);\n}\n\n.nav__item:hover .nav__label {\n  text-decoration: underline;\n  text-decoration-thickness: 2px;\n  text-underline-offset: 5px;\n}\n\n.nav__item:focus-visible {\n  outline: 3px solid var(--ink);\n  outline-offset: 2px;\n}\n\n.nav__count {\n  font-weight: 750;\n  font-variant-numeric: tabular-nums;\n}\n\n/* ---------- the cloud ---------- */\n\n.cloud-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: var(--tap);\n  height: var(--tap);\n  margin-right: -9px;\n  padding: 0;\n  border: 0;\n  background: none;\n  cursor: pointer;\n  color: var(--ink);\n}\n\n.cloud-btn:focus-visible {\n  outline: 3px solid var(--ink);\n  outline-offset: 0;\n}\n\n.cloud {\n  overflow: visible;\n}\n\n.cloud__body {\n  animation: uos-drift 5.5s ease-in-out infinite alternate;\n}\n\n.cloud-btn:hover .cloud__body {\n  fill: var(--ink);\n}\n\n.cloud__drop {\n  opacity: 0;\n}\n\n.cloud--thinking .cloud__drop {\n  animation: uos-drop 1.25s ease-in-out infinite;\n}\n\n.cloud--thinking .cloud__drop--2 {\n  animation-delay: 0.18s;\n}\n\n.cloud--thinking .cloud__drop--3 {\n  animation-delay: 0.36s;\n}\n\n.cloud--thinking .cloud__body {\n  animation: none;\n}\n\n/* Busy: drops held still. Unavailable: dashed outline. Readable with motion off. */\n.cloud--busy .cloud__drop {\n  opacity: 1;\n}\n\n.cloud--busy .cloud__body,\n.cloud--unavailable .cloud__body {\n  animation: none;\n}\n\n.cloud--unavailable .cloud__body {\n  stroke-dasharray: 2.6 2.6;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .cloud--thinking .cloud__drop {\n    opacity: 1;\n  }\n  .cloud--thinking .cloud__drop--2 {\n    opacity: 0.55;\n  }\n  .cloud--thinking .cloud__drop--3 {\n    opacity: 0.25;\n  }\n}\n\n/* ---------- the view ---------- */\n\n.view {\n  grid-area: view;\n  min-height: 0;\n  overflow-x: hidden;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  -webkit-overflow-scrolling: touch;\n  padding: clamp(12px, 2.2cqh, 28px) var(--pad) 40px;\n  scroll-padding-bottom: 24px;\n}\n\n/* Room kept below the last line after a tap made the view shorter, so the page does not move under\n   the finger (mount.ts, keepPlace). Zero unless set. */\n.view::after {\n  content: '';\n  display: block;\n  height: var(--room-below, 0px);\n}\n\n.view:focus {\n  outline: none;\n}\n\n/* ---------- bottom dock: the composer ---------- */\n\n.dock {\n  grid-area: dock;\n  display: grid;\n  grid-template-columns: var(--col-marks) minmax(0, 1fr) var(--col-verbs);\n  column-gap: 0;\n  align-items: center;\n  margin: 0;\n  padding: 10px var(--pad);\n  border-top: var(--rule);\n  background: var(--paper);\n}\n\n.dock__about {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n  padding-right: 16px;\n  font-size: var(--t-small);\n  line-height: 1.25;\n}\n\n/* Wraps to a second line rather than being cut off where the margin is narrow. */\n.dock__about-text {\n  min-width: 0;\n  display: -webkit-box;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 2;\n  overflow: hidden;\n}\n\n.dock__about-text b {\n  font-weight: 750;\n}\n\n.dock__field {\n  min-height: var(--tap);\n}\n\n.dock__send {\n  margin-left: 32px;\n}\n\n.dock__state {\n  grid-column: 2 / -1;\n  margin-top: 6px;\n  font-size: var(--t-small);\n  color: var(--graphite);\n}\n\n/* Why the last question was held: it explains a press that did nothing, so it is in black. */\n.dock__state--notice {\n  color: var(--ink);\n}\n\n/* ---------- live region ---------- */\n\n.live {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  overflow: hidden;\n  clip-path: inset(50%);\n  white-space: nowrap;\n}\n\n/* ---------- narrow: an iPhone held upright ---------- */\n\n@container uos (max-width: 699px) {\n  .shell {\n    grid-template-columns: minmax(0, 1fr) auto;\n    grid-template-rows: var(--bar) minmax(0, 1fr) auto auto;\n    grid-template-areas:\n      'name right'\n      'view view'\n      'dock dock'\n      'nav nav';\n  }\n\n  /* Navigation moves under the dock, in reach of a thumb. Flat and full width. */\n  .nav {\n    display: grid;\n    grid-template-columns: repeat(4, minmax(0, 1fr));\n    gap: 0;\n    padding: 0 8px;\n    border-top: var(--rule-hair);\n  }\n\n  .nav__item {\n    justify-content: center;\n    min-height: 52px;\n    font-size: 15px;\n  }\n\n  .nav__item[aria-current='page']::after {\n    left: 14px;\n    right: 14px;\n    bottom: 10px;\n  }\n\n  .bar__right {\n    gap: 10px;\n  }\n\n  .bar__place,\n  .bar__who-name,\n  .bar__clock-day {\n    display: none;\n  }\n\n  .dock {\n    grid-template-columns: auto minmax(0, 1fr) auto;\n    padding: 8px var(--pad);\n  }\n\n  .dock__about {\n    padding-right: 10px;\n  }\n\n  .dock__about-text {\n    display: none;\n  }\n\n  .dock__send {\n    margin-left: 8px;\n    padding: 0 14px;\n  }\n\n  .dock__state {\n    grid-column: 1 / -1;\n  }\n\n  .view {\n    padding-top: 6px;\n    padding-bottom: 28px;\n  }\n}\n\n/* ---------- the narrowest phones (320 px): the top row keeps every part, a little closer ---------- */\n\n/* The right side is wider than the room beside UPLIFT below 360 px with the owner's System link,\n   and below 320 px without it. Where it fits, it stays as it is. */\n@container uos (max-width: 359px) {\n  .shell[data-role='owner'] .bar__right {\n    gap: 6px;\n  }\n\n  .shell[data-role='owner'] .bar__demo {\n    gap: 5px;\n  }\n\n  /* \"Demo\" beside the hatched mark; a screen reader still hears \"Demo data\". */\n  .shell[data-role='owner'] .bar__demo-more {\n    position: absolute;\n    width: 1px;\n    height: 1px;\n    margin: -1px;\n    padding: 0;\n    overflow: hidden;\n    clip-path: inset(50%);\n    white-space: nowrap;\n    border: 0;\n  }\n}\n\n@container uos (max-width: 319px) {\n  .bar__right {\n    gap: 6px;\n  }\n\n  .bar__demo {\n    gap: 5px;\n  }\n\n  .bar__demo-more {\n    position: absolute;\n    width: 1px;\n    height: 1px;\n    margin: -1px;\n    padding: 0;\n    overflow: hidden;\n    clip-path: inset(50%);\n    white-space: nowrap;\n    border: 0;\n  }\n}\n\n/* ---------- tablet width at desk height: the navigation gets its own row ---------- */\n\n@container uos (min-width: 700px) and (max-width: 1179px) and (min-height: 520px) {\n  .shell {\n    grid-template-columns: minmax(0, 1fr) auto;\n    grid-template-rows: var(--bar) auto minmax(0, 1fr) auto;\n    grid-template-areas:\n      'name right'\n      'nav nav'\n      'view view'\n      'dock dock';\n  }\n\n  .nav {\n    padding: 0 var(--pad);\n    gap: 28px;\n  }\n\n  .bar__right {\n    gap: 18px;\n  }\n}\n\n@container uos (min-width: 700px) and (max-width: 899px) and (min-height: 520px) {\n  .bar__clock-day {\n    display: none;\n  }\n}\n\n/* The marks column is at its narrowest here: \"UPLIFT AI about this booking event\" takes three\n   lines rather than being cut. */\n@container uos (min-width: 700px) and (max-width: 1179px) and (min-height: 520px) {\n  .dock__about-text {\n    -webkit-line-clamp: 3;\n  }\n}\n\n/* ---------- short: an iPhone on its side ---------- */\n\n@container uos (min-width: 700px) and (max-height: 519px) {\n  .shell {\n    grid-template-columns: auto minmax(0, 1fr) auto;\n  }\n\n  .bar__name {\n    padding-right: 22px;\n  }\n\n  .bar__place,\n  .bar__who-name {\n    display: none;\n  }\n\n  .bar__right {\n    gap: 14px;\n  }\n\n  .nav {\n    gap: 20px;\n  }\n\n  .bar__clock-day {\n    display: none;\n  }\n\n  .nav__item[aria-current='page']::after {\n    bottom: 5px;\n  }\n\n  .dock {\n    grid-template-columns: auto minmax(0, 1fr) auto;\n    padding: 6px var(--pad);\n  }\n\n  .dock__about {\n    padding-right: 14px;\n  }\n\n  .dock__send {\n    margin-left: 12px;\n  }\n\n  .view {\n    padding-top: 2px;\n    padding-bottom: 12px;\n  }\n}\n" };
+module.exports = { __esModule: true, default: "/* The frame around every view: name, everyday navigation, cloud, the view, and the bottom dock.\n *\n * The parts are direct children of .shell so one navigation element can sit in the top row on\n * a desk screen and under the dock on an upright iPhone without being rendered twice.\n */\n\n.shell {\n  width: 100%;\n  height: 100%;\n  display: grid;\n  grid-template-columns: calc(var(--pad) + var(--col-marks)) minmax(0, 1fr) auto;\n  grid-template-rows: var(--bar) minmax(0, 1fr) auto;\n  grid-template-areas:\n    'name nav right'\n    'view view view'\n    'dock dock dock';\n  background: var(--paper);\n}\n\n/*\n * The browser never moves a view on its own. Scroll anchoring would shift the view when the Here\n * list grows or shrinks above what is on the screen, so a second tap would land on whatever moved\n * under the finger, and the press guard could not tell that from the person scrolling. Every box in\n * the workspace opts out, the view and the open item's page included, wherever the workspace is\n * mounted (full screen, or the handoff page's frames). The workspace keeps its own place after a\n * press instead (mount.ts, keepPlace).\n */\n.uos,\n.uos * {\n  overflow-anchor: none;\n}\n\n/* ---------- top row ---------- */\n\n.bar__name {\n  grid-area: name;\n  align-self: center;\n  display: flex;\n  align-items: baseline;\n  gap: 8px;\n  padding-left: var(--pad);\n  white-space: nowrap;\n  font-size: var(--t-body);\n}\n\n.bar__mark {\n  font-weight: 800;\n  letter-spacing: 0.04em;\n}\n\n.bar__place {\n  color: var(--graphite);\n  font-size: var(--t-small);\n}\n\n.bar__right {\n  grid-area: right;\n  align-self: center;\n  display: flex;\n  align-items: center;\n  gap: 22px;\n  padding-right: var(--pad);\n  white-space: nowrap;\n  font-size: var(--t-small);\n}\n\n.bar__clock {\n  font-weight: 650;\n}\n\n.bar__demo {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  color: var(--graphite);\n}\n\n.bar__who {\n  display: inline-flex;\n  align-items: baseline;\n  gap: 14px;\n}\n\n/* ---------- everyday navigation ---------- */\n\n.nav {\n  grid-area: nav;\n  align-self: center;\n  display: flex;\n  align-items: stretch;\n  gap: clamp(18px, 2.2cqw, 30px);\n  min-width: 0;\n}\n\n.nav__item {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  min-height: var(--tap);\n  padding: 0;\n  border: 0;\n  background: none;\n  cursor: pointer;\n  font-size: calc(var(--t-body) + 1px);\n  font-weight: 500;\n  white-space: nowrap;\n  color: var(--ink);\n  position: relative;\n}\n\n.nav__item[aria-current='page'] {\n  font-weight: 750;\n}\n\n.nav__item[aria-current='page']::after {\n  content: '';\n  position: absolute;\n  left: 0;\n  right: 0;\n  bottom: 9px;\n  border-bottom: 3px solid var(--ink);\n}\n\n.nav__item:hover .nav__label {\n  text-decoration: underline;\n  text-decoration-thickness: 2px;\n  text-underline-offset: 5px;\n}\n\n.nav__item:focus-visible {\n  outline: 3px solid var(--ink);\n  outline-offset: 2px;\n}\n\n.nav__count {\n  font-weight: 750;\n  font-variant-numeric: tabular-nums;\n}\n\n/* ---------- the cloud ---------- */\n\n.cloud-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: var(--tap);\n  height: var(--tap);\n  margin-right: -9px;\n  padding: 0;\n  border: 0;\n  background: none;\n  cursor: pointer;\n  color: var(--ink);\n}\n\n.cloud-btn:focus-visible {\n  outline: 3px solid var(--ink);\n  outline-offset: 0;\n}\n\n.cloud {\n  overflow: visible;\n}\n\n.cloud__body {\n  animation: uos-drift 5.5s ease-in-out infinite alternate;\n}\n\n.cloud-btn:hover .cloud__body {\n  fill: var(--ink);\n}\n\n.cloud__drop {\n  opacity: 0;\n}\n\n.cloud--thinking .cloud__drop {\n  animation: uos-drop 1.25s ease-in-out infinite;\n}\n\n.cloud--thinking .cloud__drop--2 {\n  animation-delay: 0.18s;\n}\n\n.cloud--thinking .cloud__drop--3 {\n  animation-delay: 0.36s;\n}\n\n.cloud--thinking .cloud__body {\n  animation: none;\n}\n\n/* Busy: drops held still. Unavailable: dashed outline. Readable with motion off. */\n.cloud--busy .cloud__drop {\n  opacity: 1;\n}\n\n.cloud--busy .cloud__body,\n.cloud--unavailable .cloud__body {\n  animation: none;\n}\n\n.cloud--unavailable .cloud__body {\n  stroke-dasharray: 2.6 2.6;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .cloud--thinking .cloud__drop {\n    opacity: 1;\n  }\n  .cloud--thinking .cloud__drop--2 {\n    opacity: 0.55;\n  }\n  .cloud--thinking .cloud__drop--3 {\n    opacity: 0.25;\n  }\n}\n\n/* ---------- the view ---------- */\n\n.view {\n  grid-area: view;\n  min-height: 0;\n  overflow-x: hidden;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  -webkit-overflow-scrolling: touch;\n  padding: clamp(12px, 2.2cqh, 28px) var(--pad) 40px;\n  scroll-padding-bottom: 24px;\n}\n\n/* Room kept below the last line after a tap made the view shorter, so the page does not move under\n   the finger (mount.ts, keepPlace). Zero unless set. */\n.view::after {\n  content: '';\n  display: block;\n  height: var(--room-below, 0px);\n}\n\n.view:focus {\n  outline: none;\n}\n\n/* ---------- bottom dock: the composer ---------- */\n\n.dock {\n  grid-area: dock;\n  display: grid;\n  grid-template-columns: var(--col-marks) minmax(0, 1fr) var(--col-verbs);\n  column-gap: 0;\n  align-items: center;\n  margin: 0;\n  padding: 10px var(--pad);\n  border-top: var(--rule);\n  background: var(--paper);\n}\n\n.dock__about {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n  padding-right: 16px;\n  font-size: var(--t-small);\n  line-height: 1.25;\n}\n\n/* Wraps to a second line rather than being cut off where the margin is narrow. */\n.dock__about-text {\n  min-width: 0;\n  display: -webkit-box;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 2;\n  overflow: hidden;\n}\n\n.dock__about-text b {\n  font-weight: 750;\n}\n\n.dock__field {\n  min-height: var(--tap);\n}\n\n.dock__send {\n  margin-left: 32px;\n}\n\n.dock__state {\n  grid-column: 2 / -1;\n  margin-top: 6px;\n  font-size: var(--t-small);\n  color: var(--graphite);\n}\n\n/* Why the last question was held: it explains a press that did nothing, so it is in black. */\n.dock__state--notice {\n  color: var(--ink);\n}\n\n/* ---------- live region ---------- */\n\n.live {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  overflow: hidden;\n  clip-path: inset(50%);\n  white-space: nowrap;\n}\n\n/* ---------- narrow: an iPhone held upright ---------- */\n\n@container uos (max-width: 699px) {\n  .shell {\n    grid-template-columns: minmax(0, 1fr) auto;\n    grid-template-rows: var(--bar) minmax(0, 1fr) auto auto;\n    grid-template-areas:\n      'name right'\n      'view view'\n      'dock dock'\n      'nav nav';\n  }\n\n  /* Navigation moves under the dock, in reach of a thumb. Flat and full width. */\n  .nav {\n    display: grid;\n    grid-template-columns: repeat(4, minmax(0, 1fr));\n    gap: 0;\n    padding: 0 8px;\n    border-top: var(--rule-hair);\n  }\n\n  .nav__item {\n    justify-content: center;\n    min-height: 52px;\n    font-size: 15px;\n  }\n\n  .nav__item[aria-current='page']::after {\n    left: 14px;\n    right: 14px;\n    bottom: 10px;\n  }\n\n  .bar__right {\n    gap: 10px;\n  }\n\n  .bar__place,\n  .bar__who-name,\n  .bar__clock-day {\n    display: none;\n  }\n\n  .dock {\n    grid-template-columns: auto minmax(0, 1fr) auto;\n    padding: 8px var(--pad);\n  }\n\n  .dock__about {\n    padding-right: 10px;\n  }\n\n  .dock__about-text {\n    display: none;\n  }\n\n  .dock__send {\n    margin-left: 8px;\n    padding: 0 14px;\n  }\n\n  .dock__state {\n    grid-column: 1 / -1;\n  }\n\n  .view {\n    padding-top: 6px;\n    padding-bottom: 28px;\n  }\n}\n\n/* ---------- the narrowest phones (320 px): the top row keeps every part, a little closer ---------- */\n\n/* The right side is wider than the room beside UPLIFT below 360 px with the owner's System link,\n   and below 320 px without it. Where it fits, it stays as it is. */\n@container uos (max-width: 359px) {\n  .shell[data-role='owner'] .bar__right {\n    gap: 6px;\n  }\n\n  .shell[data-role='owner'] .bar__demo {\n    gap: 5px;\n  }\n\n  /* \"Demo\" beside the hatched mark; a screen reader still hears \"Demo data\". */\n  .shell[data-role='owner'] .bar__demo-more {\n    position: absolute;\n    width: 1px;\n    height: 1px;\n    margin: -1px;\n    padding: 0;\n    overflow: hidden;\n    clip-path: inset(50%);\n    white-space: nowrap;\n    border: 0;\n  }\n}\n\n@container uos (max-width: 319px) {\n  .bar__right {\n    gap: 6px;\n  }\n\n  .bar__demo {\n    gap: 5px;\n  }\n\n  .bar__demo-more {\n    position: absolute;\n    width: 1px;\n    height: 1px;\n    margin: -1px;\n    padding: 0;\n    overflow: hidden;\n    clip-path: inset(50%);\n    white-space: nowrap;\n    border: 0;\n  }\n}\n\n/* ---------- tablet width at desk height: the navigation gets its own row ---------- */\n\n@container uos (min-width: 700px) and (max-width: 1179px) and (min-height: 520px) {\n  .shell {\n    grid-template-columns: minmax(0, 1fr) auto;\n    grid-template-rows: var(--bar) auto minmax(0, 1fr) auto;\n    grid-template-areas:\n      'name right'\n      'nav nav'\n      'view view'\n      'dock dock';\n  }\n\n  .nav {\n    padding: 0 var(--pad);\n    gap: 28px;\n  }\n\n  .bar__right {\n    gap: 18px;\n  }\n}\n\n@container uos (min-width: 700px) and (max-width: 899px) and (min-height: 520px) {\n  .bar__clock-day {\n    display: none;\n  }\n}\n\n/* The marks column is at its narrowest here: \"UPLIFT AI about this booking event\" takes three\n   lines rather than being cut. */\n@container uos (min-width: 700px) and (max-width: 1179px) and (min-height: 520px) {\n  .dock__about-text {\n    -webkit-line-clamp: 3;\n  }\n}\n\n/* ---------- short: an iPhone on its side ---------- */\n\n@container uos (min-width: 700px) and (max-height: 519px) {\n  .shell {\n    grid-template-columns: auto minmax(0, 1fr) auto;\n  }\n\n  .bar__name {\n    padding-right: 22px;\n  }\n\n  .bar__place,\n  .bar__who-name {\n    display: none;\n  }\n\n  .bar__right {\n    gap: 14px;\n  }\n\n  .nav {\n    gap: 20px;\n  }\n\n  .bar__clock-day {\n    display: none;\n  }\n\n  .nav__item[aria-current='page']::after {\n    bottom: 5px;\n  }\n\n  .dock {\n    grid-template-columns: auto minmax(0, 1fr) auto;\n    padding: 6px var(--pad);\n  }\n\n  .dock__about {\n    padding-right: 14px;\n  }\n\n  .dock__send {\n    margin-left: 12px;\n  }\n\n  .view {\n    padding-top: 2px;\n    padding-bottom: 12px;\n  }\n}\n" };
 };
 __defs["src/ui/styles/sheet.css"]=function(module,exports,require){
-module.exports = { __esModule: true, default: "/*\n * The sheet: statements stacked in rank order. Every statement is a row with the same three\n * alignments — marks at the left, the sentence in the middle, its one verb at the right.\n *\n *   when   | say .......................\n *   state  | detail              | verb\n */\n\n.sheet {\n  display: flex;\n  flex-direction: column;\n  gap: var(--gap-row);\n  max-width: 1360px;\n}\n\n.row {\n  display: grid;\n  grid-template-columns: var(--col-marks) minmax(0, 1fr) var(--col-verbs);\n  grid-template-areas:\n    'when say say'\n    'state detail verb';\n  column-gap: 0;\n  row-gap: 14px;\n  align-items: start;\n}\n\n.row__when {\n  grid-area: when;\n  align-self: end;\n  padding-right: 20px;\n  padding-bottom: 0.5em;\n}\n\n.row--1 .row__when {\n  padding-bottom: 1.1em;\n}\n\n.row__say {\n  grid-area: say;\n  min-width: 0;\n}\n\n.row__state {\n  grid-area: state;\n  padding-right: 20px;\n  min-width: 0;\n}\n\n.row__detail {\n  grid-area: detail;\n  min-width: 0;\n  /* A quoted message may hold a long link: it wraps rather than widen the row. */\n  overflow-wrap: anywhere;\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  padding-right: 40px;\n  max-width: 880px;\n}\n\n.row__lists {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  /* Its own width decides where NOT HERE YET goes, whatever the screen around it. */\n  container: lists / inline-size;\n}\n\n.row__verb {\n  grid-area: verb;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n\n/* Who is here: each line ends in its own NOT HERE YET. */\n.times--here {\n  grid-template-columns: max-content max-content minmax(0, 1fr) auto;\n  row-gap: 6px;\n}\n\n/* A held press is said under its sentence, across the sentence and verb columns. */\n.times--here .held-press {\n  grid-column: 3 / -1;\n  margin: 0 0 6px;\n}\n\n/* The button is taller than a line of text, so it is centred on the sentence's first line. */\n.times__verb {\n  align-self: start;\n  margin-top: calc((1.5em - 36px) / 2);\n  padding-left: 8px;\n}\n\n/* Too narrow for the sentence and the button side by side: the button goes under its sentence. */\n@container lists (max-width: 499px) {\n  .times--here {\n    grid-template-columns: max-content max-content minmax(0, 1fr);\n    row-gap: 2px;\n  }\n\n  .times--here .times__verb {\n    grid-column: 3;\n    justify-self: start;\n    margin-top: 0;\n    padding: 2px 0 8px;\n  }\n}\n\n/* Notices are one line: mark | what it means for the desk. */\n.notices {\n  display: flex;\n  flex-direction: column;\n  gap: 16px;\n}\n\n.row--4 {\n  grid-template-areas:\n    'when say say'\n    '. detail detail';\n  row-gap: 4px;\n  align-items: baseline;\n}\n\n.row--4 .row__when {\n  align-self: baseline;\n  padding-bottom: 0;\n}\n\n.row--4 .row__say {\n  max-width: 880px;\n}\n\n.sheet__foot {\n  padding-left: var(--col-marks);\n}\n\n/* The photo thumbnail is a way in, so it is a button. */\n.thumb {\n  display: block;\n  width: 100%;\n  max-width: 132px;\n  padding: 0;\n  border: 0;\n  background: none;\n  cursor: pointer;\n  text-align: left;\n}\n\n.thumb:focus-visible {\n  outline: 3px solid var(--ink);\n  outline-offset: 3px;\n}\n\n/* ---------- demo photo ---------- */\n\n.demo-photo {\n  display: block;\n  margin: 0;\n}\n\n.demo-photo__frame {\n  border: 2px solid var(--ink);\n  background: var(--wash);\n  line-height: 0;\n  overflow: hidden;\n}\n\n.demo-photo__art {\n  display: block;\n  width: 100%;\n  height: auto;\n  aspect-ratio: 320 / 220;\n}\n\n.demo-photo__mark {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  margin-top: 6px;\n  font-size: var(--t-small);\n  color: var(--graphite);\n  line-height: 1.2;\n}\n\n.demo-photo--large .demo-photo__mark {\n  color: var(--ink);\n  font-weight: 650;\n}\n\n/* ---------- answers asked with nothing open ---------- */\n\n.desk-answers {\n  margin-top: var(--gap-row);\n  padding-top: 24px;\n  padding-left: var(--col-marks);\n  border-top: var(--rule-dash);\n  max-width: 1360px;\n}\n\n/* ---------- narrow: one column, verb full width under its statement ---------- */\n\n@container uos (max-width: 699px) {\n  .row {\n    grid-template-columns: minmax(0, 1fr);\n    grid-template-areas:\n      'say'\n      'when'\n      'state'\n      'detail'\n      'verb';\n    row-gap: 8px;\n  }\n\n  .row__when,\n  .row--1 .row__when {\n    align-self: start;\n    padding: 0;\n    color: var(--graphite);\n  }\n\n  /* State and time share one line under the sentence. */\n  .row--1 {\n    grid-template-columns: auto minmax(0, 1fr);\n    grid-template-areas:\n      'say say'\n      'state when'\n      'detail detail'\n      'verb verb';\n    column-gap: 12px;\n  }\n\n  .row--1 .row__when {\n    align-self: baseline;\n  }\n\n  .row__state {\n    padding: 0;\n  }\n\n  .row__detail {\n    padding-right: 0;\n  }\n\n  .row__verb {\n    margin-top: 6px;\n  }\n\n  .row--1 .btn--tall {\n    min-height: 54px;\n  }\n\n  /* The newest arrival keeps its picture beside the sentence. */\n  .row--2 {\n    grid-template-columns: minmax(0, 1fr) auto;\n    grid-template-areas:\n      'when when'\n      'say state'\n      'detail detail'\n      'verb verb';\n    column-gap: 12px;\n  }\n\n  .row--2 .thumb {\n    width: 84px;\n  }\n\n  .row--2 .demo-photo--thumb .demo-photo__mark span {\n    font-size: 12px;\n  }\n\n  /* The review statement keeps its verb beside it. */\n  .row--3 {\n    grid-template-columns: minmax(0, 1fr) auto;\n    grid-template-areas:\n      'say verb'\n      'when verb'\n      'detail detail';\n    column-gap: 12px;\n    align-items: center;\n  }\n\n  .row--3 .row__state {\n    display: none;\n  }\n\n  .row--3 .row__verb {\n    margin-top: 0;\n  }\n\n  .row--3 .btn--block {\n    width: auto;\n  }\n\n  /* Notice sentences share one left edge whatever the state word (Stale, Offline, Unknown), and\n     an owner's System link sits under its own sentence. */\n  .notices {\n    display: grid;\n    grid-template-columns: max-content minmax(0, 1fr);\n    column-gap: 12px;\n    row-gap: 16px;\n  }\n\n  .row--4 {\n    grid-template-columns: auto minmax(0, 1fr);\n    grid-template-areas:\n      'when say'\n      '.    detail';\n    column-gap: 12px;\n  }\n\n  .notices .row--4 {\n    grid-column: 1 / -1;\n    grid-template-columns: subgrid;\n  }\n\n  .row--4 .row__when {\n    color: var(--ink);\n  }\n\n  .sheet__foot,\n  .desk-answers {\n    padding-left: 0;\n  }\n\n  .times {\n    column-gap: 9px;\n  }\n\n  .times__row--roomy {\n    display: none;\n  }\n\n  .times__row--compact {\n    display: grid;\n  }\n\n  /* On a phone NOT HERE YET is a size a thumb can hit. */\n  .times--here .btn--small {\n    min-height: 40px;\n  }\n\n  .row--2 .row__when {\n    color: var(--ink);\n  }\n\n  /* The count, the sentence and the verb are enough on a phone; the list is one tap away. */\n  .row--3 .times {\n    display: none;\n  }\n}\n\n/* ---------- short: three statements side by side, verbs on one line ---------- */\n\n@container uos (min-width: 700px) and (max-height: 519px) {\n  .sheet--today {\n    display: grid;\n    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.05fr) minmax(0, 0.8fr);\n    column-gap: 26px;\n    row-gap: 8px;\n    align-items: stretch;\n    max-width: none;\n  }\n\n  .sheet--today .row {\n    display: flex;\n    flex-direction: column;\n    gap: 5px;\n    min-width: 0;\n  }\n\n  .sheet--today .row__when,\n  .sheet--today .row--1 .row__when {\n    order: 2;\n    align-self: start;\n    padding: 0;\n    color: var(--graphite);\n  }\n\n  .sheet--today .row__say {\n    order: 1;\n  }\n\n  .sheet--today .row__state {\n    order: 3;\n    padding: 0;\n  }\n\n  /* With so little height the verb sits right under its sentence, above the detail. */\n  .sheet--today .row__verb {\n    order: 4;\n    padding: 4px 0 6px;\n  }\n\n  .sheet--today .row__detail {\n    order: 5;\n    padding-right: 0;\n  }\n\n  .sheet--today .times__row--roomy {\n    display: none;\n  }\n\n  .sheet--today .times__row--compact {\n    display: grid;\n  }\n\n  .sheet--today .row--2 .row__when {\n    color: var(--ink);\n  }\n\n  .sheet--today .row--1 .btn--tall {\n    min-height: var(--tap);\n  }\n\n  .sheet--today .row--2 .row__state {\n    display: none;\n  }\n\n  .sheet--today .notices,\n  .sheet--today .sheet__foot {\n    grid-column: 1 / -1;\n  }\n\n  .sheet--today .notices {\n    gap: 4px;\n  }\n\n  .sheet--today .row--4 {\n    display: grid;\n    grid-template-columns: auto minmax(0, 1fr);\n    grid-template-areas: 'when say' '. detail';\n    column-gap: 12px;\n    row-gap: 0;\n  }\n\n  .sheet--today .row--4 .row__when {\n    order: 0;\n    color: var(--ink);\n    align-self: baseline;\n  }\n\n  .sheet--today .row--4 .row__say {\n    max-width: none;\n  }\n\n  .sheet__foot,\n  .desk-answers {\n    padding-left: 0;\n  }\n\n  .times {\n    column-gap: 8px;\n    line-height: 1.4;\n  }\n}\n" };
+module.exports = { __esModule: true, default: "/*\n * The sheet: statements stacked in rank order. Every statement is a row with the same three\n * alignments — marks at the left, the sentence in the middle, its one verb at the right.\n *\n *   when   | say .......................\n *   state  | detail              | verb\n */\n\n.sheet {\n  display: flex;\n  flex-direction: column;\n  gap: var(--gap-row);\n  max-width: 1360px;\n}\n\n.row {\n  display: grid;\n  grid-template-columns: var(--col-marks) minmax(0, 1fr) var(--col-verbs);\n  grid-template-areas:\n    'when say say'\n    'state detail verb';\n  column-gap: 0;\n  row-gap: 14px;\n  align-items: start;\n}\n\n.row__when {\n  grid-area: when;\n  align-self: end;\n  padding-right: 20px;\n  padding-bottom: 0.5em;\n}\n\n.row--1 .row__when {\n  padding-bottom: 1.1em;\n}\n\n.row__say {\n  grid-area: say;\n  min-width: 0;\n}\n\n.row__state {\n  grid-area: state;\n  padding-right: 20px;\n  min-width: 0;\n}\n\n.row__detail {\n  grid-area: detail;\n  min-width: 0;\n  /* A quoted message may hold a long link: it wraps rather than widen the row. */\n  overflow-wrap: anywhere;\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  padding-right: 40px;\n  max-width: 880px;\n}\n\n.row__lists {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  /* Its own width decides where NOT HERE YET goes, whatever the screen around it. */\n  container: lists / inline-size;\n}\n\n.row__verb {\n  grid-area: verb;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n\n/* Who is here: each line ends in its own NOT HERE YET. */\n.times--here {\n  /* NOT HERE YET's height; a phone's is taller (below). */\n  --verb-h: 36px;\n  grid-template-columns: max-content max-content minmax(0, 1fr) auto;\n  row-gap: 6px;\n}\n\n/* A held press is said under its sentence, across the sentence and verb columns. */\n.times--here .held-press {\n  grid-column: 3 / -1;\n  margin: 0 0 6px;\n}\n\n/* The button is taller than a line of text. Each row is as tall as its button, and the sentence's\n   first line is centred on the button, so no button reaches into the row above or below. */\n.times--here .times__lead,\n.times--here .times__time,\n.times--here .times__what {\n  padding-top: max(0px, calc((var(--verb-h) - 1.5em) / 2));\n  padding-top: max(0px, calc((var(--verb-h) - 1lh) / 2));\n}\n\n.times__verb {\n  align-self: start;\n  padding-left: 8px;\n}\n\n/* Too narrow for the sentence and the button side by side: the button goes under its sentence. */\n@container lists (max-width: 499px) {\n  .times--here {\n    grid-template-columns: max-content max-content minmax(0, 1fr);\n    row-gap: 2px;\n  }\n\n  .times--here .times__lead,\n  .times--here .times__time,\n  .times--here .times__what {\n    padding-top: 0;\n  }\n\n  .times--here .times__verb {\n    grid-column: 3;\n    justify-self: start;\n    padding: 2px 0 8px;\n  }\n}\n\n/* Notices are one line: mark | what it means for the desk. */\n.notices {\n  display: flex;\n  flex-direction: column;\n  gap: 16px;\n}\n\n.row--4 {\n  grid-template-areas:\n    'when say say'\n    '. detail detail';\n  row-gap: 4px;\n  align-items: baseline;\n}\n\n.row--4 .row__when {\n  align-self: baseline;\n  padding-bottom: 0;\n}\n\n.row--4 .row__say {\n  max-width: 880px;\n}\n\n.sheet__foot {\n  padding-left: var(--col-marks);\n}\n\n/* The photo thumbnail is a way in, so it is a button. */\n.thumb {\n  display: block;\n  width: 100%;\n  max-width: 132px;\n  padding: 0;\n  border: 0;\n  background: none;\n  cursor: pointer;\n  text-align: left;\n}\n\n.thumb:focus-visible {\n  outline: 3px solid var(--ink);\n  outline-offset: 3px;\n}\n\n/* ---------- demo photo ---------- */\n\n.demo-photo {\n  display: block;\n  margin: 0;\n}\n\n.demo-photo__frame {\n  border: 2px solid var(--ink);\n  background: var(--wash);\n  line-height: 0;\n  overflow: hidden;\n}\n\n.demo-photo__art {\n  display: block;\n  width: 100%;\n  height: auto;\n  aspect-ratio: 320 / 220;\n}\n\n.demo-photo__mark {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  margin-top: 6px;\n  font-size: var(--t-small);\n  color: var(--graphite);\n  line-height: 1.2;\n}\n\n.demo-photo--large .demo-photo__mark {\n  color: var(--ink);\n  font-weight: 650;\n}\n\n/* ---------- answers asked with nothing open ---------- */\n\n.desk-answers {\n  margin-top: var(--gap-row);\n  padding-top: 24px;\n  padding-left: var(--col-marks);\n  border-top: var(--rule-dash);\n  max-width: 1360px;\n}\n\n/* ---------- narrow: one column, verb full width under its statement ---------- */\n\n@container uos (max-width: 699px) {\n  .row {\n    grid-template-columns: minmax(0, 1fr);\n    grid-template-areas:\n      'say'\n      'when'\n      'state'\n      'detail'\n      'verb';\n    row-gap: 8px;\n  }\n\n  .row__when,\n  .row--1 .row__when {\n    align-self: start;\n    padding: 0;\n    color: var(--graphite);\n  }\n\n  /* State and time share one line under the sentence. */\n  .row--1 {\n    grid-template-columns: auto minmax(0, 1fr);\n    grid-template-areas:\n      'say say'\n      'state when'\n      'detail detail'\n      'verb verb';\n    column-gap: 12px;\n  }\n\n  .row--1 .row__when {\n    align-self: baseline;\n  }\n\n  .row__state {\n    padding: 0;\n  }\n\n  .row__detail {\n    padding-right: 0;\n  }\n\n  .row__verb {\n    margin-top: 6px;\n  }\n\n  .row--1 .btn--tall {\n    min-height: 54px;\n  }\n\n  /* The newest arrival keeps its picture beside the sentence. */\n  .row--2 {\n    grid-template-columns: minmax(0, 1fr) auto;\n    grid-template-areas:\n      'when when'\n      'say state'\n      'detail detail'\n      'verb verb';\n    column-gap: 12px;\n  }\n\n  .row--2 .thumb {\n    width: 84px;\n  }\n\n  .row--2 .demo-photo--thumb .demo-photo__mark span {\n    font-size: 12px;\n  }\n\n  /* The review statement keeps its verb beside it. */\n  .row--3 {\n    grid-template-columns: minmax(0, 1fr) auto;\n    grid-template-areas:\n      'say verb'\n      'when verb'\n      'detail detail';\n    column-gap: 12px;\n    align-items: center;\n  }\n\n  .row--3 .row__state {\n    display: none;\n  }\n\n  .row--3 .row__verb {\n    margin-top: 0;\n  }\n\n  .row--3 .btn--block {\n    width: auto;\n  }\n\n  /* Notice sentences share one left edge whatever the state word (Stale, Offline, Unknown), and\n     an owner's System link sits under its own sentence. */\n  .notices {\n    display: grid;\n    grid-template-columns: max-content minmax(0, 1fr);\n    column-gap: 12px;\n    row-gap: 16px;\n  }\n\n  .row--4 {\n    grid-template-columns: auto minmax(0, 1fr);\n    grid-template-areas:\n      'when say'\n      '.    detail';\n    column-gap: 12px;\n  }\n\n  .notices .row--4 {\n    grid-column: 1 / -1;\n    grid-template-columns: subgrid;\n  }\n\n  .row--4 .row__when {\n    color: var(--ink);\n  }\n\n  .sheet__foot,\n  .desk-answers {\n    padding-left: 0;\n  }\n\n  .times {\n    column-gap: 9px;\n  }\n\n  .times__row--roomy {\n    display: none;\n  }\n\n  .times__row--compact {\n    display: grid;\n  }\n\n  /* On a phone NOT HERE YET is a size a thumb can hit. */\n  .times--here {\n    --verb-h: 40px;\n  }\n\n  .times--here .btn--small {\n    min-height: var(--verb-h);\n  }\n\n  .row--2 .row__when {\n    color: var(--ink);\n  }\n\n  /* The count, the sentence and the verb are enough on a phone; the list is one tap away. */\n  .row--3 .times {\n    display: none;\n  }\n}\n\n/* ---------- short: three statements side by side, verbs on one line ---------- */\n\n@container uos (min-width: 700px) and (max-height: 519px) {\n  .sheet--today {\n    display: grid;\n    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.05fr) minmax(0, 0.8fr);\n    column-gap: 26px;\n    row-gap: 8px;\n    align-items: stretch;\n    max-width: none;\n  }\n\n  .sheet--today .row {\n    display: flex;\n    flex-direction: column;\n    gap: 5px;\n    min-width: 0;\n  }\n\n  .sheet--today .row__when,\n  .sheet--today .row--1 .row__when {\n    order: 2;\n    align-self: start;\n    padding: 0;\n    color: var(--graphite);\n  }\n\n  .sheet--today .row__say {\n    order: 1;\n  }\n\n  .sheet--today .row__state {\n    order: 3;\n    padding: 0;\n  }\n\n  /* With so little height the verb sits right under its sentence, above the detail. */\n  .sheet--today .row__verb {\n    order: 4;\n    padding: 4px 0 6px;\n  }\n\n  /* The row is a column here, and its parts keep only the width their content asks for. The\n     detail holds the visit lists, whose width is set by the room around them (a size container),\n     so it takes the row's whole width, whether or not a sentence comes before the lists. */\n  .sheet--today .row__detail {\n    order: 5;\n    align-self: stretch;\n    padding-right: 0;\n  }\n\n  .sheet--today .times__row--roomy {\n    display: none;\n  }\n\n  .sheet--today .times__row--compact {\n    display: grid;\n  }\n\n  .sheet--today .row--2 .row__when {\n    color: var(--ink);\n  }\n\n  .sheet--today .row--1 .btn--tall {\n    min-height: var(--tap);\n  }\n\n  .sheet--today .row--2 .row__state {\n    display: none;\n  }\n\n  .sheet--today .notices,\n  .sheet--today .sheet__foot {\n    grid-column: 1 / -1;\n  }\n\n  .sheet--today .notices {\n    gap: 4px;\n  }\n\n  .sheet--today .row--4 {\n    display: grid;\n    grid-template-columns: auto minmax(0, 1fr);\n    grid-template-areas: 'when say' '. detail';\n    column-gap: 12px;\n    row-gap: 0;\n  }\n\n  .sheet--today .row--4 .row__when {\n    order: 0;\n    color: var(--ink);\n    align-self: baseline;\n  }\n\n  .sheet--today .row--4 .row__say {\n    max-width: none;\n  }\n\n  .sheet__foot,\n  .desk-answers {\n    padding-left: 0;\n  }\n\n  .times {\n    column-gap: 8px;\n    line-height: 1.4;\n  }\n}\n" };
 };
 __defs["src/ui/styles/item.css"]=function(module,exports,require){
 module.exports = { __esModule: true, default: "/* An item in context: the item at the left, UPLIFT AI beside it behind a dashed rule. */\n\n.context-page {\n  max-width: 1360px;\n}\n\n.context__back {\n  margin-bottom: 10px;\n}\n\n.context__back .link {\n  display: inline-flex;\n  align-items: center;\n  min-height: 32px;\n}\n\n.context__title {\n  margin-bottom: clamp(16px, 2.4cqh, 28px);\n  max-width: 22em;\n}\n\n.context {\n  display: grid;\n  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1fr);\n  align-items: start;\n}\n\n.context__item {\n  display: flex;\n  flex-direction: column;\n  gap: 18px;\n  padding-right: clamp(28px, 4cqw, 56px);\n  min-width: 0;\n}\n\n/*\n * Each side answers to its own width, whatever the window: a line of text and its verb sit side\n * by side while the side is wide enough, and the verb goes under its text when it is not.\n * Inside a side, cqw and cqi are the side's width, not the desk's.\n */\n.context__item,\n.context__ai {\n  container: side / inline-size;\n}\n\n.context__item .demo-photo--large {\n  max-width: clamp(260px, 44cqh, 420px);\n}\n\n.context__block {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n\n.context__label {\n  font-size: var(--t-body);\n  font-weight: 400;\n  color: var(--graphite);\n}\n\n/* Text first, its verb after it: the text takes the room that is left, the verb its full label. */\n.linked {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: center;\n  column-gap: 20px;\n  row-gap: 10px;\n}\n\n/* Too narrow for the text and the verb side by side: the verb goes under its text. */\n@container side (max-width: 439px) {\n  .linked {\n    grid-template-columns: minmax(0, 1fr);\n  }\n\n  .linked > .btn {\n    justify-self: start;\n  }\n}\n\n.quote {\n  /* The subhead size, measured against the side it sits in (the type tokens measure the desk). */\n  font-size: clamp(24px, 5.4cqi, 28px);\n  font-weight: 600;\n  letter-spacing: -0.02em;\n  line-height: 1.2;\n  padding: 18px 20px;\n  background: var(--wash);\n  border-left: 2px solid var(--ink);\n  text-wrap: pretty;\n  /* A pasted link has nothing to break at: it wraps inside the box rather than run out of it. */\n  min-width: 0;\n  overflow-wrap: anywhere;\n}\n\n.duplicate {\n  padding: 12px 14px;\n  border: var(--rule-dash);\n}\n\n/* The dashed rule: everything to its right is provisional until a person acts on it. */\n.context__ai {\n  min-width: 0;\n  padding-left: clamp(20px, 2.2cqw, 32px);\n  border-left: var(--rule-dash);\n  align-self: stretch;\n}\n\n.context__ask {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-start;\n  gap: 14px;\n  max-width: 34em;\n}\n\n@container uos (max-width: 699px) {\n  .context {\n    grid-template-columns: minmax(0, 1fr);\n    row-gap: 22px;\n  }\n\n  .context__item {\n    padding-right: 0;\n    gap: 14px;\n  }\n\n  .context__ai {\n    padding-left: 0;\n    padding-top: 18px;\n    border-left: 0;\n    border-top: var(--rule-dash);\n  }\n\n  .linked {\n    grid-template-columns: minmax(0, 1fr);\n  }\n\n  .linked .btn {\n    width: 100%;\n  }\n\n  .quote {\n    font-size: clamp(22px, 7cqi, 26px);\n  }\n\n  .facts {\n    column-gap: 14px;\n  }\n}\n\n@container uos (min-width: 700px) and (max-height: 519px) {\n  .context__back {\n    margin-bottom: 2px;\n  }\n\n  .context__title {\n    margin-bottom: 10px;\n  }\n\n  .context {\n    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr);\n  }\n\n  .context__item {\n    gap: 10px;\n    padding-right: 24px;\n  }\n\n  .context__item .demo-photo--large {\n    max-width: 210px;\n  }\n\n  .quote {\n    padding: 10px 12px;\n    font-size: clamp(20px, 7.2cqi, 22px);\n  }\n}\n" };
@@ -6924,13 +7139,148 @@ function mountUpliftOS(host, options = {}) {
             visitPressedAt = performance.now();
             return;
         }
-        if (!store.strayPress((0, press_tsx_1.pressPoint)(container, event), (0, press_tsx_1.pressKeyOf)(control), (0, press_tsx_1.viewAt)(container)))
+        if (!store.strayPress((0, press_tsx_1.pressPoint)(container, event), (0, press_tsx_1.pressKeyOf)(control), (0, press_tsx_1.rootAt)(container)))
             return;
         event.preventDefault();
         event.stopPropagation();
     }, true);
+    // The person's own scrolling, and only theirs: after it, what was drawn at the last CHECK IN or NOT
+    // HERE YET is somewhere else, and the next press is on what they see now (store.ts, noteScrolled).
+    // Scroll positions are not compared: the browser can move a view by itself, and a double tap must
+    // stay one press then. A wheel; a finger or pen dragged more than DRAG_PX; a key that scrolls,
+    // outside a text field (Space only away from a control, where it would press it); the scrollbar.
+    const DRAG_PX = 10;
+    const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown']);
+    /** Where the finger or pen that is down came down; null when none is. */
+    let dragFrom = null;
+    function dragged(x, y) {
+        if (dragFrom && Math.hypot(x - dragFrom.x, y - dragFrom.y) > DRAG_PX)
+            store.noteScrolled();
+    }
+    /** A press on a scrolling box's own scrollbar: past its padding box, inside its border box. */
+    function onScrollbar(event) {
+        const el = event.target;
+        if (!(el instanceof HTMLElement))
+            return false;
+        const scrolls = (overflow) => overflow === 'auto' || overflow === 'scroll';
+        const style = getComputedStyle(el);
+        const box = el.getBoundingClientRect();
+        const x = event.clientX - box.left - el.clientLeft;
+        const y = event.clientY - box.top - el.clientTop;
+        return (scrolls(style.overflowY) && el.scrollHeight > el.clientHeight && x >= el.clientWidth) || (scrolls(style.overflowX) && el.scrollWidth > el.clientWidth && y >= el.clientHeight);
+    }
     // Where a finger came down, before Chrome moves the tap onto the nearest control (press.tsx, pressPoint).
-    container.addEventListener('pointerdown', (event) => (0, press_tsx_1.notePointerDown)(container, event), true);
+    container.addEventListener('pointerdown', (event) => {
+        (0, press_tsx_1.notePointerDown)(container, event);
+        if (event.pointerType !== 'mouse')
+            dragFrom = { x: event.clientX, y: event.clientY };
+        if (onScrollbar(event))
+            store.noteScrolled();
+    }, true);
+    container.addEventListener('wheel', () => store.noteScrolled(), { capture: true, passive: true });
+    container.addEventListener('touchstart', (event) => {
+        const touch = event.touches[0];
+        if (touch)
+            dragFrom = { x: touch.clientX, y: touch.clientY };
+    }, { capture: true, passive: true });
+    container.addEventListener('touchmove', (event) => {
+        const touch = event.touches[0];
+        if (touch)
+            dragged(touch.clientX, touch.clientY);
+    }, { capture: true, passive: true });
+    container.addEventListener('pointermove', (event) => {
+        if (event.pointerType !== 'mouse' && event.buttons !== 0)
+            dragged(event.clientX, event.clientY);
+    }, { capture: true, passive: true });
+    container.addEventListener('touchend', (event) => {
+        if (event.touches.length === 0)
+            dragFrom = null;
+    }, { capture: true, passive: true });
+    container.addEventListener('pointerup', (event) => {
+        if (event.pointerType !== 'mouse')
+            dragFrom = null;
+    }, true);
+    container.addEventListener('keydown', (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        const typing = !!target?.closest('input, textarea, select, [contenteditable]');
+        if (SCROLL_KEYS.has(event.key) ? !typing : event.key === ' ' && !target?.closest(press_tsx_1.PRESSABLE))
+            store.noteScrolled();
+    }, true);
+    // Scrolling done for the person, with none of their input reaching the workspace: a screen reader
+    // moving to a control off the screen, find in page, a page driven for them. The view then shows
+    // something else, and their next press is on what it shows, as after their own scrolling. Two
+    // kinds of scrolling are never theirs, and never let a double tap through:
+    //  - the workspace's own: a redraw, keepPlace, the focus it places (ownMoves). A scroll it causes
+    //    is reported in one of the next two frames. The same holds at each step of a press (pointer
+    //    down, mouse down, focus, click), as the browser may scroll a control into view as it takes
+    //    focus.
+    //  - the browser's own: a box that got shorter than where it was scrolled to is pulled back to
+    //    its new end. Scroll anchoring is off (shell.css), so the browser moves a view no other way.
+    // A scroll is often reported only after the press that follows it, so when a press starts the
+    // scrolling boxes are read as they are (catchUp), before the store judges it.
+    /** Longest a smooth scroll of the workspace's own runs, in ms (Chrome's take at most about 700). */
+    const SMOOTH_SCROLL_MS = 1000;
+    /** The last scroll position seen of each box that scrolled; a box starts at the top left. */
+    const scrolledTo = new WeakMap();
+    /** The boxes that have scrolled, while they are drawn. */
+    const scrollers = new Set();
+    /** Moves of the workspace's own whose scrolls may not have been reported yet. */
+    let ownMoves = 0;
+    /** Until when (performance.now) a smooth scroll of the workspace's own may still be running. */
+    let ownMovesUntil = -Infinity;
+    /** The workspace, or the browser on a press, is about to move something: what scrolls in the next two frames is not the person's doing. */
+    function workspaceMoves(smoothMs = 0) {
+        if (smoothMs > 0)
+            ownMovesUntil = Math.max(ownMovesUntil, performance.now() + smoothMs);
+        if (typeof requestAnimationFrame !== 'function')
+            return;
+        ownMoves += 1;
+        requestAnimationFrame(() => requestAnimationFrame(() => (ownMoves -= 1)));
+    }
+    /**
+     * A box is where it is now. When it scrolled since it was last seen and `judge` is set, and
+     * neither the workspace nor the browser did it, the person's view moved (store.noteScrolled).
+     */
+    function scrolledBox(box, judge = true) {
+        const was = scrolledTo.get(box) ?? { top: 0, left: 0 };
+        const now = { top: box.scrollTop, left: box.scrollLeft };
+        const dy = now.top - was.top;
+        const dx = now.left - was.left;
+        const movedY = Math.abs(dy) >= 1;
+        const movedX = Math.abs(dx) >= 1;
+        if (!movedY && !movedX)
+            return;
+        scrolledTo.set(box, now);
+        scrollers.add(box);
+        if (!judge || ownMoves > 0 || performance.now() < ownMovesUntil)
+            return;
+        const pulledY = dy < 0 && now.top >= box.scrollHeight - box.clientHeight - 1;
+        const pulledX = dx < 0 && now.left >= box.scrollWidth - box.clientWidth - 1;
+        if ((movedY && !pulledY) || (movedX && !pulledX))
+            store.noteScrolled();
+    }
+    /** Read every scrolling box as it is now: the view, the boxes around `from`, and any that scrolled before (see scrolledBox). */
+    function catchUp(from, judge = true) {
+        const boxes = new Set(scrollers);
+        for (let el = from instanceof Element ? from : null; el && el !== container; el = el.parentElement)
+            boxes.add(el);
+        const view = viewElement();
+        if (view)
+            boxes.add(view);
+        for (const box of boxes) {
+            if (box.isConnected)
+                scrolledBox(box, judge);
+            else
+                scrollers.delete(box);
+        }
+    }
+    container.addEventListener('pointerdown', (event) => {
+        catchUp(event.target);
+        workspaceMoves();
+    }, true);
+    for (const type of ['mousedown', 'focusin', 'click'])
+        container.addEventListener(type, () => workspaceMoves(), true);
+    container.addEventListener('scroll', (event) => event.target instanceof Element && scrolledBox(event.target), { capture: true, passive: true });
     // Enter lands on the focused control. When the person moves focus themselves (Tab, Shift+Tab, a
     // click) after a CHECK IN or NOT HERE YET, the next Enter is a press of its own; focus the
     // workspace moved for them (applyFocus) is not theirs.
@@ -6938,11 +7288,12 @@ function mountUpliftOS(host, options = {}) {
         if (!placingFocus)
             store.noteFocusMoved();
     });
-    // A tapped CHECK IN or NOT HERE YET can make the view shorter: a row leaves the Here list. When
-    // the view is scrolled to its end, the browser would pull everything down to fill the gap, and
-    // the next tap would land on whatever moved under the finger. Instead the view keeps its place,
-    // with that much room left below the last line; the room goes as the person scrolls back up, and
-    // when the view or the open item changes.
+    // A tapped CHECK IN or NOT HERE YET redraws the view, and nothing may move under the finger before
+    // a second tap. The view can get shorter (a row leaves the Here list): scrolled to its end, the
+    // browser would pull everything down to fill the gap. Or a redraw can move it some other way.
+    // Inside the gap after the press the view keeps the place it had, with room left below the last
+    // line when it is needed; the room goes as the person scrolls back up, and when the view or the
+    // open item changes.
     function setRoom(px) {
         roomBelow = Math.max(0, Math.ceil(px));
         if (roomBelow > 0)
@@ -6968,11 +7319,13 @@ function mountUpliftOS(host, options = {}) {
         }
         if (performance.now() - visitPressedAt >= store_ts_1.PRESS_GAP_MS)
             return;
-        // Only when the old place is out of reach: the view got shorter under a view scrolled to its end.
-        const reach = view.scrollHeight - view.clientHeight;
-        if (before.top <= reach + 0.5)
+        if (Math.abs(view.scrollTop - before.top) < 0.5)
             return;
-        setRoom(roomBelow + (before.top - reach));
+        // The redraw moved the view. Put it back; when the old place is out of reach (the view got
+        // shorter under a view scrolled to its end), first add the room it needs below the last line.
+        const reach = view.scrollHeight - view.clientHeight;
+        if (before.top > reach + 0.5)
+            setRoom(roomBelow + (before.top - reach));
         view.scrollTop = before.top;
     }
     container.addEventListener('scroll', (event) => {
@@ -7041,6 +7394,7 @@ function mountUpliftOS(host, options = {}) {
             return;
         if (target === 'answer') {
             // Reveal the newest answer without taking focus away from the composer.
+            workspaceMoves(prefersReducedMotion() ? 0 : SMOOTH_SCROLL_MS);
             el.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
             return;
         }
@@ -7050,6 +7404,9 @@ function mountUpliftOS(host, options = {}) {
         scheduled = false;
         if (destroyed)
             return;
+        // Whatever scrolled since the last redraw was not this one; whatever this one scrolls is its own.
+        catchUp(null);
+        workspaceMoves();
         noteFocusedCheckIn();
         const view = viewElement();
         const before = view ? { top: view.scrollTop, key: renderedKey } : null;
@@ -7063,6 +7420,7 @@ function mountUpliftOS(host, options = {}) {
             pendingBy = null;
             applyFocus(target, by);
         }
+        catchUp(null, false);
         const waiters = settleWaiters;
         settleWaiters = [];
         for (const done of waiters)
@@ -9859,11 +10217,12 @@ exports.Diagram = Diagram;
  * outbound path that does not exist in this build. Drawn as one SVG so it scales as a unit.
  *
  * The drawing is DIAGRAM_WIDTH units wide. The boxes keep a 20-unit margin on the left; on the
- * right and along the top there is a channel for the one edge that goes around the others
- * (Motherboard to the artist calendar), so it crosses no box and no label.
+ * right and along the top there are channels for the two edges that go around the others
+ * (Motherboard to the artist calendar, and Brain to the booking page, which climbs between the
+ * artist calendar and the front desk), so neither crosses a box, a label or another edge.
  */
 const vdom_ts_1 = require("src/core/vdom.ts");
-// One sentence, also in the artist calendar's row in SYSTEM and the Integrations table.
+// One sentence each, also in the artist calendar's and the booking page's rows in SYSTEM and the Integrations table.
 const studio_surfaces_ts_1 = require("src/core/studio-surfaces.ts");
 function Box({ x, y, w, h: height, title, lines, tag, dashed, heavy }) {
     return ((0, vdom_ts_1.h)("g", { class: "dg__box" },
@@ -9886,13 +10245,14 @@ function Edge({ d, label, lx, ly, anchor = 'middle', both, dashed, name }) {
  * after the image.
  */
 exports.DIAGRAM_WORDS = 'Four surfaces: artist calendar, front desk, booking page and website. They sit on three internals: Brain holds records, rules, decisions and handoffs; UPLIFT AI answers with sources and ' +
-    'drafts for Review; Motherboard holds connections, devices and intake events. The booking page sends visit requests and messages into Motherboard, and each reaches the front desk as a booking event. The front desk reads intake from Motherboard ' +
+    'drafts for Review; Motherboard holds connections, devices and intake events. The booking page sends visit requests and messages into Motherboard, and each reaches the front desk as a booking event. ' +
+    `${studio_surfaces_ts_1.BOOKING_BUSY_TIMES} The front desk reads intake from Motherboard ` +
     `and records from Brain, and asks UPLIFT AI. The artist calendar reads its day from Brain and writes notes to it. ${studio_surfaces_ts_1.ARTIST_ARRIVALS} UPLIFT AI reads Brain without the owner financial layer and ` +
     'reads Motherboard. The outbound path for sending, charging, rescheduling, restarting and reconnecting is blocked and not built.';
 /** The drawing's width in SVG units (its viewBox). handoff.css never draws it narrower than 0.68 of this. */
 const DIAGRAM_WIDTH = 1224;
 function Diagram() {
-    return ((0, vdom_ts_1.h)("svg", { class: "dg", viewBox: `0 -52 ${DIAGRAM_WIDTH} 702`, role: "img" },
+    return ((0, vdom_ts_1.h)("svg", { class: "dg", viewBox: `0 -78 ${DIAGRAM_WIDTH} 728`, role: "img" },
         (0, vdom_ts_1.h)("title", null, "How UPLIFT OS fits together"),
         (0, vdom_ts_1.h)("defs", null,
             (0, vdom_ts_1.h)("marker", { id: "dg-arrow", viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "9", markerHeight: "9", orient: "auto" },
@@ -9908,14 +10268,16 @@ function Diagram() {
         (0, vdom_ts_1.h)(Box, { x: 820, y: 270, w: 360, h: 160, title: "Motherboard", lines: ['Connections, devices, capability', 'Intake events with provenance', 'Deduplicated by source ID', 'Full map in owner-only System'], tag: "DEMO" }),
         (0, vdom_ts_1.h)(Box, { x: 420, y: 540, w: 360, h: 90, title: "Outbound", dashed: true, lines: ['Send, charge, reschedule, restart,', 'reconnect: not built'], tag: "BLOCKED" }),
         (0, vdom_ts_1.h)(Edge, { d: "M150,116 L150,268", both: true, label: "day, notes", lx: 162, ly: 236, anchor: "start" }),
-        (0, vdom_ts_1.h)(Edge, { d: "M370,116 L300,268", both: true, label: "records, check-ins,", lx: 330, ly: 170, anchor: "end" }),
-        (0, vdom_ts_1.h)("text", { x: "330", y: "190", "text-anchor": "end", class: "dg__label" }, "decisions"),
+        (0, vdom_ts_1.h)(Edge, { d: "M350,116 L350,268", both: true, label: "records,", lx: 362, ly: 168, anchor: "start" }),
+        (0, vdom_ts_1.h)("text", { x: "362", y: "188", class: "dg__label" }, "check-ins,"),
+        (0, vdom_ts_1.h)("text", { x: "362", y: "208", class: "dg__label" }, "decisions"),
         (0, vdom_ts_1.h)(Edge, { d: "M470,116 L560,268", both: true, label: "questions,", lx: 548, ly: 178, anchor: "start" }),
         (0, vdom_ts_1.h)("text", { x: "548", y: "198", class: "dg__label" }, "sourced answers"),
         (0, vdom_ts_1.h)(Edge, { d: "M860,268 L570,116", label: "intake", lx: 742, ly: 186, anchor: "start" }),
         (0, vdom_ts_1.h)(Edge, { d: "M790,116 L930,268", label: "requests, messages", lx: 880, ly: 176, anchor: "start" }),
         (0, vdom_ts_1.h)(Edge, { d: "M1010,20 L1010,-2 L790,-2 L790,18", label: "Book a visit", lx: 900, ly: -10, anchor: "middle" }),
-        (0, vdom_ts_1.h)(Edge, { d: "M1180,300 L1202,300 L1202,-38 L120,-38 L120,18", label: "arrivals, read only", lx: 132, ly: 2, anchor: "start", name: "motherboard-artist" }),
+        (0, vdom_ts_1.h)(Edge, { d: "M1180,300 L1202,300 L1202,-64 L120,-64 L120,18", label: "arrivals, read only", lx: 132, ly: 2, anchor: "start", name: "motherboard-artist" }),
+        (0, vdom_ts_1.h)(Edge, { d: "M300,270 L300,-24 L650,-24 L650,18", label: "busy times, read only", lx: 475, ly: -34, anchor: "middle", name: "brain-booking" }),
         (0, vdom_ts_1.h)(Edge, { d: "M380,350 L418,350", label: "", lx: 0, ly: 0 }),
         (0, vdom_ts_1.h)(Edge, { d: "M820,350 L782,350", label: "", lx: 0, ly: 0 }),
         (0, vdom_ts_1.h)("text", { x: "400", y: "466", "text-anchor": "middle", class: "dg__label" }, "evidence, without the"),
@@ -10546,9 +10908,9 @@ function mountHandoff(rootEl) {
                 (0, vdom_ts_1.h)("div", { class: "ho-controls__verbs" },
                     (0, vdom_ts_1.h)("button", { type: "button", class: "ho-btn", "data-testid": "control-photo", onClick: () => preview.deliverPhoto() }, "Deliver the photo"),
                     (0, vdom_ts_1.h)("button", { type: "button", class: "ho-btn", "data-testid": "control-restart", onClick: () => preview.setScenario(state.scenario) }, "Start over"))),
-            (0, vdom_ts_1.h)("p", { class: "ho-controls__note ho-quiet" },
+            (0, vdom_ts_1.h)("p", { class: "ho-controls__note ho-quiet", "data-testid": "control-scenario-note" },
                 SCENARIO_WORDS[state.scenario],
-                " Delivering the photo again sends the same source ID, so it is kept once."),
+                world.photoHeld ? '' : ' Delivering the photo again sends the same source ID, so it is kept once.'),
             (0, vdom_ts_1.h)("p", { class: "ho-controls__note", role: "status", "data-testid": "control-photo-note" }, state.photoNote ?? '')));
     }
     /*
@@ -10590,7 +10952,11 @@ function mountHandoff(rootEl) {
             (0, vdom_ts_1.h)("section", { class: "ho-section", "aria-labelledby": "ho-studio" },
                 (0, vdom_ts_1.h)("div", { class: "ho-section__head" },
                     (0, vdom_ts_1.h)("h2", { class: "ho-h2", id: "ho-studio" }, "The rest of the studio"),
-                    (0, vdom_ts_1.h)("p", { class: "ho-body" }, "The website, the booking page and the artist calendar run on the same demo studio as the desk above. Request a visit on the booking page and it arrives in Today. Check in Rae Okafor on Today and Jun\u2019s calendar shows her here. A note an artist saves appears on the visit at the desk.")),
+                    (0, vdom_ts_1.h)("p", { class: "ho-body", "data-testid": "studio-words" }, state.scenario === 'empty'
+                        ? 'The website, the booking page and the artist calendar run on the same demo studio as the desk above. Request a visit on the booking page and it arrives in Today. ' +
+                            'On a normal day, check in a client on Today and their artist’s calendar shows them here, and a note an artist saves appears on the visit at the desk. Today nothing is booked.'
+                        : 'The website, the booking page and the artist calendar run on the same demo studio as the desk above. Request a visit on the booking page and it arrives in Today. ' +
+                            'Check in Rae Okafor on Today and Jun’s calendar shows her here. A note an artist saves appears on the visit at the desk.')),
                 (0, vdom_ts_1.h)("div", { class: "ho-pair" },
                     (0, vdom_ts_1.h)(Frame, { spec: spec('website'), title: "Website", note: "Public studio pages" }),
                     (0, vdom_ts_1.h)(Frame, { spec: spec('booking'), title: "Booking page", note: "Customer\u2019s iPhone" })),
@@ -10602,7 +10968,7 @@ function mountHandoff(rootEl) {
                             (0, vdom_ts_1.h)("dt", null, "Website"),
                             (0, vdom_ts_1.h)("dd", null, "What the studio does, who does it, hours, aftercare, and BOOK A VISIT."),
                             (0, vdom_ts_1.h)("dt", null, "Booking page"),
-                            (0, vdom_ts_1.h)("dd", null, "The customer\u2019s prepaid UPLIFT cards, a visit request and a message to the studio. A request is not a booking: the desk confirms it."),
+                            (0, vdom_ts_1.h)("dd", { "data-testid": "facts-booking" }, "The customer\u2019s prepaid UPLIFT cards, a visit request and a message to the studio. A request is not a booking. The desk sees it and UPLIFT AI drafts a reply for Review; the request is confirmed in the booking app. UPLIFT OS does not book."),
                             (0, vdom_ts_1.h)("dt", null, "Artist calendar"),
                             (0, vdom_ts_1.h)("dd", null, "One artist\u2019s day: the next client, what arrived for them, handoff notes and studio rules, and a note back to the desk. It never edits bookings."))))),
             (0, vdom_ts_1.h)("section", { class: "ho-section", "aria-labelledby": "ho-diagram" },

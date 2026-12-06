@@ -2,10 +2,11 @@
  * src/sample/sample-brain.ts, tested only through the BrainPort contract (src/seams/brain.ts).
  *
  * R1 provenance · R2 dedupe by source ID, never by name · R3 owner financial data stays out of
- * the general knowledge layer · R6 review outcomes are written as decisions with who/when/links.
+ * the general knowledge layer · R6 review outcomes are written as decisions with who/when/links ·
+ * B8 the customer booking page reads busy times only (artist, start, length), never a record.
  *
  * Nothing here reaches into Brain's internals: every check goes through query / stats / ingest /
- * checkIn / undoCheckIn / recordDecision, so the same file can be pointed at a live adapter later.
+ * checkIn / undoCheckIn / recordDecision / busyTimes, so the same file can be pointed at a live adapter later.
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -1324,5 +1325,95 @@ describe('who may act', () => {
       const checked = await brain.checkIn({ appointmentId: visits[i]!, by, at: DEMO_NOW });
       assert.equal(checked?.checkedInBy, by.name);
     }
+  });
+});
+
+/* ------------------------------------------------------------------------------------------ */
+
+describe('B8 the customer booking page reads busy times only (booking-availability)', () => {
+  /** Anything that would identify a client or a visit, from every scenario's records. */
+  async function clientStrings(brain: BrainPort): Promise<string[]> {
+    const out: string[] = [];
+    for (const record of await everything(brain)) {
+      if (record.kind === 'person') out.push(record.id, record.displayName, record.provenance.sourceId, ...record.handles.map((h) => h.value));
+      if (record.kind === 'appointment') {
+        out.push(record.id, record.provenance.sourceId, record.service, record.body);
+        if (record.clientName) out.push(record.clientName);
+        if (record.personId) out.push(record.personId);
+      }
+    }
+    return out.filter((text) => text.trim().length > 2);
+  }
+
+  test('B8: every busy time is exactly artist, start and length, and carries no name, contact, note, service or visit ID — every scenario', async () => {
+    for (const scenario of SCENARIOS) {
+      const brain = brainFor(scenario);
+      const result = await brain.busyTimes({ purpose: 'booking-availability' });
+      const visits = (await brain.query({ role: 'staff', purpose: 'workspace', kinds: ['appointment'] })).records.filter((r): r is AppointmentRecord => r.kind === 'appointment');
+      assert.equal(result.busy.length, visits.length, `${scenario}: one busy time per visit booked in Brain`);
+      for (const busy of result.busy) assert.deepEqual(Object.keys(busy).sort(), ['durationMin', 'startsAt', 'withStaff'], `${scenario}: no other field`);
+      for (const visit of visits) {
+        assert.ok(
+          result.busy.some((b) => b.withStaff === visit.withStaff && b.startsAt === visit.startsAt && b.durationMin === visit.durationMin),
+          `${scenario}: ${visit.startsAt} with ${visit.withStaff} is busy`,
+        );
+      }
+      const text = JSON.stringify(result);
+      for (const secret of await clientStrings(brain)) {
+        // An artist's own name is the one thing a busy time says.
+        if (visits.some((v) => v.withStaff === secret)) continue;
+        assert.ok(!text.includes(secret), `${scenario}: "${secret}" reached the booking page`);
+      }
+      for (const secret of FIN_STRINGS) assert.ok(!text.includes(secret), `${scenario}: "${secret}" leaked`);
+    }
+  });
+
+  test('B8: busy times can be narrowed to one artist', async () => {
+    const brain = brainFor('default');
+    const jun = await brain.busyTimes({ purpose: 'booking-availability', withStaff: 'Jun' });
+    assert.ok(jun.busy.length > 0);
+    assert.ok(jun.busy.every((b) => b.withStaff === 'Jun'));
+    // The 4:15 walk-in hold is a visit booked in Brain, so the booking page sees it as busy.
+    assert.ok(jun.busy.some((b) => b.startsAt === '2026-12-05T16:15'), 'the walk-in hold is busy');
+    assert.equal((await brain.busyTimes({ purpose: 'booking-availability', withStaff: '' })).busy.length, 0, 'a blank artist matches nobody');
+  });
+
+  test('B8: a query with the booking page’s purpose returns no record at all, for any role or filter, only a count held back', async () => {
+    for (const scenario of SCENARIOS) {
+      const brain = brainFor(scenario);
+      for (const role of ROLES) {
+        for (const filter of [{}, { kinds: ['appointment'] }, { kinds: ['person'] }, { day: DAY }, { ids: ['psn_okafor', 'apt_1100_okafor'] }, { handle: '(555) 0142' }] as Array<Partial<BrainQuery>>) {
+          const result = await brain.query({ role, purpose: 'booking-availability', ...filter });
+          const where = `${scenario} ${role} ${JSON.stringify(filter)}`;
+          assert.deepEqual(result.records, [], `${where}: no record`);
+          assert.deepEqual(result.possibleDuplicates, [], `${where}: no duplicate pair, which would name people`);
+          const all = await brain.query({ role: 'owner', purpose: 'owner-finance', ...filter });
+          assert.equal(result.withheld, all.records.length, `${where}: everything that matched is counted as held back`);
+        }
+      }
+    }
+  });
+
+  test('B8: busy times are refused to any other purpose (fails closed)', async () => {
+    const brain = brainFor('default');
+    for (const purpose of ['workspace', 'assistant', 'owner-finance', '', 'booking', undefined]) {
+      const result = await brain.busyTimes({ purpose } as unknown as Parameters<BrainPort['busyTimes']>[0]);
+      assert.deepEqual(result.busy, [], `purpose ${JSON.stringify(purpose)} got busy times`);
+    }
+    assert.deepEqual((await brain.busyTimes(null as unknown as Parameters<BrainPort['busyTimes']>[0])).busy, []);
+  });
+
+  test('B8: busy times are copies, and reading them changes nothing in Brain', async () => {
+    const brain = brainFor('default');
+    const before = await everything(brain);
+    const first = await brain.busyTimes({ purpose: 'booking-availability' });
+    first.busy[0]!.startsAt = '2030-01-01T00:00';
+    first.busy.length = 0;
+    const second = await brain.busyTimes({ purpose: 'booking-availability' });
+    assert.ok(second.busy.length > 0);
+    assert.ok(second.busy.every((b) => b.startsAt.startsWith('2026-')));
+    assert.deepEqual(await everything(brain), before);
+    assert.equal(second.mode, 'demo');
+    assert.equal(second.checkedAt, DEMO_NOW);
   });
 });

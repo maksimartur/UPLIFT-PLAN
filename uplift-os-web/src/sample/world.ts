@@ -78,6 +78,7 @@ export function createDemoWorld(options: DemoWorldOptions): DemoWorld {
   // Same Brain, with a change signal after each write.
   const brain: BrainPort = {
     query: (query) => sampleBrain.query(query),
+    busyTimes: (query) => sampleBrain.busyTimes(query),
     stats: (role) => sampleBrain.stats(role),
     async ingest(record) {
       const outcome = await sampleBrain.ingest(record);
@@ -110,7 +111,8 @@ export function createDemoWorld(options: DemoWorldOptions): DemoWorld {
   });
   const ai = createSampleAi({ brain, motherboard, now, status: () => aiStatus, delayMs: () => aiDelayMs, scripts: data.scripts });
   const outbound = createBlockedOutbound();
-  const booking = createSampleBooking({ brain, motherboard, now });
+  // The booking page is handed busy times alone: it has no way to ask Brain for a record.
+  const booking = createSampleBooking({ brain: { busyTimes: (query) => brain.busyTimes(query) }, motherboard, now });
   const review = createReviewBook(data.proposals);
 
   return {

@@ -17,6 +17,19 @@
   background: var(--paper);
 }
 
+/*
+ * The browser never moves a view on its own. Scroll anchoring would shift the view when the Here
+ * list grows or shrinks above what is on the screen, so a second tap would land on whatever moved
+ * under the finger, and the press guard could not tell that from the person scrolling. Every box in
+ * the workspace opts out, the view and the open item's page included, wherever the workspace is
+ * mounted (full screen, or the handoff page's frames). The workspace keeps its own place after a
+ * press instead (mount.ts, keepPlace).
+ */
+.uos,
+.uos * {
+  overflow-anchor: none;
+}
+
 /* ---------- top row ---------- */
 
 .bar__name {
